@@ -1,5 +1,92 @@
 @import "tailwindcss";
 
+/* Components use these names and never raw colors. Light or dark follows the Mac. */
 :root {
   color-scheme: dark light;
+
+  --deck: light-dark(#f3eeec, #1b171b);
+  --card: light-dark(#fffdfc, #2f2b2f);
+  --raised: light-dark(#ebe3e0, #443e44);
+  --line: light-dark(#ddd3d0, #454045);
+  --ink: light-dark(#2a2327, #f6f3f5);
+  --ink-soft: light-dark(#6b6066, #b5adb3);
+  --ink-faint: light-dark(#736870, #a89fa6);
+  --focus: light-dark(#1f66b0, #7cc0fa);
+
+  --starting: light-dark(#6b6066, #b5adb3);
+  --working: light-dark(#1f66b0, #6cb6f5);
+  --needs-you: light-dark(#8a4b00, #ffca78);
+  --finished: light-dark(#1d6b45, #6fcf9a);
+  --error: light-dark(#b8323a, #ff8a80);
+  --claude: light-dark(#b04a26, #e8835f);
+  --codex: light-dark(#0d6e68, #5cc9c1);
+
+  --pr: light-dark(#4b3a94, #ddd5ff);
+  --pr-fill: light-dark(#e6e0fa, #423c56);
+  --branch: light-dark(#1d6042, #9be3c0);
+  --branch-fill: light-dark(#d9efe3, #38483f);
+
+  /* Text on a solid status color */
+  --on-status: light-dark(#ffffff, #1b1210);
+  /* Amber has to stay bright to read as amber, so its text is always dark */
+  --needs-you-fill: #f2b04b;
+  --on-needs-you: #241703;
+
+  --card-height: 18rem;
+  --card-pad: 0.875rem;
+  --deck-gap: 0.625rem;
+  --card-radius: 0.375rem;
+  --session-radius: 0.625rem;
+  --text-title: 0.9375rem;
+  --text-body: 0.875rem;
+  --text-small: 0.75rem;
+}
+
+@theme inline {
+  --color-deck: var(--deck);
+  --color-card: var(--card);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-focus: var(--focus);
+  --color-starting: var(--starting);
+  --color-working: var(--working);
+  --color-needs-you: var(--needs-you);
+  --color-finished: var(--finished);
+  --color-error: var(--error);
+  --color-on-status: var(--on-status);
+  --color-needs-you-fill: var(--needs-you-fill);
+  --color-on-needs-you: var(--on-needs-you);
+  --color-pr: var(--pr);
+  --color-pr-fill: var(--pr-fill);
+  --color-branch: var(--branch);
+  --color-branch-fill: var(--branch-fill);
+  --color-claude: var(--claude);
+  --color-codex: var(--codex);
+  --text-title: var(--text-title);
+  --text-body: var(--text-body);
+  --text-small: var(--text-small);
+  --radius-card: var(--card-radius);
+  --radius-session: var(--session-radius);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--deck);
+  color: var(--ink);
+  font-family: -apple-system, system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }

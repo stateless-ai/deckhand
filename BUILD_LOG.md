@@ -22,3 +22,30 @@ Claude Code plans, reviews and writes the risky parts. A local Qwen model writes
 - Wrote dependency lines that Tauri's build tool rewrites, which left a changed file after every build. Caught by `git status`. The file now uses Tauri's form.
 
 **Changed as a result:** the privacy scan also looks for private project names.
+
+## Slice 1: the deck with demo data
+
+Started 2026-12-23.
+
+**Qwen**
+
+| Task                                     | Result                                                                                                                                              |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 02: sort sessions, 8 test cases          | Passed first try, 2 min 45 s. Needed the auto-formatter                                                                                             |
+| 03: demo sessions, 7 test cases          | Passed first try, 5 min 9 s. Needed the auto-formatter                                                                                              |
+| 04: status badge and chips               | Claude wrote it. Qwen spent 16 minutes, then over 4 more after clearer instructions, thinking about formatting and lint rules without saving a file |
+| 05: subagent list, 5 test cases          | Passed first try, 1 min 52 s, with the shorter instructions                                                                                         |
+| 06: session card, 7 test cases           | Two small fixes by Claude, 4 min 55 s. The subagent list sat inside the part that gets cut off, and the tests had a type error                      |
+| 07: header and empty state, 9 test cases | Passed first try, 10 min 16 s                                                                                                                       |
+
+**What Claude got wrong:** the task file listed lint rules as things to satisfy, and Qwen tried to check each one in its head. Later task files say a formatter and someone else will check.
+
+- Cards with subagents hid the session's own message. Seen in the first screenshots. The message now gets two lines and subagent badges lost their outline.
+- Cards would have stopped moving for good with the mouse left lying on the deck, or after closing a card by mouse. Found in Claude's own review of the slice. Holding now ends 3 seconds after the pointer stops, and only keyboard focus holds cards.
+- The 4-column switch did nothing at the size the window opens at. The owner found it on first use. Claude had only tried it in wider windows. All column counts are now checked at the opening size.
+
+**Design:** the owner picked the compact near-black design and asked for larger text. The smallest size went from 11 to 12 px.
+
+**Look, still open:** the owner found the first colors dull. Claude replaced them with the navy and cyan of the app icon, and also changed tool names and titles, which nobody had asked for. Those went back. From here on, design changes are shown as pictures of one card before the app changes.
+
+**Look, settled on a picture:** the owner sent a screenshot they liked and picked one of three pictures of a single card, then saw it in light mode. Claude built it: warm charcoal and off-white, purple pull request pill, green branch pill, plain issue link, grey Git reminder. The fake terminal box is gone.

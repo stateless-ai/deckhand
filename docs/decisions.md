@@ -43,12 +43,23 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 
 - Tauri's plugin documents click actions as mobile only. Choose in slice 8 between no click action and a small native macOS module.
 
+## Look
+
+- Compact design in warm charcoal, or warm off-white in light mode. Plain card backgrounds and edges; the status pill shows the status. Tool names keep their own colors. Titles 15 px, body 14 px, nothing below 12 px.
+- Dark or light follows the Mac from slice 1. A System, Light and Dark switch sits in the header and moves to Settings in slice 12.
+- Pills have filled, colored backgrounds, not outlines. Text on them has a contrast of at least 4.5 to 1 in light and dark. Statuses worth noticing are solid, idle ones are grey.
+- The pull request is a purple pill and the branch a green one. The issue is a plain link and the Git reminder quiet grey text.
+- Pull request and issue links show details on hover or keyboard focus, and open in the browser. Demo links go to example.com. Real data comes in slice 7.
+- Cards stay put while the pointer moves over the deck and for 3 seconds after it stops.
+
 ## Working method
 
 - The Qwen command also gets `--no-mcp`, because `--tools` does not block MCP tools.
 - Approved dependencies beyond the original stack: `serde`, `serde_json`, `jsdom`, the official Vite plugins for React and Tailwind, and Tauri's single-instance, dialog, opener and notification plugins.
 - Demo data is fixed in slice 1 and runs through the real state machine from slice 2.
 - The two design directions are the first task of slice 1, after its plan is approved.
+
+- GitHub Actions is switched off since 2026-12-23, because GitHub had no Macs free and every run was cancelled. All checks run locally before each push instead, and slice 0 no longer waits for a pass on GitHub. Turn it back on with `gh workflow enable ci.yml`, before the first release.
 
 ## Open
 
