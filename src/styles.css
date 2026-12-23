@@ -4,22 +4,31 @@
 :root {
   color-scheme: dark light;
 
-  --deck: light-dark(#f3f4f6, #08090b);
-  --card: light-dark(#ffffff, #0f1114);
-  --raised: light-dark(#eceef1, #171a1f);
-  --line: light-dark(#d5d9df, #23272e);
-  --ink: light-dark(#14171c, #e8eaed);
-  --ink-soft: light-dark(#4b525d, #a3aab5);
-  --ink-faint: light-dark(#626a76, #858d99);
-  --focus: light-dark(#1d5fd1, #7db0ff);
+  --deck: light-dark(#e9f1f7, #040d18);
+  --card: light-dark(#ffffff, #0a1b2c);
+  --raised: light-dark(#e3edf4, #143049);
+  --line: light-dark(#c3d5e2, #1b3b56);
+  --ink: light-dark(#071c2e, #eaf6fc);
+  --ink-soft: light-dark(#3b5669, #a9c4d6);
+  --ink-faint: light-dark(#4d6678, #86a5ba);
+  --focus: light-dark(#006c8f, #5fe3ff);
 
-  --starting: light-dark(#5b6370, #9aa2ae);
-  --working: light-dark(#1d5fd1, #6aa5ff);
-  --needs-you: light-dark(#8f5200, #ffb340);
-  --finished: light-dark(#1a7038, #56cf7f);
-  --error: light-dark(#bd2626, #ff7b74);
+  --starting: light-dark(#4d6678, #9db8ca);
+  --working: light-dark(#00698c, #35d6f7);
+  --needs-you: light-dark(#8a4600, #ffb224);
+  --finished: light-dark(#0b7046, #3ddc97);
+  --error: light-dark(#c2203f, #ff6f86);
   --claude: light-dark(#a8492a, #e88f6f);
   --codex: light-dark(#0d6e68, #5cc9c1);
+
+  /* Text on a solid status color */
+  --on-status: light-dark(#ffffff, #04121f);
+  /* Amber has to stay bright to read as amber, so its text is always dark */
+  --needs-you-fill: #ffb224;
+  --on-needs-you: #04121f;
+  --glow: light-dark(rgb(255 178 36 / 35%), rgb(255 178 36 / 30%));
+  /* Set into the card, like a screen */
+  --terminal: light-dark(#eef5f9, #050f1b);
 
   --card-height: 18rem;
   --card-pad: 0.75rem;
@@ -44,6 +53,11 @@
   --color-needs-you: var(--needs-you);
   --color-finished: var(--finished);
   --color-error: var(--error);
+  --color-on-status: var(--on-status);
+  --color-needs-you-fill: var(--needs-you-fill);
+  --color-on-needs-you: var(--on-needs-you);
+  --shadow-glow: 0 0 0.875rem var(--glow);
+  --color-terminal: var(--terminal);
   --color-claude: var(--claude);
   --color-codex: var(--codex);
   --text-title: var(--text-title);

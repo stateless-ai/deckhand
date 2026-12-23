@@ -34,7 +34,7 @@ export function Header(props: {
       <h1 className="text-title font-medium">{APP_NAME}</h1>
 
       {isDemo && (
-        <span className="rounded-card border border-line px-1.5 py-0.5 text-small text-ink-soft">
+        <span className="rounded-full bg-raised px-2 py-0.5 text-small text-ink-soft">
           Demo data
         </span>
       )}

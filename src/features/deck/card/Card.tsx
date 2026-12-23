@@ -44,6 +44,12 @@ export function Card(props: {
   const dimmed = status === "quiet" || status === "lost";
   // Subagents need room too, so the message gives some up.
   const clamp = subagents.length > 0 ? "line-clamp-2" : "line-clamp-4";
+  const edge =
+    status === "needs_you"
+      ? "border-needs-you-fill shadow-glow"
+      : status === "error"
+        ? "border-error"
+        : "border-line";
   const reasonColor =
     status === "needs_you"
       ? "text-needs-you"
@@ -54,9 +60,7 @@ export function Card(props: {
   return (
     <article
       aria-label={title}
-      className={`flex h-full flex-col overflow-hidden rounded-card border bg-card p-(--card-pad) ${
-        status === "needs_you" ? "border-needs-you" : "border-line"
-      }`}
+      className={`flex h-full flex-col overflow-hidden rounded-card border bg-card p-(--card-pad) ${edge}`}
     >
       <div className="flex min-w-0 items-center gap-2">
         <span
@@ -99,7 +103,7 @@ export function Card(props: {
       >
         {message !== null ? (
           runsInDeckhand ? (
-            <div className="rounded-card bg-raised p-2 font-mono">
+            <div className="rounded-card border border-line bg-terminal p-2 font-mono">
               <div className="text-small text-ink-faint">Terminal preview</div>
               <div dir="auto" className={`${clamp} break-words text-body`}>
                 {message}

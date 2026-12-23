@@ -1,5 +1,13 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { openLink } from "../../../lib/open-link";
+import type { Issue, PullRequest } from "../../../lib/session";
 import { Chips } from "./Chips";
 import { StatusBadge } from "./StatusBadge";
 
@@ -38,20 +46,99 @@ it("shows no chips when there is nothing to say", () => {
   expect(container).toBeEmptyDOMElement();
 });
 
+const pr: PullRequest = {
+  number: 7,
+  title: "Add search",
+  url: "https://example.com/repo/pull/7",
+  state: "open",
+  branch: "search",
+  target: "main",
+  checks: { passed: 1, total: 2, failing: ["lint"] },
+  review: "changes_requested",
+  bots: [{ name: "review-bot", verdict: "Looks good", olderCommit: true }],
+  sync: "behind",
+  comments: 3,
+  additions: 10,
+  deletions: 4,
+  files: 1,
+};
+
+const issue: Issue = {
+  number: 42,
+  title: "Rate limit the <b>API</b>",
+  url: "https://example.com/repo/issues/42",
+  labels: ["api"],
+  status: "In progress",
+  statusSince: null,
+  assignee: "sam",
+  otherAssignees: 2,
+  blocked: true,
+};
+
 it.each([
   ["open", "PR #7"],
   ["draft", "PR #7 draft"],
   ["merged", "PR #7 merged"],
   ["closed", "PR #7 closed"],
 ] as const)("a pull request that is %s says %s", (state, label) => {
-  render(<Chips pullRequest={{ number: 7, state }} issue={null} git={null} />);
-  expect(screen.getByText(label)).toBeInTheDocument();
+  render(<Chips pullRequest={{ ...pr, state }} issue={null} git={null} />);
+  expect(screen.getByRole("link", { name: label })).toHaveAttribute(
+    "href",
+    pr.url,
+  );
 });
 
-it("shows the issue number, with its title on hover", () => {
-  const issue = { number: 42, title: "Rate limit the API" };
+it("shows pull request details on hover, and closes them on Escape", async () => {
+  render(<Chips pullRequest={pr} issue={null} git={null} />);
+  fireEvent.pointerEnter(screen.getByRole("link"));
+  const details = await screen.findByRole("tooltip");
+  for (const text of [
+    "Add search",
+    "search → main",
+    "1 failing: lint",
+    "Changes requested",
+    "Behind the target branch",
+    "(older commit)",
+  ]) {
+    expect(details).toHaveTextContent(text);
+  }
+  fireEvent.keyDown(window, { key: "Escape" });
+  expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+});
+
+it("stays open while the pointer is on the details", async () => {
+  render(<Chips pullRequest={pr} issue={null} git={null} />);
+  fireEvent.pointerEnter(screen.getByRole("link"));
+  const details = await screen.findByRole("tooltip");
+  fireEvent.pointerLeave(screen.getByRole("link"));
+  fireEvent.pointerEnter(details);
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  expect(details).toBeInTheDocument();
+  fireEvent.pointerLeave(details);
+  await waitFor(() => expect(details).not.toBeInTheDocument());
+});
+
+it("shows issue details, with the title as plain text", async () => {
   render(<Chips pullRequest={null} issue={issue} git={null} />);
-  expect(screen.getByText("Issue #42")).toHaveAttribute("title", issue.title);
+  fireEvent.pointerEnter(screen.getByRole("link", { name: "Issue #42" }));
+  const details = await screen.findByRole("tooltip");
+  expect(details).toHaveTextContent(issue.title);
+  expect(details).toHaveTextContent("sam and 2 more");
+  expect(details).toHaveTextContent("Blocked");
+});
+
+it("a click opens the link in the browser", async () => {
+  const open = vi.spyOn(window, "open").mockReturnValue(null);
+  render(<Chips pullRequest={pr} issue={null} git={null} />);
+  fireEvent.click(screen.getByRole("link"));
+  await waitFor(() => expect(open).toHaveBeenCalledOnce());
+  expect(open.mock.calls[0]?.[0]).toBe(pr.url);
+  open.mockRestore();
+});
+
+it("refuses links that are not https", async () => {
+  await expect(openLink("javascript:alert(1)")).rejects.toThrow("https");
+  await expect(openLink("file:///etc/hosts")).rejects.toThrow("https");
 });
 
 it.each([

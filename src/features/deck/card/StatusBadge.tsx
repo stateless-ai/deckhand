@@ -2,14 +2,40 @@ import { formatWait } from "../../../lib/format";
 import type { Status } from "../../../lib/session";
 import { useNow } from "../../../lib/use-now";
 
-const looks: Record<Status, { word: string; icon: string; color: string }> = {
-  starting: { word: "Starting", icon: "○", color: "text-starting" },
-  working: { word: "Working", icon: "◐", color: "text-working" },
-  needs_you: { word: "Needs you", icon: "!", color: "text-needs-you" },
-  finished: { word: "Finished", icon: "✓", color: "text-finished" },
-  error: { word: "Error", icon: "✕", color: "text-error" },
-  quiet: { word: "Quiet", icon: "–", color: "text-ink-faint" },
-  lost: { word: "Lost", icon: "?", color: "text-ink-faint" },
+// Statuses worth noticing get a solid fill. The idle ones stay grey.
+const idle = "bg-raised text-ink-soft";
+
+const looks: Record<
+  Status,
+  { word: string; icon: string; text: string; fill: string }
+> = {
+  starting: { word: "Starting", icon: "○", text: "text-starting", fill: idle },
+  working: {
+    word: "Working",
+    icon: "◐",
+    text: "text-working",
+    fill: "bg-working text-on-status",
+  },
+  needs_you: {
+    word: "Needs you",
+    icon: "!",
+    text: "text-needs-you",
+    fill: "bg-needs-you-fill text-on-needs-you",
+  },
+  finished: {
+    word: "Finished",
+    icon: "✓",
+    text: "text-finished",
+    fill: "bg-finished text-on-status",
+  },
+  error: {
+    word: "Error",
+    icon: "✕",
+    text: "text-error",
+    fill: "bg-error text-on-status",
+  },
+  quiet: { word: "Quiet", icon: "–", text: "text-ink-soft", fill: idle },
+  lost: { word: "Lost", icon: "?", text: "text-ink-soft", fill: idle },
 };
 
 function WaitTime({ since }: { since: number }) {
@@ -23,13 +49,14 @@ export function StatusBadge({
 }: {
   status: Status;
   needsYouSince: number | null;
-  /** Drops the outline, for lists where many badges sit together. */
+  /** Drops the background, for lists where many badges sit together. */
   compact?: boolean;
 }) {
-  const { word, icon, color } = looks[status];
+  const { word, icon, text, fill } = looks[status];
+  const look = compact ? text : `rounded-full px-2 py-0.5 ${fill}`;
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-small ${compact ? "" : "rounded-full border border-current px-2 py-0.5"} ${color}`}
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-semibold text-small ${look}`}
     >
       <span
         aria-hidden="true"

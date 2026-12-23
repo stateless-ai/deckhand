@@ -45,8 +45,10 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 
 ## Look
 
-- Compact near-black design. Titles 15 px, body 14 px, nothing below 12 px.
+- Compact design in the navy and cyan of the app icon. Plain card backgrounds; the edge and the pill show the status. Tool names keep their own colors. Titles 15 px, body 14 px, nothing below 12 px.
 - Dark or light follows the Mac from slice 1. A System, Light and Dark switch sits in the header and moves to Settings in slice 12.
+- Pills have filled, colored backgrounds, not outlines. Text on them has a contrast of at least 4.5 to 1 in light and dark. Statuses worth noticing are solid, idle ones are grey.
+- Pull request and issue pills show details on hover or keyboard focus, and open in the browser. Demo links go to example.com. Real data comes in slice 7.
 - Cards stay put while the pointer moves over the deck and for 3 seconds after it stops.
 
 ## Working method

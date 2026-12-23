@@ -45,3 +45,5 @@ Started 2026-12-23.
 - The 4-column switch did nothing at the size the window opens at. The owner found it on first use. Claude had only tried it in wider windows. All column counts are now checked at the opening size.
 
 **Design:** the owner picked the compact near-black design and asked for larger text. The smallest size went from 11 to 12 px.
+
+**Look, still open:** the owner found the first colors dull. Claude replaced them with the navy and cyan of the app icon, and also changed tool names and titles, which nobody had asked for. Those went back. The bottom pills are still unclear. From here on, design changes are shown as pictures of one card before the app changes.

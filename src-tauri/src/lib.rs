@@ -2,6 +2,7 @@ use tauri::Manager;
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             // The name lives in tauri.conf.json only, so take the title from there.
             let window = app

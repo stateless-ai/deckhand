@@ -1,4 +1,11 @@
-import { type FocusEvent, type KeyboardEvent, useRef, useState } from "react";
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  useCallback,
+  useRef,
+  useState,
+} from "react";
+import { DetailsContext } from "../../components/HoverLink";
 import type { Session } from "../../lib/session";
 import { Card } from "./card/Card";
 import { EmptyState } from "./EmptyState";
@@ -38,7 +45,17 @@ export function Deck({
   const [current, setCurrent] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
 
-  const cards = useDeckOrder(sessions, pointer.held || focusInside);
+  // Open details point at a card, so that card must not move away.
+  const [openDetails, setOpenDetails] = useState(0);
+  const countDetails = useCallback(
+    (change: 1 | -1) => setOpenDetails((open) => open + change),
+    [],
+  );
+
+  const cards = useDeckOrder(
+    sessions,
+    pointer.held || focusInside || openDetails > 0,
+  );
   useSlide(list, cards.map(({ id }) => id).join("\n"));
 
   // Exactly one card is in the Tab order. Arrow keys move between them.
@@ -97,28 +114,30 @@ export function Deck({
         }
         onBlur={onBlur}
       >
-        {cards.length === 0 ? (
-          <EmptyState onTryDemo={onTryDemo} />
-        ) : (
-          <ul
-            ref={list}
-            aria-label="Sessions"
-            className={`grid auto-rows-(--card-height) gap-(--deck-gap) ${columnClasses[columns]}`}
-          >
-            {cards.map((session, index) => (
-              <li
-                key={session.id}
-                data-id={session.id}
-                className="min-w-0 rounded-card"
-                tabIndex={index === currentIndex ? 0 : -1}
-                onFocus={() => setCurrent(session.id)}
-                onKeyDown={(event) => onKeyDown(event, index)}
-              >
-                <Card session={session} onClose={(id) => close(id, index)} />
-              </li>
-            ))}
-          </ul>
-        )}
+        <DetailsContext value={countDetails}>
+          {cards.length === 0 ? (
+            <EmptyState onTryDemo={onTryDemo} />
+          ) : (
+            <ul
+              ref={list}
+              aria-label="Sessions"
+              className={`grid auto-rows-(--card-height) gap-(--deck-gap) ${columnClasses[columns]}`}
+            >
+              {cards.map((session, index) => (
+                <li
+                  key={session.id}
+                  data-id={session.id}
+                  className="min-w-0 rounded-card"
+                  tabIndex={index === currentIndex ? 0 : -1}
+                  onFocus={() => setCurrent(session.id)}
+                  onKeyDown={(event) => onKeyDown(event, index)}
+                >
+                  <Card session={session} onClose={(id) => close(id, index)} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </DetailsContext>
       </main>
     </div>
   );
