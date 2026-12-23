@@ -22,3 +22,13 @@ Claude Code plans, reviews and writes the risky parts. A local Qwen model writes
 - Wrote dependency lines that Tauri's build tool rewrites, which left a changed file after every build. Caught by `git status`. The file now uses Tauri's form.
 
 **Changed as a result:** the privacy scan also looks for private project names.
+
+## Slice 1: the deck with demo data
+
+Started 2026-12-23.
+
+**Qwen**
+
+| Task                            | Result                                                  |
+| ------------------------------- | ------------------------------------------------------- |
+| 02: sort sessions, 8 test cases | Passed first try, 2 min 45 s. Needed the auto-formatter |
