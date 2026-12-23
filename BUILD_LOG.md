@@ -46,4 +46,6 @@ Started 2026-12-23.
 
 **Design:** the owner picked the compact near-black design and asked for larger text. The smallest size went from 11 to 12 px.
 
-**Look, still open:** the owner found the first colors dull. Claude replaced them with the navy and cyan of the app icon, and also changed tool names and titles, which nobody had asked for. Those went back. The bottom pills are still unclear. From here on, design changes are shown as pictures of one card before the app changes.
+**Look, still open:** the owner found the first colors dull. Claude replaced them with the navy and cyan of the app icon, and also changed tool names and titles, which nobody had asked for. Those went back. From here on, design changes are shown as pictures of one card before the app changes.
+
+**Look, settled on a picture:** the owner sent a screenshot they liked and picked one of three pictures of a single card, then saw it in light mode. Claude built it: warm charcoal and off-white, purple pull request pill, green branch pill, plain issue link, grey Git reminder. The fake terminal box is gone.

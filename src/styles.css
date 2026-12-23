@@ -4,36 +4,39 @@
 :root {
   color-scheme: dark light;
 
-  --deck: light-dark(#e9f1f7, #040d18);
-  --card: light-dark(#ffffff, #0a1b2c);
-  --raised: light-dark(#e3edf4, #143049);
-  --line: light-dark(#c3d5e2, #1b3b56);
-  --ink: light-dark(#071c2e, #eaf6fc);
-  --ink-soft: light-dark(#3b5669, #a9c4d6);
-  --ink-faint: light-dark(#4d6678, #86a5ba);
-  --focus: light-dark(#006c8f, #5fe3ff);
+  --deck: light-dark(#f3eeec, #1b171b);
+  --card: light-dark(#fffdfc, #2f2b2f);
+  --raised: light-dark(#ebe3e0, #443e44);
+  --line: light-dark(#ddd3d0, #454045);
+  --ink: light-dark(#2a2327, #f6f3f5);
+  --ink-soft: light-dark(#6b6066, #b5adb3);
+  --ink-faint: light-dark(#736870, #a89fa6);
+  --focus: light-dark(#1f66b0, #7cc0fa);
 
-  --starting: light-dark(#4d6678, #9db8ca);
-  --working: light-dark(#00698c, #35d6f7);
-  --needs-you: light-dark(#8a4600, #ffb224);
-  --finished: light-dark(#0b7046, #3ddc97);
-  --error: light-dark(#c2203f, #ff6f86);
-  --claude: light-dark(#a8492a, #e88f6f);
+  --starting: light-dark(#6b6066, #b5adb3);
+  --working: light-dark(#1f66b0, #6cb6f5);
+  --needs-you: light-dark(#8a4b00, #ffca78);
+  --finished: light-dark(#1d6b45, #6fcf9a);
+  --error: light-dark(#b8323a, #ff8a80);
+  --claude: light-dark(#b04a26, #e8835f);
   --codex: light-dark(#0d6e68, #5cc9c1);
 
+  --pr: light-dark(#4b3a94, #ddd5ff);
+  --pr-fill: light-dark(#e6e0fa, #423c56);
+  --branch: light-dark(#1d6042, #9be3c0);
+  --branch-fill: light-dark(#d9efe3, #38483f);
+
   /* Text on a solid status color */
-  --on-status: light-dark(#ffffff, #04121f);
+  --on-status: light-dark(#ffffff, #1b1210);
   /* Amber has to stay bright to read as amber, so its text is always dark */
-  --needs-you-fill: #ffb224;
-  --on-needs-you: #04121f;
-  --glow: light-dark(rgb(255 178 36 / 35%), rgb(255 178 36 / 30%));
-  /* Set into the card, like a screen */
-  --terminal: light-dark(#eef5f9, #050f1b);
+  --needs-you-fill: #f2b04b;
+  --on-needs-you: #241703;
 
   --card-height: 18rem;
-  --card-pad: 0.75rem;
+  --card-pad: 0.875rem;
   --deck-gap: 0.625rem;
   --card-radius: 0.375rem;
+  --session-radius: 0.625rem;
   --text-title: 0.9375rem;
   --text-body: 0.875rem;
   --text-small: 0.75rem;
@@ -56,14 +59,17 @@
   --color-on-status: var(--on-status);
   --color-needs-you-fill: var(--needs-you-fill);
   --color-on-needs-you: var(--on-needs-you);
-  --shadow-glow: 0 0 0.875rem var(--glow);
-  --color-terminal: var(--terminal);
+  --color-pr: var(--pr);
+  --color-pr-fill: var(--pr-fill);
+  --color-branch: var(--branch);
+  --color-branch-fill: var(--branch-fill);
   --color-claude: var(--claude);
   --color-codex: var(--codex);
   --text-title: var(--text-title);
   --text-body: var(--text-body);
   --text-small: var(--text-small);
   --radius-card: var(--card-radius);
+  --radius-session: var(--session-radius);
 }
 
 :root[data-theme="light"] {

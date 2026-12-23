@@ -21,9 +21,9 @@ Dark or light follows the Mac's setting. A System / Light / Dark switch in the h
 - Tool mark and name, model
 - Title, with the full path on hover
 - Status badge with an icon and a word, never color alone. `needs_you` adds the wait time
-- Latest message or activity, up to four lines. Agents running in Deckhand show a still picture of a terminal until slice 9
+- Latest message or activity, up to four lines. Real terminals come in slice 9
 - Subagents: type, state, latest line and age. The first 3, then "+2 more", which expands
-- Chips for pull request, issue and Git warnings, only when there is something to say
+- Pills for pull request and branch, a plain link for the issue and grey text for Git warnings, only when there is something to say
 - Time since the last update
 - A close button that removes the demo card
 

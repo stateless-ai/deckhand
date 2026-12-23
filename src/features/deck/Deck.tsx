@@ -127,7 +127,7 @@ export function Deck({
                 <li
                   key={session.id}
                   data-id={session.id}
-                  className="min-w-0 rounded-card"
+                  className="min-w-0 rounded-session"
                   tabIndex={index === currentIndex ? 0 : -1}
                   onFocus={() => setCurrent(session.id)}
                   onKeyDown={(event) => onKeyDown(event, index)}

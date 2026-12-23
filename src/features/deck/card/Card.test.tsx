@@ -43,7 +43,8 @@ it("shows tool, model, title, folder, branch, status, reason and message", () =>
   expect(screen.getByText("Claude Code")).toBeInTheDocument();
   expect(screen.getByText("test-model")).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "A title" })).toBeInTheDocument();
-  expect(screen.getByText("project · dev")).toBeInTheDocument();
+  expect(screen.getByText("project")).toBeInTheDocument();
+  expect(screen.getByText("dev")).toBeInTheDocument();
   expect(screen.getByText("Needs you")).toBeInTheDocument();
   expect(screen.getByText("Needs permission")).toBeInTheDocument();
   expect(screen.getByText("Do the thing")).toBeInTheDocument();
@@ -77,16 +78,14 @@ it("a message containing markup is shown as text and creates no img element", ()
   expect(container.querySelector("img")).toBeNull();
 });
 
-it("runsInDeckhand shows Terminal preview, other sessions do not", () => {
-  const first = render(
+it("a session running in Deckhand shows its message as normal text", () => {
+  render(
     <Card
       session={make({ message: "$ ls", runsInDeckhand: true })}
       onClose={vi.fn()}
     />,
   );
-  expect(screen.getByText("Terminal preview")).toBeInTheDocument();
-  first.unmount();
-  render(<Card session={make({ message: "$ ls" })} onClose={vi.fn()} />);
+  expect(screen.getByText("$ ls")).toBeInTheDocument();
   expect(screen.queryByText("Terminal preview")).not.toBeInTheDocument();
 });
 

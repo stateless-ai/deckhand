@@ -3,7 +3,6 @@ import type { GitWarning, PullRequest, Session } from "../../../lib/session";
 import { IssueDetails, PullRequestDetails } from "./details";
 
 const pill = "truncate rounded-full px-2 py-0.5 text-small";
-const linkPill = `${pill} bg-raised text-ink hover:underline`;
 
 function pullRequestLabel({ number, state }: PullRequest): string {
   return state === "open" ? `PR #${number}` : `PR #${number} ${state}`;
@@ -24,29 +23,38 @@ function gitLabel(git: GitWarning): string {
 /** Shown only when there is something to say. */
 export function Chips({
   pullRequest,
+  branch,
   issue,
   git,
-}: Pick<Session, "pullRequest" | "issue" | "git">) {
+}: Pick<Session, "pullRequest" | "branch" | "issue" | "git">) {
   const gitText = git ? gitLabel(git) : "";
-  if (!pullRequest && !issue && !gitText) return null;
+  if (!pullRequest && !branch && !issue && !gitText) return null;
   return (
-    <ul className="flex min-w-0 gap-1">
+    <ul className="flex min-w-0 items-center gap-2">
       {pullRequest && (
         <li className="flex shrink-0">
           <HoverLink
             href={pullRequest.url}
-            className={linkPill}
+            className={`${pill} bg-pr-fill text-pr hover:underline`}
             details={<PullRequestDetails pr={pullRequest} />}
           >
             {pullRequestLabel(pullRequest)}
           </HoverLink>
         </li>
       )}
+      {branch && (
+        <li
+          className={`${pill} min-w-12 bg-branch-fill text-branch`}
+          title={branch}
+        >
+          {branch}
+        </li>
+      )}
       {issue && (
         <li className="flex shrink-0">
           <HoverLink
             href={issue.url}
-            className={linkPill}
+            className="text-small text-ink-soft hover:underline"
             details={<IssueDetails issue={issue} />}
           >
             Issue #{issue.number}
@@ -55,7 +63,7 @@ export function Chips({
       )}
       {gitText && (
         <li
-          className={`${pill} bg-needs-you/15 text-needs-you`}
+          className="min-w-0 truncate text-small text-ink-soft"
           title={gitText}
         >
           {gitText}
