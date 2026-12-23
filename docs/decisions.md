@@ -20,6 +20,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - `/resume` inside a session replaces its card, like `/clear`.
 - On start, dead sessions are hidden at once. "Reconnecting" is for sessions that cannot be confirmed.
 - Scripted `claude -p` runs are hidden by default, if they can be detected reliably.
+- Finished cards go away after 30 minutes without activity, or at once with the x. New work brings them back. This replaces "stay while their process is alive".
 
 ## Privacy
 

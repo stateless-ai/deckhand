@@ -1,7 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { demoSessions } from "../../demo/sessions";
 import type { Session } from "../../lib/session";
+import { demoSessions } from "../../test-data/sessions";
 import { useDeckOrder } from "./use-deck-order";
 
 const [first, second, third] = demoSessions(1_800_000_000_000)

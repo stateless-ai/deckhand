@@ -4,7 +4,8 @@ const DURATION_MS = 220;
 
 /**
  * Slides cards to their new places when `order` changes. Expects each child of
- * the list to carry a data-id. Does nothing when reduced motion is on.
+ * the list to carry a data-id. Does nothing when reduced motion is on or
+ * the window cannot be seen.
  */
 export function useSlide(
   list: RefObject<HTMLElement | null>,
@@ -15,9 +16,10 @@ export function useSlide(
   useLayoutEffect(() => {
     if (!list.current) return;
     const moved = last.current.order !== order;
-    const still = window.matchMedia?.(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+    // A covered window stops drawing, so a slide would freeze halfway.
+    const still =
+      document.hidden ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const places = new Map<string, DOMRect>();
     for (const card of list.current.children) {
       const id = card.getAttribute("data-id");

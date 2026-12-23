@@ -5,6 +5,8 @@
   "windows": ["main"],
   "permissions": [
     "core:window:allow-set-theme",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
     { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://*" }] }
   ]
 }

@@ -6,8 +6,8 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { demoSessions } from "../../demo/sessions";
 import type { Session } from "../../lib/session";
+import { demoSessions } from "../../test-data/sessions";
 import { Deck } from "./Deck";
 import { REST_MS } from "./use-pointer-hold";
 
