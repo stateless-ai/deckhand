@@ -15,10 +15,11 @@ const comingSoon = "Coming in a later version";
 export function Header(props: {
   sessions: readonly Session[];
   isDemo: boolean;
+  onLeaveDemo: () => void;
   columns: ColumnCount;
   onColumnsChange: (columns: ColumnCount) => void;
 }) {
-  const { sessions, isDemo, columns, onColumnsChange } = props;
+  const { sessions, isDemo, onLeaveDemo, columns, onColumnsChange } = props;
   const working = sessions.filter(
     (session) => session.status === "working",
   ).length;
@@ -34,9 +35,18 @@ export function Header(props: {
       <h1 className="text-title font-medium">{APP_NAME}</h1>
 
       {isDemo && (
-        <span className="rounded-full bg-raised px-2 py-0.5 text-small text-ink-soft">
-          Demo data
-        </span>
+        <>
+          <span className="rounded-full bg-raised px-2 py-0.5 text-small text-ink-soft">
+            Demo data
+          </span>
+          <button
+            type="button"
+            onClick={onLeaveDemo}
+            className="rounded-card border border-line px-2 py-1 text-small text-ink"
+          >
+            Leave demo
+          </button>
+        </>
       )}
 
       <div className="flex items-center gap-3 text-small">

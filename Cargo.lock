@@ -621,11 +621,30 @@ dependencies = [
 name = "deckhand"
 version = "0.1.0"
 dependencies = [
+ "deckhand-protocol",
+ "libc",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-opener",
+]
+
+[[package]]
+name = "deckhand-protocol"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "deckhand-report"
+version = "0.1.0"
+dependencies = [
+ "deckhand-protocol",
+ "libc",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

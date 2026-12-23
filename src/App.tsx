@@ -3,12 +3,17 @@ import { Deck } from "./features/deck/Deck";
 import {
   closeSession,
   type DeckState,
+  leaveDemo,
   startDemo,
   watchDeck,
 } from "./lib/deck-bridge";
 
 export function App() {
-  const [deck, setDeck] = useState<DeckState>({ isDemo: false, sessions: [] });
+  const [deck, setDeck] = useState<DeckState>({
+    isDemo: false,
+    sessions: [],
+    problem: null,
+  });
   const [failed, setFailed] = useState(false);
 
   function fail(error: unknown) {
@@ -39,6 +44,11 @@ export function App() {
           app usually helps.
         </p>
       )}
+      {deck.problem !== null && (
+        <p role="alert" className="bg-card p-2 text-body text-error">
+          Real sessions cannot be shown: {deck.problem}.
+        </p>
+      )}
       <Deck
         sessions={deck.sessions}
         isDemo={deck.isDemo}
@@ -47,6 +57,9 @@ export function App() {
         }}
         onTryDemo={() => {
           startDemo().catch(fail);
+        }}
+        onLeaveDemo={() => {
+          leaveDemo().catch(fail);
         }}
       />
     </>

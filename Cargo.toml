@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["src-tauri"]
+members = ["src-tauri", "crates/protocol", "crates/report"]
 
 [profile.release]
 codegen-units = 1

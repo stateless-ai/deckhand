@@ -33,11 +33,13 @@ export function Deck({
   isDemo,
   onClose,
   onTryDemo,
+  onLeaveDemo,
 }: {
   sessions: readonly Session[];
   isDemo: boolean;
   onClose: (id: string) => void;
   onTryDemo: () => void;
+  onLeaveDemo: () => void;
 }) {
   const [columns, setColumns] = useState<ColumnCount>(3);
   const pointer = usePointerHold();
@@ -99,6 +101,7 @@ export function Deck({
       <Header
         sessions={sessions}
         isDemo={isDemo}
+        onLeaveDemo={onLeaveDemo}
         columns={columns}
         onColumnsChange={setColumns}
       />
