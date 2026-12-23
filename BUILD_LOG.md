@@ -32,3 +32,4 @@ Started 2026-12-23.
 | Task                            | Result                                                  |
 | ------------------------------- | ------------------------------------------------------- |
 | 02: sort sessions, 8 test cases | Passed first try, 2 min 45 s. Needed the auto-formatter |
+| 03: demo sessions, 7 test cases | Passed first try, 5 min 9 s. Needed the auto-formatter  |
