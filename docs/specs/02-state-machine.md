@@ -19,27 +19,27 @@ Covers F2, and the rest of F41.
 
 Names checked against the Claude Code hooks page on 2026-12-23. Codex gets its own table in slice 4.
 
-| Event | Result |
-| --- | --- |
-| `SessionStart` startup, clear, fork | `starting` |
-| `SessionStart` resume | hidden until something happens in it |
-| `SessionStart` compact | no change |
-| `UserPromptSubmit` | `working` |
-| `PreToolUse` | `working`, new activity line |
-| `PreToolUse` for `AskUserQuestion` | `needs_you`, "Asked a question" |
-| `PreToolUse` for `ExitPlanMode` | `needs_you`, "Plan ready for review" |
-| `PostToolUse`, `PostToolUseFailure`, `PermissionDenied` | `working`, unless something else still blocks |
-| `PermissionRequest` | `needs_you`, "Needs permission" |
-| `Notification` permission_prompt | `needs_you`, "Needs permission" |
-| `Notification` agent_needs_input, elicitation_dialog, elicitation_url_dialog | `needs_you`, "Needs your input" |
-| `Notification` quota_auto_resume_stale | `needs_you`, "Waiting for you to continue" |
-| `Notification` idle_prompt | ignored, unless the setting is on (slice 12) |
-| any other `Notification`, any unknown event | no change to an existing card |
-| `Stop` | `needs_you` if it ends on a question, else `working` with "Waiting on background work" if tasks still run, else `finished` |
-| `Interrupt` | `finished`, "Interrupted" |
-| `StopFailure` | `error`, with a readable reason |
-| `SubagentStart`, `SubagentStop` | adds or removes a subagent row |
-| `SessionEnd` | the card goes away |
+| Event                                                                        | Result                                                                                                                     |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `SessionStart` startup, clear, fork                                          | `starting`                                                                                                                 |
+| `SessionStart` resume                                                        | hidden until something happens in it                                                                                       |
+| `SessionStart` compact                                                       | no change                                                                                                                  |
+| `UserPromptSubmit`                                                           | `working`                                                                                                                  |
+| `PreToolUse`                                                                 | `working`, new activity line                                                                                               |
+| `PreToolUse` for `AskUserQuestion`                                           | `needs_you`, "Asked a question"                                                                                            |
+| `PreToolUse` for `ExitPlanMode`                                              | `needs_you`, "Plan ready for review"                                                                                       |
+| `PostToolUse`, `PostToolUseFailure`, `PermissionDenied`                      | `working`, unless something else still blocks                                                                              |
+| `PermissionRequest`                                                          | `needs_you`, "Needs permission"                                                                                            |
+| `Notification` permission_prompt                                             | `needs_you`, "Needs permission"                                                                                            |
+| `Notification` agent_needs_input, elicitation_dialog, elicitation_url_dialog | `needs_you`, "Needs your input"                                                                                            |
+| `Notification` quota_auto_resume_stale                                       | `needs_you`, "Waiting for you to continue"                                                                                 |
+| `Notification` idle_prompt                                                   | ignored, unless the setting is on (slice 12)                                                                               |
+| any other `Notification`, any unknown event                                  | no change to an existing card                                                                                              |
+| `Stop`                                                                       | `needs_you` if it ends on a question, else `working` with "Waiting on background work" if tasks still run, else `finished` |
+| `Interrupt`                                                                  | `finished`, "Interrupted"                                                                                                  |
+| `StopFailure`                                                                | `error`, with a readable reason                                                                                            |
+| `SubagentStart`, `SubagentStop`                                              | adds or removes a subagent row                                                                                             |
+| `SessionEnd`                                                                 | the card goes away                                                                                                         |
 
 ## Rules
 
@@ -84,15 +84,15 @@ New dependencies: `serde` and `serde_json`, already approved.
 
 ## Tasks
 
-| # | Task | Who |
-| --- | --- | --- |
-| 1 | Event and session types | Claude |
-| 2 | Question detection, with tests | Qwen |
-| 3 | State machine and time limits, tests first | Claude |
-| 4 | Deck: replacing, hiding, removing | Claude |
-| 5 | Demo script | Qwen |
-| 6 | Bridge to React, remove the old demo data | Claude |
-| 7 | Review the whole slice | Claude |
+| #   | Task                                       | Who    |
+| --- | ------------------------------------------ | ------ |
+| 1   | Event and session types                    | Claude |
+| 2   | Question detection, with tests             | Qwen   |
+| 3   | State machine and time limits, tests first | Claude |
+| 4   | Deck: replacing, hiding, removing          | Claude |
+| 5   | Demo script                                | Qwen   |
+| 6   | Bridge to React, remove the old demo data  | Claude |
+| 7   | Review the whole slice                     | Claude |
 
 ## Tests
 
