@@ -1,0 +1,129 @@
+//! All sessions together: new ones, replaced ones, hidden ones and ended ones.
+
+use std::collections::{BTreeMap, HashMap};
+
+use super::card::{Card, Details};
+use super::event::{Event, EventKind, Nanos, Process, StartSource};
+use super::machine;
+use super::session::Session;
+
+/// How long an ended session is remembered, so its late events make no card.
+const REMEMBER_ENDED: Nanos = 60 * 60 * 1_000_000_000;
+
+struct Ended {
+    at: Nanos,
+    process: Option<Process>,
+    had_card: bool,
+}
+
+#[derive(Default)]
+pub struct Deck {
+    sessions: BTreeMap<String, Session>,
+    details: HashMap<String, Details>,
+    ended: HashMap<String, Ended>,
+}
+
+impl Deck {
+    pub fn apply(&mut self, event: &Event) {
+        let id = &event.session_id;
+        if let Some(ended) = self.ended.get(id) {
+            let reopens = matches!(event.kind, EventKind::SessionStart(_) | EventKind::Prompt);
+            if !reopens || event.at <= ended.at {
+                return;
+            }
+            self.ended.remove(id);
+        }
+
+        let replaces_card = self.replace_older(event);
+        let before = self.sessions.remove(id);
+        let process = before.as_ref().and_then(|session| session.process);
+        let had_card = before
+            .as_ref()
+            .is_some_and(|session| session.hidden.is_none());
+        match machine::apply(before, event) {
+            Some(mut session) => {
+                if replaces_card {
+                    session.hidden = None;
+                }
+                self.sessions.insert(id.clone(), session);
+            }
+            None => {
+                self.details.remove(id);
+                if event.kind == EventKind::SessionEnd {
+                    let ended = Ended {
+                        at: event.at,
+                        process: event.process.or(process),
+                        had_card,
+                    };
+                    self.ended.insert(id.clone(), ended);
+                }
+            }
+        }
+    }
+
+    /// After `/clear` or `/resume` a new session runs in the old one's process.
+    /// Returns whether the new one takes the place of a card.
+    fn replace_older(&mut self, event: &Event) -> bool {
+        let (EventKind::SessionStart(source), Some(process)) = (&event.kind, event.process) else {
+            return false;
+        };
+        if *source == StartSource::Compact {
+            return false;
+        }
+        let older: Vec<String> = self
+            .sessions
+            .values()
+            .filter(|session| {
+                session.id != event.session_id
+                    && session.process == Some(process)
+                    && session.newest <= event.at
+            })
+            .map(|session| session.id.clone())
+            .collect();
+        for id in older {
+            if let Some(session) = self.sessions.remove(&id) {
+                self.details.remove(&id);
+                let ended = Ended {
+                    at: event.at,
+                    process: Some(process),
+                    had_card: session.hidden.is_none(),
+                };
+                self.ended.insert(id, ended);
+            }
+        }
+        self.ended
+            .values()
+            .any(|ended| ended.process == Some(process) && ended.had_card)
+    }
+
+    pub fn tick(&mut self, now: Nanos) {
+        self.sessions = std::mem::take(&mut self.sessions)
+            .into_iter()
+            .filter_map(|(id, session)| machine::tick(session, now).map(|session| (id, session)))
+            .collect();
+        self.details.retain(|id, _| self.sessions.contains_key(id));
+        self.ended
+            .retain(|_, ended| now.saturating_sub(ended.at) < REMEMBER_ENDED);
+    }
+
+    pub fn close(&mut self, id: &str) {
+        if let Some(session) = self.sessions.remove(id) {
+            self.sessions.insert(id.to_owned(), machine::close(session));
+        }
+    }
+
+    /// Facts from Git and GitHub. Ignored for sessions that are not known.
+    pub fn set_details(&mut self, id: &str, details: Details) {
+        if self.sessions.contains_key(id) {
+            self.details.insert(id.to_owned(), details);
+        }
+    }
+
+    pub fn cards(&self) -> Vec<Card> {
+        let none = Details::default();
+        self.sessions
+            .values()
+            .filter_map(|session| session.card(self.details.get(&session.id).unwrap_or(&none)))
+            .collect()
+    }
+}

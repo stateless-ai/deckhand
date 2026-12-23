@@ -1,0 +1,59 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { z } from "zod";
+import { sessionSchema } from "./session";
+
+export const deckSchema = z.object({
+  isDemo: z.boolean(),
+  sessions: z.array(sessionSchema),
+});
+export type DeckState = z.infer<typeof deckSchema>;
+
+/**
+ * Calls onDeck with the deck now and after every change, until the returned
+ * function is called. Anything that goes wrong is given to onError.
+ */
+export function watchDeck(
+  onDeck: (deck: DeckState) => void,
+  onError: (error: unknown) => void,
+): () => void {
+  let stopped = false;
+  let changed = false;
+
+  function receive(payload: unknown) {
+    if (stopped) return;
+    const deck = deckSchema.safeParse(payload);
+    if (deck.success) onDeck(deck.data);
+    else onError(deck.error);
+  }
+
+  const listening = listen("deck-changed", ({ payload }) => {
+    changed = true;
+    receive(payload);
+  });
+  listening
+    .then(() => invoke("get_deck"))
+    // A change that arrived in the meantime is newer than this answer.
+    .then((payload) => {
+      if (!changed) receive(payload);
+    })
+    .catch((error: unknown) => {
+      if (!stopped) onError(error);
+    });
+
+  return () => {
+    stopped = true;
+    listening
+      .then((stopListening) => stopListening())
+      // Already reported above: listening never started.
+      .catch(() => {});
+  };
+}
+
+export async function startDemo(): Promise<void> {
+  await invoke("start_demo");
+}
+
+export async function closeSession(id: string): Promise<void> {
+  await invoke("close_session", { id });
+}

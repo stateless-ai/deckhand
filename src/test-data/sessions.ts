@@ -3,7 +3,7 @@ import type { Session } from "../lib/session";
 const MIN = 60_000;
 const HOUR = 3_600_000;
 
-/** Made-up sessions for demo mode. The same input always gives the same result. */
+/** Made-up sessions for tests. The same input always gives the same result. */
 export function demoSessions(now: number): Session[] {
   return [
     {

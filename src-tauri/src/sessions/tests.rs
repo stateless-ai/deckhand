@@ -1,0 +1,769 @@
+//! Every row and rule of `docs/specs/02-state-machine.md`, seen from the cards.
+
+use super::card::{Card, Status};
+use super::deck::Deck;
+use super::event::*;
+
+const SECOND: Nanos = 1_000_000_000;
+const MINUTE: Nanos = 60 * SECOND;
+const PROCESS: Process = Process { pid: 7, started: 1 };
+
+fn event(at: Nanos, kind: EventKind) -> Event {
+    Event {
+        at: at * SECOND,
+        tool: Tool::Claude,
+        session_id: "s1".into(),
+        cwd: "/Users/me/project".into(),
+        model: None,
+        turn: Some("t1".into()),
+        process: Some(PROCESS),
+        agent: None,
+        kind,
+    }
+}
+
+fn from(agent: &str, event: Event) -> Event {
+    let agent = Some(Agent {
+        id: agent.into(),
+        kind: Some("tester".into()),
+    });
+    Event { agent, ..event }
+}
+
+fn in_turn(turn: &str, event: Event) -> Event {
+    let turn = Some(turn.into());
+    Event { turn, ..event }
+}
+
+fn in_session(id: &str, event: Event) -> Event {
+    let session_id = id.into();
+    Event {
+        session_id,
+        ..event
+    }
+}
+
+/// A call whose fingerprint is its id, as the reporter will send it.
+fn call(tool: &str, id: &str) -> Call {
+    Call {
+        id: Some(id.into()),
+        tool: tool.into(),
+        fingerprint: Some(id.into()),
+    }
+}
+
+fn start(tool: &str, id: &str) -> EventKind {
+    EventKind::ToolStart {
+        call: call(tool, id),
+        activity: Some(format!("Using {tool}")),
+    }
+}
+
+fn end(tool: &str, id: &str) -> EventKind {
+    EventKind::ToolEnd(call(tool, id))
+}
+
+/// Permission requests carry no id.
+fn ask(tool: &str, id: &str) -> EventKind {
+    EventKind::PermissionRequest(Call {
+        id: None,
+        ..call(tool, id)
+    })
+}
+
+fn stop(message: &str) -> EventKind {
+    EventKind::Stop {
+        message: Some(message.into()),
+        background: false,
+    }
+}
+
+fn stop_in_background(message: &str) -> EventKind {
+    EventKind::Stop {
+        message: Some(message.into()),
+        background: true,
+    }
+}
+
+fn after(events: impl IntoIterator<Item = Event>) -> Deck {
+    let mut deck = Deck::default();
+    for event in events {
+        deck.apply(&event);
+    }
+    deck
+}
+
+/// The only card on the deck.
+fn only(deck: &Deck) -> Card {
+    let mut cards = deck.cards();
+    assert_eq!(cards.len(), 1, "expected one card: {cards:#?}");
+    cards.remove(0)
+}
+
+/// Status and reason after events that follow a prompt at second 1.
+fn outcome(kinds: impl IntoIterator<Item = EventKind>) -> (Status, Option<String>) {
+    let mut deck = after([event(1, EventKind::Prompt)]);
+    for (at, kind) in (2..).zip(kinds) {
+        deck.apply(&event(at, kind));
+    }
+    let card = only(&deck);
+    (card.status, card.reason)
+}
+
+fn because(status: Status, reason: &str) -> (Status, Option<String>) {
+    (status, Some(reason.into()))
+}
+
+const WORKING: (Status, Option<String>) = (Status::Working, None);
+
+// The table
+
+#[test]
+fn a_new_session_is_starting() {
+    for source in [
+        StartSource::Startup,
+        StartSource::Clear,
+        StartSource::Fork,
+        StartSource::Compact,
+    ] {
+        let deck = after([event(1, EventKind::SessionStart(source))]);
+        assert_eq!(only(&deck).status, Status::Starting, "{source:?}");
+    }
+}
+
+#[test]
+fn a_resumed_session_is_hidden_until_something_happens() {
+    let mut deck = after([
+        event(1, EventKind::SessionStart(StartSource::Resume)),
+        event(2, EventKind::Other),
+        event(3, EventKind::Notification(Notice::Idle)),
+    ]);
+    assert!(deck.cards().is_empty());
+    deck.apply(&event(4, EventKind::Prompt));
+    assert_eq!(only(&deck).status, Status::Working);
+}
+
+#[test]
+fn compacting_changes_nothing() {
+    let compact = EventKind::SessionStart(StartSource::Compact);
+    assert_eq!(outcome([compact.clone()]), WORKING);
+    assert_eq!(outcome([stop("Done."), compact]), (Status::Finished, None));
+}
+
+#[test]
+fn tools_show_as_activity() {
+    let deck = after([event(1, start("Bash", "a"))]);
+    let card = only(&deck);
+    assert_eq!(card.status, Status::Working);
+    assert_eq!(card.message.as_deref(), Some("Using Bash"));
+    assert_eq!(outcome([start("Bash", "a"), end("Bash", "a")]), WORKING);
+}
+
+#[test]
+fn questions_and_plans_need_you_until_answered() {
+    for (tool, reason) in [
+        ("AskUserQuestion", "Asked a question"),
+        ("ExitPlanMode", "Plan ready for review"),
+    ] {
+        let asked = because(Status::NeedsYou, reason);
+        assert_eq!(outcome([start(tool, "a")]), asked);
+        assert_eq!(outcome([start(tool, "a"), ask(tool, "a")]), asked);
+        let answered = [start(tool, "a"), ask(tool, "a"), end(tool, "a")];
+        assert_eq!(outcome(answered), WORKING);
+    }
+}
+
+#[test]
+fn a_permission_request_needs_you_until_its_tool_ends() {
+    let asked = because(Status::NeedsYou, "Needs permission");
+    assert_eq!(outcome([start("Bash", "a"), ask("Bash", "a")]), asked);
+    assert_eq!(
+        outcome([start("Bash", "a"), ask("Bash", "a"), end("Bash", "a")]),
+        WORKING
+    );
+}
+
+#[test]
+fn notifications_that_need_you() {
+    for (notice, reason) in [
+        (Notice::Permission, "Needs permission"),
+        (Notice::Input, "Needs your input"),
+        (Notice::StaleQuota, "Waiting for you to continue"),
+    ] {
+        let notice = EventKind::Notification(notice);
+        let waiting = because(Status::NeedsYou, reason);
+        assert_eq!(outcome([notice.clone()]), waiting);
+        assert_eq!(outcome([notice.clone(), start("Bash", "a")]), WORKING);
+        assert_eq!(outcome([notice, EventKind::Prompt]), WORKING);
+    }
+}
+
+#[test]
+fn answering_a_dialog_ends_the_wait() {
+    let input = EventKind::Notification(Notice::Input);
+    let done = EventKind::Notification(Notice::InputDone);
+    assert_eq!(outcome([input, done]), WORKING);
+}
+
+#[test]
+fn a_notification_does_not_restart_the_wait() {
+    let deck = after([
+        event(1, EventKind::Prompt),
+        event(2, start("Bash", "a")),
+        event(3, ask("Bash", "a")),
+        event(9, EventKind::Notification(Notice::Permission)),
+    ]);
+    assert_eq!(only(&deck).needs_you_since, Some(3_000));
+    let mut deck = deck;
+    deck.apply(&event(10, end("Bash", "a")));
+    assert_eq!(only(&deck).status, Status::Working);
+}
+
+#[test]
+fn idle_and_unknown_events_change_nothing() {
+    for kind in [
+        EventKind::Notification(Notice::Idle),
+        EventKind::Notification(Notice::Other),
+        EventKind::Other,
+    ] {
+        let mut deck = after([event(1, EventKind::Prompt), event(2, stop("Done."))]);
+        let before = deck.cards();
+        deck.apply(&event(3, kind));
+        assert_eq!(deck.cards(), before);
+    }
+}
+
+#[test]
+fn how_a_turn_ends() {
+    assert_eq!(outcome([stop("Done.")]), (Status::Finished, None));
+    assert_eq!(
+        outcome([stop("Shall I go on?")]),
+        because(Status::NeedsYou, "Asked a question")
+    );
+    assert_eq!(
+        outcome([stop_in_background("Started the build.")]),
+        because(Status::Working, "Waiting on background work")
+    );
+    assert_eq!(
+        outcome([stop_in_background("Shall I go on?")]),
+        because(Status::NeedsYou, "Asked a question")
+    );
+    assert_eq!(
+        outcome([EventKind::Interrupt]),
+        because(Status::Finished, "Interrupted")
+    );
+}
+
+#[test]
+fn failures_say_why() {
+    for (error, reason) in [
+        ("rate_limit", "Rate limited"),
+        ("billing_error", "Billing problem"),
+        ("something_new", "Something went wrong"),
+    ] {
+        let failure = EventKind::StopFailure {
+            error: error.into(),
+            message: None,
+        };
+        assert_eq!(outcome([failure]), because(Status::Error, reason));
+    }
+}
+
+#[test]
+fn subagents_have_a_row_while_they_run() {
+    let mut deck = after([
+        event(1, EventKind::Prompt),
+        from("a1", event(2, EventKind::SubagentStart)),
+        from("a1", event(3, start("Bash", "a"))),
+    ]);
+    let card = only(&deck);
+    let row = &card.subagents[0];
+    assert_eq!(row.kind, "tester");
+    assert_eq!(row.status, Status::Working);
+    assert_eq!(row.line.as_deref(), Some("Using Bash"));
+    assert_eq!(card.message, None, "the line belongs to the subagent");
+    deck.apply(&from("a1", event(4, EventKind::SubagentStop)));
+    assert!(only(&deck).subagents.is_empty());
+}
+
+#[test]
+fn an_ended_session_has_no_card_and_late_events_make_none() {
+    let mut deck = after([
+        event(1, EventKind::Prompt),
+        event(5, EventKind::SessionEnd),
+        event(4, start("Bash", "a")),
+        event(6, end("Bash", "a")),
+    ]);
+    assert!(deck.cards().is_empty());
+    deck.apply(&event(7, EventKind::SessionStart(StartSource::Resume)));
+    assert!(deck.cards().is_empty());
+    deck.apply(&event(8, EventKind::Prompt));
+    assert_eq!(only(&deck).status, Status::Working);
+}
+
+// Order
+
+#[test]
+fn older_events_do_not_change_the_status() {
+    let mut deck = after([event(1, EventKind::Prompt), event(9, stop("Done."))]);
+    for kind in [
+        EventKind::Prompt,
+        start("Bash", "a"),
+        ask("Bash", "a"),
+        EventKind::Notification(Notice::Permission),
+        EventKind::Interrupt,
+        EventKind::SessionStart(StartSource::Startup),
+        EventKind::SessionEnd,
+        EventKind::ProcessGone,
+    ] {
+        deck.apply(&event(5, kind.clone()));
+        let card = only(&deck);
+        assert_eq!(
+            (card.status, card.reason),
+            (Status::Finished, None),
+            "{kind:?}"
+        );
+    }
+}
+
+#[test]
+fn the_same_event_twice_changes_nothing() {
+    for kind in [
+        EventKind::Prompt,
+        start("Bash", "a"),
+        start("AskUserQuestion", "a"),
+        ask("Bash", "a"),
+        end("Bash", "a"),
+        stop("Done."),
+        stop("Shall I?"),
+        EventKind::Interrupt,
+    ] {
+        let mut deck = after([event(1, EventKind::Prompt), event(2, kind.clone())]);
+        let once = deck.cards();
+        deck.apply(&event(2, kind.clone()));
+        assert_eq!(deck.cards(), once, "{kind:?}");
+    }
+}
+
+#[test]
+fn an_event_without_optional_fields_works() {
+    let bare = |at, kind| Event {
+        turn: None,
+        process: None,
+        ..event(at, kind)
+    };
+    let nameless = |tool: &str| Call {
+        id: None,
+        tool: tool.into(),
+        fingerprint: None,
+    };
+    let mut deck = after([
+        bare(1, EventKind::Prompt),
+        bare(
+            2,
+            EventKind::ToolStart {
+                call: nameless("Bash"),
+                activity: None,
+            },
+        ),
+        bare(3, EventKind::PermissionRequest(nameless("Bash"))),
+    ]);
+    assert_eq!(only(&deck).status, Status::NeedsYou);
+    deck.apply(&bare(4, EventKind::ToolEnd(nameless("Bash"))));
+    assert_eq!(only(&deck).status, Status::Working);
+    deck.apply(&bare(
+        5,
+        EventKind::Stop {
+            message: None,
+            background: false,
+        },
+    ));
+    assert_eq!(only(&deck).status, Status::Finished);
+}
+
+#[test]
+fn a_block_is_cleared_and_set_even_when_a_parallel_tool_was_faster() {
+    // The end of the blocked tool arrives after a newer event.
+    let deck = after([
+        event(1, EventKind::Prompt),
+        event(2, start("Bash", "a")),
+        event(3, ask("Bash", "a")),
+        event(6, start("Read", "b")),
+        event(5, end("Bash", "a")),
+    ]);
+    assert_eq!(only(&deck).status, Status::Working);
+    // The request arrives after a newer event.
+    let deck = after([
+        event(1, EventKind::Prompt),
+        event(2, start("Bash", "a")),
+        event(4, start("Read", "b")),
+        event(3, ask("Bash", "a")),
+    ]);
+    assert_eq!(only(&deck).status, Status::NeedsYou);
+    // The request arrives before its own start.
+    let mut deck = after([
+        event(1, EventKind::Prompt),
+        event(3, ask("Bash", "a")),
+        event(2, start("Bash", "a")),
+    ]);
+    assert_eq!(only(&deck).status, Status::NeedsYou);
+    deck.apply(&event(4, end("Bash", "a")));
+    assert_eq!(only(&deck).status, Status::Working);
+}
+
+#[test]
+fn a_request_that_arrives_after_its_answer_is_ignored() {
+    assert_eq!(
+        only(&after([
+            event(1, EventKind::Prompt),
+            event(2, start("Bash", "a")),
+            event(4, end("Bash", "a")),
+            event(3, ask("Bash", "a")),
+        ]))
+        .status,
+        Status::Working
+    );
+}
+
+#[test]
+fn a_question_that_arrives_after_its_answer_is_ignored() {
+    let deck = after([
+        event(1, EventKind::Prompt),
+        event(3, end("AskUserQuestion", "a")),
+        event(2, start("AskUserQuestion", "a")),
+    ]);
+    assert_eq!(only(&deck).status, Status::Working);
+}
+
+// Blocks
+
+#[test]
+fn only_the_blocked_call_clears_its_block() {
+    let blocked = because(Status::NeedsYou, "Needs permission");
+    // The start of the blocked call never arrived. Only its input tells them apart.
+    assert_eq!(outcome([ask("Bash", "a"), end("Bash", "b")]), blocked);
+    assert_eq!(outcome([ask("Bash", "a"), end("Bash", "a")]), WORKING);
+    // An earlier call of the same tool, reported late.
+    let nameless = || Call {
+        id: None,
+        tool: "Bash".into(),
+        fingerprint: None,
+    };
+    let deck = after([
+        event(1, EventKind::Prompt),
+        event(5, EventKind::PermissionRequest(nameless())),
+        event(4, EventKind::ToolEnd(nameless())),
+    ]);
+    assert_eq!(only(&deck).status, Status::NeedsYou);
+}
+
+#[test]
+fn two_identical_calls_are_two_blocks() {
+    let twin = |id: Option<&str>| Call {
+        id: id.map(str::to_owned),
+        tool: "Bash".into(),
+        fingerprint: Some("same".into()),
+    };
+    let begin = |id| EventKind::ToolStart {
+        call: twin(Some(id)),
+        activity: None,
+    };
+    let mut kinds = vec![
+        begin("a"),
+        begin("b"),
+        EventKind::PermissionRequest(twin(None)),
+        EventKind::PermissionRequest(twin(None)),
+        EventKind::ToolEnd(twin(Some("a"))),
+    ];
+    assert_eq!(outcome(kinds.clone()).0, Status::NeedsYou);
+    kinds.push(EventKind::ToolEnd(twin(Some("b"))));
+    assert_eq!(outcome(kinds), WORKING);
+}
+
+#[test]
+fn another_tool_finishing_does_not_clear_a_block() {
+    let blocked = because(Status::NeedsYou, "Needs permission");
+    for other in ["Read", "Bash"] {
+        let kinds = [
+            start("Bash", "a"),
+            start(other, "b"),
+            ask("Bash", "a"),
+            end(other, "b"),
+        ];
+        assert_eq!(outcome(kinds), blocked, "{other}");
+    }
+}
+
+#[test]
+fn two_blocks_must_both_clear() {
+    let mut deck = after([
+        event(1, EventKind::Prompt),
+        event(2, start("Bash", "a")),
+        event(3, start("Bash", "b")),
+        event(4, ask("Bash", "a")),
+        event(5, ask("Bash", "b")),
+    ]);
+    assert_eq!(only(&deck).needs_you_since, Some(4_000));
+    deck.apply(&event(6, end("Bash", "a")));
+    assert_eq!(only(&deck).needs_you_since, Some(5_000));
+    deck.apply(&event(7, end("Bash", "b")));
+    let card = only(&deck);
+    assert_eq!((card.status, card.needs_you_since), (Status::Working, None));
+}
+
+#[test]
+fn a_blocked_subagent_blocks_its_session() {
+    let mut deck = after([
+        event(1, EventKind::Prompt),
+        from("a1", event(2, EventKind::SubagentStart)),
+        from("a1", event(3, start("Bash", "a"))),
+        from("a1", event(4, ask("Bash", "a"))),
+        // The main session carries on meanwhile.
+        event(5, start("Bash", "b")),
+        event(6, end("Bash", "b")),
+        event(7, stop_in_background("Waiting.")),
+    ]);
+    let card = only(&deck);
+    assert_eq!(card.status, Status::NeedsYou);
+    assert_eq!(card.subagents[0].status, Status::NeedsYou);
+    deck.apply(&from("a1", event(8, end("Bash", "a"))));
+    let card = only(&deck);
+    assert_eq!(card.reason.as_deref(), Some("Waiting on background work"));
+    assert_eq!(card.subagents[0].status, Status::Working);
+}
+
+#[test]
+fn ending_the_turn_clears_blocks() {
+    let failure = EventKind::StopFailure {
+        error: "server_error".into(),
+        message: None,
+    };
+    for (kind, status) in [
+        (stop("Done."), Status::Finished),
+        (EventKind::Interrupt, Status::Finished),
+        (failure, Status::Error),
+        (EventKind::Prompt, Status::Working),
+    ] {
+        let ended = outcome([start("Bash", "a"), ask("Bash", "a"), kind.clone()]);
+        assert_eq!(ended.0, status, "{kind:?}");
+    }
+}
+
+// Turns
+
+#[test]
+fn a_late_tool_end_does_not_reopen_a_turn_but_new_work_does() {
+    let finished = [event(1, EventKind::Prompt), event(5, stop("Done."))];
+    let mut deck = after(finished);
+    deck.apply(&event(6, end("Bash", "a")));
+    assert_eq!(only(&deck).status, Status::Finished);
+    deck.apply(&event(7, start("Bash", "b")));
+    assert_eq!(only(&deck).status, Status::Working);
+
+    let mut deck = after([event(1, EventKind::Prompt), event(5, stop("Done."))]);
+    deck.apply(&in_turn("t2", event(6, end("Bash", "a"))));
+    assert_eq!(only(&deck).status, Status::Working);
+}
+
+#[test]
+fn a_subagent_that_was_never_seen_starting() {
+    let mut deck = after([
+        event(1, EventKind::Prompt),
+        from("a1", event(2, EventKind::SubagentStop)),
+    ]);
+    assert!(only(&deck).subagents.is_empty());
+    // Still running when Deckhand opened, so it gets a row.
+    deck.apply(&from("a2", event(3, start("Bash", "a"))));
+    assert_eq!(only(&deck).subagents.len(), 1);
+    // A late event does not bring back one that stopped.
+    deck.apply(&from("a2", event(5, EventKind::SubagentStop)));
+    deck.apply(&from("a2", event(4, end("Bash", "a"))));
+    assert!(only(&deck).subagents.is_empty());
+}
+
+// Which cards there are
+
+#[test]
+fn an_unknown_session_gets_a_card() {
+    for (kind, status) in [
+        (EventKind::Prompt, Status::Working),
+        (end("Bash", "a"), Status::Working),
+        (ask("Bash", "a"), Status::NeedsYou),
+        (stop("Done."), Status::Finished),
+        (EventKind::Notification(Notice::Idle), Status::Finished),
+        (EventKind::Other, Status::Starting),
+    ] {
+        let deck = after([event(1, kind.clone())]);
+        assert_eq!(only(&deck).status, status, "{kind:?}");
+    }
+    let deck = after([from("a1", event(1, start("Bash", "a")))]);
+    assert_eq!(only(&deck).status, Status::Working);
+    let deck = after([event(1, EventKind::SessionEnd)]);
+    assert!(deck.cards().is_empty());
+}
+
+#[test]
+fn clear_and_resume_replace_the_card() {
+    for source in [StartSource::Clear, StartSource::Resume, StartSource::Fork] {
+        let new = in_session("s2", event(6, EventKind::SessionStart(source)));
+        let old_ends = event(5, EventKind::SessionEnd);
+        for events in [
+            [old_ends.clone(), new.clone()],
+            [new.clone(), old_ends.clone()],
+        ] {
+            let mut deck = after([event(1, EventKind::Prompt)]);
+            for event in &events {
+                deck.apply(event);
+            }
+            assert_eq!(only(&deck).id, "s2", "{source:?}");
+        }
+    }
+}
+
+#[test]
+fn a_hidden_session_is_replaced_by_a_hidden_one() {
+    let resume = EventKind::SessionStart(StartSource::Resume);
+    let deck = after([event(1, resume.clone()), in_session("s2", event(2, resume))]);
+    assert!(deck.cards().is_empty());
+}
+
+#[test]
+fn a_late_start_does_not_replace_a_newer_session() {
+    let startup = EventKind::SessionStart(StartSource::Startup);
+    let deck = after([
+        event(5, EventKind::Prompt),
+        in_session("s2", event(3, startup)),
+    ]);
+    assert!(deck.cards().iter().any(|card| card.id == "s1"));
+}
+
+#[test]
+fn two_sessions_in_one_folder_are_two_cards() {
+    let other = Event {
+        process: Some(Process { pid: 8, started: 1 }),
+        ..in_session(
+            "s2",
+            event(2, EventKind::SessionStart(StartSource::Startup)),
+        )
+    };
+    let deck = after([event(1, EventKind::Prompt), other]);
+    assert_eq!(deck.cards().len(), 2);
+}
+
+#[test]
+fn a_process_that_is_gone_is_lost_for_ten_minutes() {
+    let mut deck = after([
+        event(1, EventKind::Prompt),
+        event(2, EventKind::ProcessGone),
+    ]);
+    let card = only(&deck);
+    assert_eq!(
+        (card.status, card.reason),
+        because(Status::Lost, "Ended unexpectedly")
+    );
+    deck.tick(2 * SECOND + 10 * MINUTE - 1);
+    assert_eq!(deck.cards().len(), 1);
+    deck.tick(2 * SECOND + 10 * MINUTE);
+    assert!(deck.cards().is_empty());
+}
+
+#[test]
+fn another_process_being_gone_changes_nothing() {
+    let old = Event {
+        process: Some(Process { pid: 6, started: 1 }),
+        ..event(2, EventKind::ProcessGone)
+    };
+    let deck = after([event(1, EventKind::Prompt), old]);
+    assert_eq!(only(&deck).status, Status::Working);
+}
+
+// Time
+
+#[test]
+fn silent_work_is_quiet_after_fifteen_minutes() {
+    let mut deck = after([event(0, EventKind::Prompt)]);
+    deck.tick(15 * MINUTE - 1);
+    assert_eq!(only(&deck).status, Status::Working);
+    deck.tick(15 * MINUTE);
+    assert_eq!(only(&deck).status, Status::Quiet);
+    deck.apply(&event(16 * 60, end("Bash", "a")));
+    assert_eq!(only(&deck).status, Status::Working);
+}
+
+#[test]
+fn a_finished_card_goes_after_thirty_minutes_and_new_work_brings_it_back() {
+    let mut deck = after([event(0, stop("Done."))]);
+    deck.tick(30 * MINUTE - 1);
+    assert_eq!(deck.cards().len(), 1);
+    deck.tick(30 * MINUTE);
+    assert!(deck.cards().is_empty());
+    deck.apply(&event(31 * 60, end("Bash", "a")));
+    assert!(deck.cards().is_empty(), "a late event is not new work");
+    deck.apply(&event(32 * 60, EventKind::Prompt));
+    assert_eq!(only(&deck).status, Status::Working);
+}
+
+#[test]
+fn cards_that_need_you_and_errors_stay() {
+    let failure = EventKind::StopFailure {
+        error: "rate_limit".into(),
+        message: None,
+    };
+    for (kind, status) in [
+        (stop("Shall I go on?"), Status::NeedsYou),
+        (ask("Bash", "a"), Status::NeedsYou),
+        (failure, Status::Error),
+    ] {
+        let mut deck = after([event(0, kind)]);
+        deck.tick(24 * 60 * MINUTE);
+        assert_eq!(only(&deck).status, status);
+    }
+}
+
+#[test]
+fn a_finished_session_that_needs_input_stays() {
+    let mut deck = after([
+        event(0, stop("Done.")),
+        event(1, EventKind::Notification(Notice::Input)),
+    ]);
+    deck.tick(24 * 60 * MINUTE);
+    assert_eq!(only(&deck).status, Status::NeedsYou);
+}
+
+// Closing
+
+#[test]
+fn a_closed_card_returns_for_a_prompt_or_when_it_needs_you() {
+    let failure = EventKind::StopFailure {
+        error: "rate_limit".into(),
+        message: None,
+    };
+    for first in [
+        EventKind::SessionStart(StartSource::Startup),
+        EventKind::Prompt,
+        ask("Bash", "a"),
+        stop("Done."),
+        stop("Shall I go on?"),
+        failure,
+    ] {
+        let closed = || {
+            let mut deck = after([event(1, first.clone())]);
+            deck.close("s1");
+            assert!(deck.cards().is_empty());
+            deck
+        };
+        for stays_away in [start("Read", "x"), end("Bash", "a"), stop("Done.")] {
+            let mut deck = closed();
+            deck.apply(&event(2, stays_away.clone()));
+            assert!(deck.cards().is_empty(), "{first:?}, then {stays_away:?}");
+        }
+        for returns in [EventKind::Prompt, ask("Bash", "b"), stop("Shall I?")] {
+            let mut deck = closed();
+            deck.apply(&event(2, returns.clone()));
+            assert_eq!(deck.cards().len(), 1, "{first:?}, then {returns:?}");
+        }
+        let mut deck = closed();
+        deck.apply(&in_turn("t2", event(2, start("Read", "x"))));
+        assert_eq!(deck.cards().len(), 1, "{first:?}, then a new turn");
+    }
+}

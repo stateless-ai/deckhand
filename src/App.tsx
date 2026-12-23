@@ -1,19 +1,54 @@
-import { useState } from "react";
-import { demoSessions } from "./demo/sessions";
+import { useEffect, useState } from "react";
 import { Deck } from "./features/deck/Deck";
-import type { Session } from "./lib/session";
+import {
+  closeSession,
+  type DeckState,
+  startDemo,
+  watchDeck,
+} from "./lib/deck-bridge";
 
 export function App() {
-  // Null until demo mode starts. Real sessions arrive in slice 3.
-  const [demo, setDemo] = useState<Session[] | null>(null);
+  const [deck, setDeck] = useState<DeckState>({ isDemo: false, sessions: [] });
+  const [failed, setFailed] = useState(false);
+
+  function fail(error: unknown) {
+    console.error("The deck could not be updated", error);
+    setFailed(true);
+  }
+
+  useEffect(
+    () =>
+      watchDeck(
+        (next) => {
+          setDeck(next);
+          setFailed(false);
+        },
+        (error) => {
+          console.error("The deck could not be read", error);
+          setFailed(true);
+        },
+      ),
+    [],
+  );
+
   return (
-    <Deck
-      sessions={demo ?? []}
-      isDemo={demo !== null}
-      onClose={(id) =>
-        setDemo((all) => all?.filter((session) => session.id !== id) ?? null)
-      }
-      onTryDemo={() => setDemo(demoSessions(Date.now()))}
-    />
+    <>
+      {failed && (
+        <p role="alert" className="bg-card p-2 text-body text-error">
+          Something went wrong, so the cards may be out of date. Restarting the
+          app usually helps.
+        </p>
+      )}
+      <Deck
+        sessions={deck.sessions}
+        isDemo={deck.isDemo}
+        onClose={(id) => {
+          closeSession(id).catch(fail);
+        }}
+        onTryDemo={() => {
+          startDemo().catch(fail);
+        }}
+      />
+    </>
   );
 }
