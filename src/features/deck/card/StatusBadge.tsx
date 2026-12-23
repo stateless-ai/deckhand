@@ -19,14 +19,17 @@ function WaitTime({ since }: { since: number }) {
 export function StatusBadge({
   status,
   needsYouSince,
+  compact = false,
 }: {
   status: Status;
   needsYouSince: number | null;
+  /** Drops the outline, for lists where many badges sit together. */
+  compact?: boolean;
 }) {
   const { word, icon, color } = looks[status];
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-current px-2 py-0.5 font-medium text-small ${color}`}
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-small ${compact ? "" : "rounded-full border border-current px-2 py-0.5"} ${color}`}
     >
       <span
         aria-hidden="true"

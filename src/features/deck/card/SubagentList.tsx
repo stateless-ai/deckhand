@@ -11,7 +11,7 @@ function Row({ subagent }: { subagent: Subagent }) {
   return (
     <li className="flex min-w-0 items-center gap-2">
       <span className="shrink-0 text-small text-ink-soft">{subagent.type}</span>
-      <StatusBadge status={subagent.status} needsYouSince={null} />
+      <StatusBadge status={subagent.status} needsYouSince={null} compact />
       {subagent.line !== null && (
         <span
           className="min-w-0 flex-1 truncate text-small"
@@ -40,7 +40,7 @@ export function SubagentList(props: { subagents: readonly Subagent[] }) {
     <div className="min-w-0">
       <ul
         aria-label="Subagents"
-        className="flex min-w-0 flex-col gap-1 text-body"
+        className="flex min-w-0 flex-col gap-0.5 text-body"
       >
         {shown.map((subagent) => (
           <Row key={subagent.id} subagent={subagent} />

@@ -42,6 +42,8 @@ export function Card(props: {
   const segments = path.split("/");
   const folder = segments[segments.length - 1] || path;
   const dimmed = status === "quiet" || status === "lost";
+  // Subagents need room too, so the message gives some up.
+  const clamp = subagents.length > 0 ? "line-clamp-2" : "line-clamp-4";
   const reasonColor =
     status === "needs_you"
       ? "text-needs-you"
@@ -99,12 +101,12 @@ export function Card(props: {
           runsInDeckhand ? (
             <div className="rounded-card bg-raised p-2 font-mono">
               <div className="text-small text-ink-faint">Terminal preview</div>
-              <div dir="auto" className="line-clamp-4 break-words text-body">
+              <div dir="auto" className={`${clamp} break-words text-body`}>
                 {message}
               </div>
             </div>
           ) : (
-            <div dir="auto" className="line-clamp-4 break-words text-body">
+            <div dir="auto" className={`${clamp} break-words text-body`}>
               {message}
             </div>
           )

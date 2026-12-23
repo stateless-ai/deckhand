@@ -22,7 +22,7 @@
   --claude: light-dark(#a8492a, #e88f6f);
   --codex: light-dark(#0d6e68, #5cc9c1);
 
-  --card-height: 15rem;
+  --card-height: 17rem;
   --card-pad: 0.75rem;
   --deck-gap: 0.625rem;
   --card-radius: 0.375rem;
@@ -40,7 +40,7 @@
   --ink-soft: light-dark(#57524a, #bbb8b3);
   --ink-faint: light-dark(#69635a, #a19e99);
 
-  --card-height: 18rem;
+  --card-height: 20rem;
   --card-pad: 1.125rem;
   --deck-gap: 1rem;
   --card-radius: 0.875rem;
