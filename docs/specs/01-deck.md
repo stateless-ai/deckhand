@@ -1,6 +1,6 @@
 # Slice 1: the deck with demo data
 
-Status: waiting for approval
+Status: approved 2026-12-23
 
 The main window, filled with made-up sessions. Nothing reads real sessions, Git or GitHub yet.
 

@@ -1,5 +1,83 @@
 @import "tailwindcss";
 
+/* Two designs share these names. Components use the names and never raw colors. */
 :root {
   color-scheme: dark light;
+
+  /* A, control room */
+  --deck: light-dark(#f3f4f6, #08090b);
+  --card: light-dark(#ffffff, #0f1114);
+  --raised: light-dark(#eceef1, #171a1f);
+  --line: light-dark(#d5d9df, #23272e);
+  --ink: light-dark(#14171c, #e8eaed);
+  --ink-soft: light-dark(#4b525d, #a3aab5);
+  --ink-faint: light-dark(#626a76, #858d99);
+  --focus: light-dark(#1d5fd1, #7db0ff);
+
+  --starting: light-dark(#5b6370, #9aa2ae);
+  --working: light-dark(#1d5fd1, #6aa5ff);
+  --needs-you: light-dark(#8f5200, #ffb340);
+  --finished: light-dark(#1a7038, #56cf7f);
+  --error: light-dark(#bd2626, #ff7b74);
+  --claude: light-dark(#a8492a, #e88f6f);
+  --codex: light-dark(#0d6e68, #5cc9c1);
+
+  --card-height: 15rem;
+  --card-pad: 0.75rem;
+  --deck-gap: 0.625rem;
+  --card-radius: 0.375rem;
+  --text-title: 0.875rem;
+  --text-body: 0.8125rem;
+  --text-small: 0.6875rem;
+}
+
+:root[data-design="b"] {
+  --deck: light-dark(#f4f1ec, #1d1e22);
+  --card: light-dark(#fffdfa, #282a2f);
+  --raised: light-dark(#ece8e1, #33363c);
+  --line: light-dark(#dcd6cc, #3b3e45);
+  --ink: light-dark(#25231f, #efedea);
+  --ink-soft: light-dark(#57524a, #bbb8b3);
+  --ink-faint: light-dark(#69635a, #a19e99);
+
+  --card-height: 18rem;
+  --card-pad: 1.125rem;
+  --deck-gap: 1rem;
+  --card-radius: 0.875rem;
+  --text-title: 1rem;
+  --text-body: 0.9375rem;
+  --text-small: 0.8125rem;
+}
+
+@theme inline {
+  --color-deck: var(--deck);
+  --color-card: var(--card);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-focus: var(--focus);
+  --color-starting: var(--starting);
+  --color-working: var(--working);
+  --color-needs-you: var(--needs-you);
+  --color-finished: var(--finished);
+  --color-error: var(--error);
+  --color-claude: var(--claude);
+  --color-codex: var(--codex);
+  --text-title: var(--text-title);
+  --text-body: var(--text-body);
+  --text-small: var(--text-small);
+  --radius-card: var(--card-radius);
+}
+
+body {
+  background: var(--deck);
+  color: var(--ink);
+  font-family: -apple-system, system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
