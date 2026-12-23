@@ -8,12 +8,9 @@ Covers F3, F7 and the visible parts of F5, F6 and F41. Status changes come from 
 
 ## Look
 
-Two designs, built as two sets of named color, spacing and type tokens over the same components:
+Two designs were built and compared: a compact near-black one and a roomier dark grey one. The owner picked the compact one on 2026-12-23, with larger text: 15 px titles, 14 px body, and nothing below 12 px.
 
-- **A, control room:** near-black, compact, thin lines, color only for status.
-- **B, calm desk:** softer dark grey, roomier cards, larger text.
-
-Both have a light version. The owner picks one from screenshots and the other is deleted. No raw hex values in components.
+Dark or light follows the Mac's setting. Choosing one by hand comes with Settings in slice 12. No raw hex values in components.
 
 ## Behavior
 
@@ -34,7 +31,7 @@ Both have a light version. The owner picks one from screenshots and the other is
 
 **Order:** `needs_you` first with the longest wait on top, then `error`, `working`, `finished`, then the rest. Within a group the order stays as it was.
 
-**Moving:** a card slides to its new place. While the pointer is over the deck, or a card has keyboard focus, moves wait until it leaves. With reduced motion on, cards move without sliding.
+**Moving:** a card slides to its new place. While the pointer moves over the deck, and for 3 seconds after it stops, moves wait. They also wait while a card has keyboard focus. A pointer left lying on the deck does not block moves for good. With reduced motion on, cards move without sliding.
 
 **Columns:** the chosen number is the most that is shown. Narrow windows drop to fewer, down to one.
 

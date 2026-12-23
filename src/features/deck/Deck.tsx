@@ -5,6 +5,7 @@ import { EmptyState } from "./EmptyState";
 import { type ColumnCount, Header } from "./Header";
 import { isArrowKey, nextIndex } from "./navigation";
 import { useDeckOrder } from "./use-deck-order";
+import { usePointerHold } from "./use-pointer-hold";
 import { useSlide } from "./use-slide";
 
 // The chosen number is the most that is shown. Narrow windows get fewer.
@@ -31,12 +32,12 @@ export function Deck({
   onTryDemo: () => void;
 }) {
   const [columns, setColumns] = useState<ColumnCount>(3);
-  const [pointerInside, setPointerInside] = useState(false);
+  const pointer = usePointerHold();
   const [focusInside, setFocusInside] = useState(false);
   const [current, setCurrent] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
 
-  const cards = useDeckOrder(sessions, pointerInside || focusInside);
+  const cards = useDeckOrder(sessions, pointer.held || focusInside);
   useSlide(list, cards.map(({ id }) => id).join("\n"));
 
   // Exactly one card is in the Tab order. Arrow keys move between them.
@@ -87,9 +88,12 @@ export function Deck({
           last card closes and would never report that the pointer left. */}
       <main
         className="min-h-0 flex-1 overflow-y-auto p-(--deck-gap)"
-        onPointerEnter={() => setPointerInside(true)}
-        onPointerLeave={() => setPointerInside(false)}
-        onFocus={() => setFocusInside(true)}
+        onPointerMove={pointer.hold}
+        onPointerLeave={pointer.release}
+        onFocus={(event) =>
+          // Only keyboard focus. A mouse click leaves focus behind on the card.
+          setFocusInside(event.target.matches(":focus-visible"))
+        }
         onBlur={onBlur}
       >
         {cards.length === 0 ? (

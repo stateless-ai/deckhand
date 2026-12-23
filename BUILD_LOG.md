@@ -39,3 +39,8 @@ Started 2026-12-23.
 | 07: header and empty state, 9 test cases | Passed first try, 10 min 16 s                                                                                                                       |
 
 **What Claude got wrong:** the task file listed lint rules as things to satisfy, and Qwen tried to check each one in its head. Later task files say a formatter and someone else will check.
+
+- Cards with subagents hid the session's own message. Seen in the first screenshots. The message now gets two lines and subagent badges lost their outline.
+- Cards would have stopped moving for good with the mouse left lying on the deck, or after closing a card by mouse. Found in Claude's own review of the slice. Holding now ends 3 seconds after the pointer stops, and only keyboard focus holds cards.
+
+**Design:** the owner picked the compact near-black design and asked for larger text. The smallest size went from 11 to 12 px.

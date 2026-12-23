@@ -43,6 +43,12 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 
 - Tauri's plugin documents click actions as mobile only. Choose in slice 8 between no click action and a small native macOS module.
 
+## Look
+
+- Compact near-black design. Titles 15 px, body 14 px, nothing below 12 px.
+- Dark or light follows the Mac from slice 1. Settings adds System, Light and Dark in slice 12.
+- Cards stay put while the pointer moves over the deck and for 3 seconds after it stops.
+
 ## Working method
 
 - The Qwen command also gets `--no-mcp`, because `--tools` does not block MCP tools.

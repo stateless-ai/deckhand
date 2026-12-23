@@ -1,8 +1,15 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { demoSessions } from "../../demo/sessions";
 import type { Session } from "../../lib/session";
 import { Deck } from "./Deck";
+import { REST_MS } from "./use-pointer-hold";
 
 afterEach(cleanup);
 
@@ -43,11 +50,36 @@ it("holds moves while the pointer is over the deck", () => {
         ? { ...session, status: "needs_you", needsYouSince: 1 }
         : session,
   );
-  fireEvent.pointerEnter(screen.getByRole("main"));
+  fireEvent.pointerMove(screen.getByRole("main"));
   rerender(deck(changed));
   expect(ids()).toEqual(before);
   fireEvent.pointerLeave(screen.getByRole("main"));
   expect(ids()[0]).toBe("demo-7");
+});
+
+it("stops holding when the pointer rests on the deck", () => {
+  vi.useFakeTimers();
+  try {
+    const { rerender } = render(deck(all));
+    const before = ids();
+    fireEvent.pointerMove(screen.getByRole("main"));
+    rerender(
+      deck(
+        all.map(
+          (session): Session =>
+            session.id === "demo-7"
+              ? { ...session, status: "needs_you", needsYouSince: 1 }
+              : session,
+        ),
+      ),
+    );
+    act(() => vi.advanceTimersByTime(REST_MS - 1));
+    expect(ids()).toEqual(before);
+    act(() => vi.advanceTimersByTime(1));
+    expect(ids()[0]).toBe("demo-7");
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("keeps one card in the Tab order and moves it with the arrow keys", () => {
