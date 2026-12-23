@@ -1,10 +1,14 @@
-import { useId } from "react";
+import { Segmented } from "../../components/Segmented";
 import { APP_NAME } from "../../lib/app";
 import type { Session } from "../../lib/session";
+import { ThemeSwitch } from "../theme/ThemeSwitch";
 
 export type ColumnCount = 2 | 3 | 4;
 
-const columnOptions: readonly ColumnCount[] = [2, 3, 4];
+const columnOptions = ([2, 3, 4] as const).map((value) => ({
+  value,
+  label: String(value),
+}));
 const actions = ["New agent", "My work", "Settings"] as const;
 const comingSoon = "Coming in a later version";
 
@@ -15,7 +19,6 @@ export function Header(props: {
   onColumnsChange: (columns: ColumnCount) => void;
 }) {
   const { sessions, isDemo, columns, onColumnsChange } = props;
-  const name = useId();
   const working = sessions.filter(
     (session) => session.status === "working",
   ).length;
@@ -44,28 +47,15 @@ export function Header(props: {
         <span className="text-finished">{finished} finished</span>
       </div>
 
-      <fieldset className="ml-auto flex items-center gap-0.5 rounded-card border border-line p-0.5">
-        <legend className="sr-only">Columns</legend>
-        {columnOptions.map((option) => (
-          <label key={option} className="cursor-pointer">
-            <input
-              type="radio"
-              name={name}
-              value={option}
-              checked={columns === option}
-              onChange={() => onColumnsChange(option)}
-              className="peer sr-only"
-            />
-            <span
-              className={`block rounded-card px-2 py-0.5 text-small peer-focus-visible:outline-2 peer-focus-visible:outline-focus ${
-                columns === option ? "bg-raised text-ink" : "text-ink-soft"
-              }`}
-            >
-              {option}
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        <Segmented
+          legend="Columns"
+          options={columnOptions}
+          value={columns}
+          onChange={onColumnsChange}
+        />
+        <ThemeSwitch />
+      </div>
 
       {actions.map((label) => (
         <button

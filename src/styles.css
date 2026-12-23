@@ -52,6 +52,14 @@
   --radius-card: var(--card-radius);
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 body {
   background: var(--deck);
   color: var(--ink);

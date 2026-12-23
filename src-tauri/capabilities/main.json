@@ -3,5 +3,5 @@
   "identifier": "main",
   "description": "The deck window. Add only the permissions it uses.",
   "windows": ["main"],
-  "permissions": []
+  "permissions": ["core:window:allow-set-theme"]
 }

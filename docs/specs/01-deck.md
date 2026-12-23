@@ -10,7 +10,7 @@ Covers F3, F7 and the visible parts of F5, F6 and F41. Status changes come from 
 
 Two designs were built and compared: a compact near-black one and a roomier dark grey one. The owner picked the compact one on 2026-12-23, with larger text: 15 px titles, 14 px body, and nothing below 12 px.
 
-Dark or light follows the Mac's setting. Choosing one by hand comes with Settings in slice 12. No raw hex values in components.
+Dark or light follows the Mac's setting. A System / Light / Dark switch in the header overrides it and is remembered. It moves into Settings in slice 12. No raw hex values in components.
 
 ## Behavior
 
