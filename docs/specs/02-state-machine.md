@@ -34,6 +34,7 @@ Names checked against the Claude Code hooks page on 2026-12-23. Codex gets its o
 | `Notification` agent_needs_input, elicitation_dialog, elicitation_url_dialog | `needs_you`, "Needs your input"                                                                                            |
 | `Notification` quota_auto_resume_stale                                       | `needs_you`, "Waiting for you to continue"                                                                                 |
 | `Notification` idle_prompt                                                   | ignored, unless the setting is on (slice 12)                                                                               |
+| `Notification` elicitation_complete, elicitation_response                    | ends that wait                                                                                                             |
 | any other `Notification`, any unknown event                                  | no change to an existing card                                                                                              |
 | `Stop`                                                                       | `needs_you` if it ends on a question, else `working` with "Waiting on background work" if tasks still run, else `finished` |
 | `Interrupt`                                                                  | `finished`, "Interrupted"                                                                                                  |
@@ -43,12 +44,12 @@ Names checked against the Claude Code hooks page on 2026-12-23. Codex gets its o
 
 ## Rules
 
-1. An event older than the newest one applied to a session never changes its status.
+1. An event older than the newest one applied to a session never changes its status. One exception, because tools run side by side and their events can overtake each other: a permission request and the end of the blocked tool still count when a newer event of another tool arrived first. Nothing from before the current turn counts.
 2. Events with an `agent_id` change that subagent's row, which keeps its own newest time. If a subagent needs permission, its session needs you too.
 3. An unknown session gets a card from any event except `SessionEnd` and a resumed `SessionStart`.
-4. `needs_you` ends when the thing that blocked it moves on, or on a new prompt, `Stop`, `Interrupt` or `StopFailure`. Another tool finishing beside it does not count. With two blocks, both must clear. The wait time counts from the first.
+4. `needs_you` ends when the thing that blocked it moves on, or on a new prompt, `Stop`, `Interrupt` or `StopFailure`. Another tool finishing beside it does not count. With two blocks, both must clear. The wait time counts from the oldest one still open. A blocked background subagent stays blocked when the main session gets a new prompt.
 5. After a turn ends, a late `PostToolUse` from that turn does not reopen it. A newer `PreToolUse` does, because a stop hook can tell Claude to carry on in the same turn.
-6. `/clear` and `/resume` inside a session replace its card. The old and new session are matched by process.
+6. `/clear` and `/resume` inside a session replace its card. The old and new session are matched by process. After a session ends, its late events make no new card.
 7. Two sessions in one folder are two cards.
 8. A turn ends on a question when the last message ends with a question mark, or its last paragraph opens with a phrase from one fixed list, such as "Should I" or "Would you like". Text in code blocks does not count.
 9. Time limits run through a second pure function that takes the session and the time.
@@ -72,11 +73,14 @@ Demo mode is a lasting part of the app, for new users and the README recording.
 ## Files
 
     src-tauri/src/sessions/event.rs      typed events
-    src-tauri/src/sessions/session.rs    session types, same shape as src/lib/session.ts
+    src-tauri/src/sessions/session.rs    what is remembered about a session
     src-tauri/src/sessions/machine.rs    the two pure functions
     src-tauri/src/sessions/question.rs   does a message end on a question
     src-tauri/src/sessions/deck.rs       all sessions: new, replaced, hidden, removed
-    src-tauri/src/demo.rs                the scripted events, replaces src/demo/
+    src-tauri/src/sessions/card.rs       what the window gets, same shape as src/lib/session.ts
+    src-tauri/src/live.rs                the deck on screen and the commands the window can send
+    src-tauri/src/demo/                  plays the scripted events, replaces src/demo/
+    fixtures/demo-deck.json              written by Rust, read by the window's tests
     src/lib/deck-bridge.ts               receives the deck from Rust and checks it with Zod
     src/App.tsx                          shows what Rust sends
 

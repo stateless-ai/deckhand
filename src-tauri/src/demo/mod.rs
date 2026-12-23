@@ -109,3 +109,26 @@ fn moment(start: Nanos, second: i64) -> Nanos {
         start.saturating_add(distance)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::script::script;
+    use serde_json::{Value, json};
+
+    const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../fixtures/demo-deck.json");
+
+    /// The window's tests read the same file with Zod, so both sides agree on
+    /// the shape. Write it again with `UPDATE_FIXTURES=1 cargo test`.
+    #[test]
+    fn the_window_is_tested_with_what_this_sends() {
+        let deck = script().deck_at(1_800_000_000_000_000_000, 0);
+        let sent = json!({ "isDemo": true, "sessions": deck.cards() });
+        if std::env::var_os("UPDATE_FIXTURES").is_some() {
+            let text = serde_json::to_string_pretty(&sent).expect("cards are plain data");
+            std::fs::write(FIXTURE, text + "\n").expect("fixtures/ can be written");
+        }
+        let text = std::fs::read_to_string(FIXTURE).expect("the fixture exists");
+        let saved: Value = serde_json::from_str(&text).expect("the fixture is JSON");
+        assert_eq!(sent, saved);
+    }
+}

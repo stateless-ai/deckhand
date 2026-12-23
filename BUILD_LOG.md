@@ -49,3 +49,16 @@ Started 2026-12-23.
 **Look, still open:** the owner found the first colors dull. Claude replaced them with the navy and cyan of the app icon, and also changed tool names and titles, which nobody had asked for. Those went back. From here on, design changes are shown as pictures of one card before the app changes.
 
 **Look, settled on a picture:** the owner sent a screenshot they liked and picked one of three pictures of a single card, then saw it in light mode. Claude built it: warm charcoal and off-white, purple pull request pill, green branch pill, plain issue link, grey Git reminder. The fake terminal box is gone.
+
+## Slice 2: the state machine
+
+Started 2026-12-23.
+
+**Qwen**
+
+| Task                                 | Result                                                                                                                 |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| 08: does a message end on a question | Claude wrote it. Qwen thought for 7 minutes without saving a file and was stopped                                      |
+| 09: demo script                      | Claude wrote it. Qwen thought for almost 7 minutes, mostly about how many lines the file would have, without saving it |
+
+**What the tests missed at first:** all 34 state machine tests passed on the first run, so each rule was broken on purpose to see if a test noticed. Eight breaks went unnoticed. One was code that did nothing and is gone, the others got tests. One of those rules keeps a finished card from disappearing while it needs you.
