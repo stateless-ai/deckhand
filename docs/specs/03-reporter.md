@@ -27,10 +27,10 @@ The Claude desktop app reads the same settings files and runs the same hooks as 
 
 `deckhand-report --tool claude`, a small Rust program that hooks run once per event.
 
-- Notes the time first, reads the event from stdin (up to 1 MB), sends one line over a Unix socket and exits
-- Gives up connecting after 100 ms and stops after 250 ms in all. Whatever goes wrong, it exits 0 and prints nothing, because Claude reads what hooks print
+- Notes the time first, connects, reads the event from stdin, sends one line over a Unix socket and exits. Prompts and tool output are skipped while reading, so their size does not matter. A size limit would lose the end of a tool call with much output
+- Stops after 250 ms in all. It normally takes about 3 ms. Whatever goes wrong, it exits 0 and prints nothing, because Claude reads what hooks print
 - Finds the Claude Code process it was called from, with its start time, so `/clear` and `/resume` can replace a card
-- Sends tool names and file names only. Never commands, file contents or prompts. The agent's last message is cut at 2,000 characters
+- Sends tool names and file names only. Never commands, file contents or prompts. The agent's last message is cut to its first and last 1,000 characters, because the end shows whether it asked something
 - Adds a fingerprint of a tool's input, so a permission request can be matched to its tool. The input itself is not sent
 
 ## The listener
