@@ -1,0 +1,55 @@
+# Decisions
+
+Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file and the original spec differ, this file wins.
+
+## Setup script
+
+- `./setup.sh` installs every dependency that is missing, so someone who clones the repo needs nothing else first. This replaces "show the command and ask" for each tool.
+
+## Sessions and states
+
+- `idle_prompt` does not turn a finished card into `needs_you` by default. A setting turns it on.
+- A turn that ends with background tasks still running stays `working`, labelled "Waiting on background work", unless it ended on a question.
+- No hook was found for "permission approved". Also watch for the agent starting a new child process. Test this in slice 4.
+- `needs_you` clears only when the blocked tool moves on, not when a parallel tool finishes.
+- `AskUserQuestion`, `ExitPlanMode`, `elicitation_url_dialog` and `quota_auto_resume_stale` count as `needs_you`.
+- Events carry Claude's `prompt_id` or Codex's `turn_id`, so a late tool event cannot reopen a finished turn.
+- Ignore `SubagentStop` for subagents that were never seen starting.
+- `DECKHAND_ID` is inherited by nested agents. Check the process too before a session takes over a card.
+- Only resumed conversations stay hidden until something happens. New sessions show as `starting`.
+- `/resume` inside a session replaces its card, like `/clear`.
+- On start, dead sessions are hidden at once. "Reconnecting" is for sessions that cannot be confirmed.
+- Scripted `claude -p` runs are hidden by default, if they can be detected reliably.
+
+## Privacy
+
+- Titles may be read from conversation files outside the details window, for cards and the resume list. Read only what the title needs and never log it.
+
+## Hooks and config
+
+- Claude Code ignores `async` on `Interrupt`, and Codex always runs `SessionEnd` synchronously.
+- Settings files with comments or broken JSON: stop and change nothing.
+- Codex's `config.toml` is edited only to remove its own notifications, after showing the change and making a backup.
+- Respect `CODEX_HOME`.
+
+## Terminals
+
+- Deckhand's tmux server uses its own config file, not the user's `~/.tmux.conf`.
+- While an agent is popped out, the outside terminal sets the size and the card shows a scaled view.
+- Bring into Deckhand: quit the old copy, confirm it is gone, then resume.
+- No documented link was found for opening a local folder or an existing session in Claude desktop, or a thread in Codex desktop. Test, and fall back to bringing the app forward.
+
+## Notifications
+
+- Tauri's plugin documents click actions as mobile only. Choose in slice 8 between no click action and a small native macOS module.
+
+## Working method
+
+- The Qwen command also gets `--no-mcp`, because `--tools` does not block MCP tools.
+- Approved dependencies beyond the original stack: `serde`, `serde_json`, `jsdom`, the official Vite plugins for React and Tailwind, and Tauri's single-instance, dialog, opener and notification plugins.
+- Demo data is fixed in slice 1 and runs through the real state machine from slice 2.
+- The two design directions are the first task of slice 1, after its plan is approved.
+
+## Open
+
+- Whether Codex gets installed for testing. Needed by slice 4.

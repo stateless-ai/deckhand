@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pi -p -nc --no-session --no-mcp --model mtplx-qwen38-27b-optimized-speed --tools read,edit,write,grep,find,ls *)",
+      "Bash(pnpm test *)",
+      "Bash(pnpm lint *)",
+      "Bash(cargo test *)",
+      "Bash(cargo clippy *)"
+    ],
+    "ask": ["Bash(git push *)"]
+  }
+}
