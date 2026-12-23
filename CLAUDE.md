@@ -17,6 +17,7 @@ The full spec is `SPEC.md`, a private file that is not in the repo. `docs/decisi
 ## How we work
 
 - One slice at a time: ask how it should look and behave, write `docs/specs/NN-name.md`, stop for approval, build, review, stop until the user has tried it.
+- Never commit to `main`. Each slice gets a branch, `slice-N-name`, and one pull request, opened as a draft and marked ready when the slice is done. Only the owner merges.
 - Claude writes architecture, shared types, the reporter and socket, the state machine, hook install, and anything that starts a process.
 - Qwen writes components, pure functions, tests from a list of cases, fixtures and forms.
 - Task loop: commit, send, read the full diff, run all checks. One correction at most, then undo it and write it yourself. Record it in `BUILD_LOG.md`.
