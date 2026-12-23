@@ -1,6 +1,6 @@
 # Slice 2: the state machine
 
-Status: waiting for approval
+Status: approved 2026-12-23
 
 One pure function in Rust decides what every card shows: the session as it was, plus an event and the time, gives the session as it is now. It reads no clock and no disk. Real events arrive in slice 3, so this slice is tried with demo mode.
 
@@ -60,9 +60,9 @@ Names checked against the Claude Code hooks page on 2026-12-23. Codex gets its o
 
 ## Demo mode
 
-Kept small, because it is temporary. A fixed list of fake events goes through the real state machine: the deck fills at once, then about one card changes every 5 seconds. It plays once and stops. Pull request, issue and Git details stay made up.
+A fixed list of fake events goes through the real state machine: the deck fills at once, then about one card changes every 5 seconds. At the end it starts over, with the same sequence every time. It opens from the button or with `--demo`. Pull request, issue and Git details stay made up.
 
-**Change to the original plan:** demo mode is removed in slice 6, when real sessions show up, instead of staying for new users and the README recording.
+Demo mode is a lasting part of the app, for new users and the README recording.
 
 ## Not in this slice
 
