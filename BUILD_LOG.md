@@ -42,5 +42,6 @@ Started 2026-12-23.
 
 - Cards with subagents hid the session's own message. Seen in the first screenshots. The message now gets two lines and subagent badges lost their outline.
 - Cards would have stopped moving for good with the mouse left lying on the deck, or after closing a card by mouse. Found in Claude's own review of the slice. Holding now ends 3 seconds after the pointer stops, and only keyboard focus holds cards.
+- The 4-column switch did nothing at the size the window opens at. The owner found it on first use. Claude had only tried it in wider windows. All column counts are now checked at the opening size.
 
 **Design:** the owner picked the compact near-black design and asked for larger text. The smallest size went from 11 to 12 px.

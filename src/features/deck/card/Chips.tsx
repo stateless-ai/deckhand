@@ -1,7 +1,6 @@
 import type { GitWarning, PullRequest, Session } from "../../../lib/session";
 
-const chip =
-  "whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-small";
+const chip = "truncate rounded-full border border-line px-2 py-0.5 text-small";
 
 function pullRequestLabel({ number, state }: PullRequest): string {
   return state === "open" ? `PR #${number}` : `PR #${number} ${state}`;
@@ -28,18 +27,22 @@ export function Chips({
   const gitText = git ? gitLabel(git) : "";
   if (!pullRequest && !issue && !gitText) return null;
   return (
-    <ul className="flex min-w-0 flex-wrap gap-1">
+    <ul className="flex min-w-0 gap-1">
       {pullRequest && (
-        <li className={`${chip} text-ink-soft`}>
+        <li className={`${chip} shrink-0 text-ink-soft`}>
           {pullRequestLabel(pullRequest)}
         </li>
       )}
       {issue && (
-        <li className={`${chip} text-ink-soft`} title={issue.title}>
+        <li className={`${chip} shrink-0 text-ink-soft`} title={issue.title}>
           Issue #{issue.number}
         </li>
       )}
-      {gitText && <li className={`${chip} text-needs-you`}>{gitText}</li>}
+      {gitText && (
+        <li className={`${chip} text-needs-you`} title={gitText}>
+          {gitText}
+        </li>
+      )}
     </ul>
   );
 }
