@@ -34,5 +34,6 @@ Started 2026-12-23.
 | 02: sort sessions, 8 test cases | Passed first try, 2 min 45 s. Needed the auto-formatter                                                                                             |
 | 03: demo sessions, 7 test cases | Passed first try, 5 min 9 s. Needed the auto-formatter                                                                                              |
 | 04: status badge and chips      | Claude wrote it. Qwen spent 16 minutes, then over 4 more after clearer instructions, thinking about formatting and lint rules without saving a file |
+| 05: subagent list, 5 test cases | Passed first try, 1 min 52 s, with the shorter instructions                                                                                         |
 
 **What Claude got wrong:** the task file listed lint rules as things to satisfy, and Qwen tried to check each one in its head. Later task files say a formatter and someone else will check.
