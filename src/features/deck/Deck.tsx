@@ -1,0 +1,120 @@
+import { type FocusEvent, type KeyboardEvent, useRef, useState } from "react";
+import type { Session } from "../../lib/session";
+import { Card } from "./card/Card";
+import { EmptyState } from "./EmptyState";
+import { type ColumnCount, Header } from "./Header";
+import { isArrowKey, nextIndex } from "./navigation";
+import { useDeckOrder } from "./use-deck-order";
+import { useSlide } from "./use-slide";
+
+// The chosen number is the most that is shown. Narrow windows get fewer.
+const columnClasses: Record<ColumnCount, string> = {
+  2: "grid-cols-1 md:grid-cols-2",
+  3: "grid-cols-1 md:grid-cols-2 lg:grid-cols-3",
+  4: "grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
+};
+
+function shownColumns(list: HTMLElement): number {
+  const tracks = getComputedStyle(list).gridTemplateColumns;
+  return Math.max(1, tracks.split(" ").filter(Boolean).length);
+}
+
+export function Deck({
+  sessions,
+  isDemo,
+  onClose,
+  onTryDemo,
+}: {
+  sessions: readonly Session[];
+  isDemo: boolean;
+  onClose: (id: string) => void;
+  onTryDemo: () => void;
+}) {
+  const [columns, setColumns] = useState<ColumnCount>(3);
+  const [pointerInside, setPointerInside] = useState(false);
+  const [focusInside, setFocusInside] = useState(false);
+  const [current, setCurrent] = useState<string | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+
+  const cards = useDeckOrder(sessions, pointerInside || focusInside);
+  useSlide(list, cards.map(({ id }) => id).join("\n"));
+
+  // Exactly one card is in the Tab order. Arrow keys move between them.
+  const currentIndex = Math.max(
+    0,
+    cards.findIndex(({ id }) => id === current),
+  );
+
+  function onKeyDown(event: KeyboardEvent<HTMLLIElement>, index: number) {
+    // Arrow keys pressed inside a card's buttons belong to the button.
+    if (event.target !== event.currentTarget || !isArrowKey(event.key)) return;
+    event.preventDefault();
+    if (!list.current) return;
+    const next = nextIndex(
+      event.key,
+      index,
+      cards.length,
+      shownColumns(list.current),
+    );
+    const card = list.current.children[next];
+    if (card instanceof HTMLElement) card.focus();
+  }
+
+  function onBlur(event: FocusEvent<HTMLElement>) {
+    if (!event.currentTarget.contains(event.relatedTarget)) {
+      setFocusInside(false);
+    }
+  }
+
+  function close(id: string, index: number) {
+    onClose(id);
+    // The focused button is about to go away, so move focus to a neighbour.
+    const neighbour =
+      list.current?.children[index + 1] ?? list.current?.children[index - 1];
+    if (neighbour instanceof HTMLElement) neighbour.focus();
+    else setFocusInside(false);
+  }
+
+  return (
+    <div className="flex h-screen flex-col">
+      <Header
+        sessions={sessions}
+        isDemo={isDemo}
+        columns={columns}
+        onColumnsChange={setColumns}
+      />
+      {/* These sit on main, not the list, because the list goes away when the
+          last card closes and would never report that the pointer left. */}
+      <main
+        className="min-h-0 flex-1 overflow-y-auto p-(--deck-gap)"
+        onPointerEnter={() => setPointerInside(true)}
+        onPointerLeave={() => setPointerInside(false)}
+        onFocus={() => setFocusInside(true)}
+        onBlur={onBlur}
+      >
+        {cards.length === 0 ? (
+          <EmptyState onTryDemo={onTryDemo} />
+        ) : (
+          <ul
+            ref={list}
+            aria-label="Sessions"
+            className={`grid auto-rows-(--card-height) gap-(--deck-gap) ${columnClasses[columns]}`}
+          >
+            {cards.map((session, index) => (
+              <li
+                key={session.id}
+                data-id={session.id}
+                className="min-w-0 rounded-card"
+                tabIndex={index === currentIndex ? 0 : -1}
+                onFocus={() => setCurrent(session.id)}
+                onKeyDown={(event) => onKeyDown(event, index)}
+              >
+                <Card session={session} onClose={(id) => close(id, index)} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </main>
+    </div>
+  );
+}

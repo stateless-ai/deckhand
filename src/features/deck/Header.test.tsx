@@ -1,0 +1,135 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import type { Session, Status } from "../../lib/session";
+import { EmptyState } from "./EmptyState";
+import { Header } from "./Header";
+
+afterEach(cleanup);
+
+function session(status: Status, id: string): Session {
+  return {
+    id,
+    tool: "claude",
+    model: null,
+    title: `Session ${id}`,
+    path: `/Users/demo/code/${id}`,
+    branch: null,
+    status,
+    reason: null,
+    needsYouSince: null,
+    message: null,
+    runsInDeckhand: false,
+    subagents: [],
+    pullRequest: null,
+    issue: null,
+    git: null,
+    startedAt: 0,
+    updatedAt: 0,
+  };
+}
+
+const noop = () => {};
+
+it("shows the counts for a mixed list", () => {
+  render(
+    <Header
+      sessions={[
+        session("working", "a"),
+        session("working", "b"),
+        session("needs_you", "c"),
+        session("needs_you", "d"),
+        session("finished", "e"),
+      ]}
+      isDemo={false}
+      columns={3}
+      onColumnsChange={noop}
+    />,
+  );
+  expect(screen.getByText("2 working")).toBeInTheDocument();
+  expect(screen.getByText("2 need you")).toBeInTheDocument();
+  expect(screen.getByText("1 finished")).toBeInTheDocument();
+});
+
+it("says “1 needs you” for exactly one, with zero for the rest", () => {
+  render(
+    <Header
+      sessions={[session("needs_you", "a")]}
+      isDemo={false}
+      columns={3}
+      onColumnsChange={noop}
+    />,
+  );
+  expect(screen.getByText("1 needs you")).toBeInTheDocument();
+  expect(screen.getByText("0 working")).toBeInTheDocument();
+  expect(screen.getByText("0 finished")).toBeInTheDocument();
+});
+
+it("shows zero counts for an empty list", () => {
+  render(
+    <Header sessions={[]} isDemo={false} columns={3} onColumnsChange={noop} />,
+  );
+  expect(screen.getByText("0 working")).toBeInTheDocument();
+  expect(screen.getByText("0 need you")).toBeInTheDocument();
+  expect(screen.getByText("0 finished")).toBeInTheDocument();
+});
+
+it("labels the data as demo only when it is demo mode", () => {
+  const { rerender } = render(
+    <Header sessions={[]} isDemo columns={3} onColumnsChange={noop} />,
+  );
+  expect(screen.getByText("Demo data")).toBeInTheDocument();
+  rerender(
+    <Header sessions={[]} isDemo={false} columns={3} onColumnsChange={noop} />,
+  );
+  expect(screen.queryByText("Demo data")).not.toBeInTheDocument();
+});
+
+it("checks the current column count and reports a new choice", () => {
+  const onColumnsChange = vi.fn();
+  render(
+    <Header
+      sessions={[]}
+      isDemo={false}
+      columns={3}
+      onColumnsChange={onColumnsChange}
+    />,
+  );
+  expect(screen.getByRole("radio", { name: "3" })).toBeChecked();
+  fireEvent.click(screen.getByRole("radio", { name: "4" }));
+  expect(onColumnsChange).toHaveBeenCalledWith(4);
+});
+
+it.each(["New agent", "My work", "Settings"])(
+  "%s is aria-disabled with a hint",
+  (label) => {
+    render(
+      <Header
+        sessions={[]}
+        isDemo={false}
+        columns={3}
+        onColumnsChange={noop}
+      />,
+    );
+    const button = screen.getByRole("button", { name: label });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveAttribute("title", "Coming in a later version");
+  },
+);
+
+it("invites demo mode, defers starting agents, and tries demo once", () => {
+  const onTryDemo = vi.fn();
+  render(<EmptyState onTryDemo={onTryDemo} />);
+  expect(
+    screen.getByRole("heading", { level: 2, name: "No sessions yet" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      "Claude Code and Codex sessions on this Mac will appear here as cards.",
+    ),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Try demo mode" }));
+  expect(onTryDemo).toHaveBeenCalledOnce();
+  const start = screen.getByRole("button", { name: "Start an agent" });
+  expect(start).toHaveAttribute("aria-disabled", "true");
+  expect(start).toHaveAttribute("title", "Coming in a later version");
+});
