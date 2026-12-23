@@ -11,7 +11,17 @@ With a real session, not with made-up data:
 1. Claude makes a new, empty test folder whose own Claude Code settings call the reporter. The owner's normal settings and other projects are not touched.
 2. Open Deckhand, then run `claude` in that folder. A card appears.
 3. Send a prompt: the card says "Working". Let it ask for permission: "Needs you". Answer: "Working" again when that step ends. When it is done: "Finished".
-4. Quit Deckhand and send another prompt. Claude Code works as if Deckhand were not there.
+4. Do the same with a local session in the Claude desktop app, opened on the same folder. It gets its own card.
+5. Quit Deckhand and send another prompt. Claude Code works as if Deckhand were not there.
+
+## Terminal and desktop
+
+The Claude desktop app reads the same settings files and runs the same hooks as the terminal, according to the docs checked on 2026-12-23. So one reporter covers both, for sessions that run on this Mac.
+
+- How the desktop app starts Claude Code is not documented. Finding its process, permission prompts and closing a session are tested there separately, and differences are written down
+- A desktop session with its own worktree also uses the main folder's hooks. Its card names the project, not the worktree
+- Cloud sessions do not run on this Mac and do not read its settings, so they get no card. Whether Cowork runs hooks is not documented. It is tried once and the result written down
+- The conversation's own title and "Open in Claude" stay in slice 10
 
 ## The reporter
 
@@ -56,12 +66,12 @@ One new dependency to approve: `libc`, to ask macOS for a process's parent and s
 - Nothing private is sent: commands, prompts and file contents in the input do not appear in the message
 - Listener: permissions, leftover socket, junk, half a message, many at once
 - Every row of the slice 2 table, from hook input to card
-- The owner's test above, with a real session
+- The owner's test above, with a real session in the terminal and one in the desktop app
 
 Hook names, fields and settings are checked against the current docs again before coding.
 
 ## Done when
 
-- A real Claude Code session in the test folder shows the right status all the way through
-- With Deckhand closed, that session behaves as if Deckhand were not installed
+- Real Claude Code sessions in the test folder, one in the terminal and one in the desktop app, show the right status all the way through
+- With Deckhand closed, both behave as if Deckhand were not installed
 - All checks pass
