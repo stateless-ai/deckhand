@@ -50,6 +50,8 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Demo data is fixed in slice 1 and runs through the real state machine from slice 2.
 - The two design directions are the first task of slice 1, after its plan is approved.
 
+- GitHub Actions is switched off since 2026-12-23, because GitHub had no Macs free and every run was cancelled. All checks run locally before each push instead, and slice 0 no longer waits for a pass on GitHub. Turn it back on with `gh workflow enable ci.yml`, before the first release.
+
 ## Open
 
 - Whether Codex gets installed for testing. Needed by slice 4.
