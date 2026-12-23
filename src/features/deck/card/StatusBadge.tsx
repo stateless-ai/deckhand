@@ -1,0 +1,47 @@
+import { formatWait } from "../../../lib/format";
+import type { Status } from "../../../lib/session";
+import { useNow } from "../../../lib/use-now";
+
+const looks: Record<Status, { word: string; icon: string; color: string }> = {
+  starting: { word: "Starting", icon: "○", color: "text-starting" },
+  working: { word: "Working", icon: "◐", color: "text-working" },
+  needs_you: { word: "Needs you", icon: "!", color: "text-needs-you" },
+  finished: { word: "Finished", icon: "✓", color: "text-finished" },
+  error: { word: "Error", icon: "✕", color: "text-error" },
+  quiet: { word: "Quiet", icon: "–", color: "text-ink-faint" },
+  lost: { word: "Lost", icon: "?", color: "text-ink-faint" },
+};
+
+function WaitTime({ since }: { since: number }) {
+  return <span>{useNow((now) => formatWait(now - since))}</span>;
+}
+
+export function StatusBadge({
+  status,
+  needsYouSince,
+}: {
+  status: Status;
+  needsYouSince: number | null;
+}) {
+  const { word, icon, color } = looks[status];
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-current px-2 py-0.5 font-medium text-small ${color}`}
+    >
+      <span
+        aria-hidden="true"
+        className={
+          status === "working"
+            ? "inline-block motion-safe:animate-spin"
+            : undefined
+        }
+      >
+        {icon}
+      </span>
+      <span>{word}</span>
+      {status === "needs_you" && needsYouSince !== null && (
+        <WaitTime since={needsYouSince} />
+      )}
+    </span>
+  );
+}
