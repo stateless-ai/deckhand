@@ -1,6 +1,6 @@
 # Slice 3: the reporter and the listener
 
-Status: waiting for approval
+Status: approved 2026-12-23, with `libc`
 
 Claude Code tells Deckhand what it is doing, and real sessions show up as cards. In this slice it works in one test folder, connected by hand. Slice 5 connects everything.
 
