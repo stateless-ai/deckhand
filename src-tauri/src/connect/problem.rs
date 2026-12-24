@@ -1,4 +1,4 @@
-//! Why Claude Code could not be connected.
+//! Why Claude Code or Codex could not be connected.
 
 use std::io;
 

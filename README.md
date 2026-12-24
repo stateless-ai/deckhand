@@ -59,7 +59,7 @@ macOS does not block an app that was built on the same Mac. The script installs 
         ▼
     Deckhand's window    shows it, in React
 
-When Deckhand opens, it adds its hooks to `~/.claude/settings.json`, after a backup. If it is closed or has crashed, Claude Code works as if it were not installed.
+When Deckhand opens, it adds its hooks to `~/.claude/settings.json`, and to `~/.codex/hooks.json` if you use Codex, after a backup. Codex then asks you once whether they may run: choose "Trust all and continue". If Deckhand is closed or has crashed, both work as if it were not installed.
 
 ## Privacy
 
@@ -75,7 +75,7 @@ Or, if you downloaded it:
 
     /Applications/Deckhand.app/Contents/MacOS/deckhand --uninstall
 
-It shows what it will remove and asks once: its hooks in Claude Code's settings, its data and the app. Your tools and conversations stay.
+It shows what it will remove and asks once: its hooks in the settings of Claude Code and Codex, its data and the app. Your tools and conversations stay.
 
 If you only drag the app to the Trash, its hooks stay behind. They do no harm, but they are not needed either.
 

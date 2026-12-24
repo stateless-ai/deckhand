@@ -11,7 +11,7 @@ use std::thread::{self, Thread};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use deckhand_process::{command_started, commands_since, is_running, surroundings};
-use deckhand_protocol::{Message, Process, socket_path};
+use deckhand_protocol::{Message, Process, Tool, socket_path};
 use deckhand_report::event::command_fingerprint;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -56,6 +56,8 @@ pub struct Decks {
     demo_run: u64,
     /// What the user should know, in whole sentences.
     problems: Vec<String>,
+    /// Codex has not reported anything, so it may wait for the user's OK.
+    waits_for_codex: bool,
     /// Goes away when the user corrects the file.
     settings_problem: Option<String>,
     /// The last ones that could be read.
@@ -84,6 +86,7 @@ impl Decks {
             terminal: self.settings.terminal.map(|one| self.settings.name_of(one)),
             columns: self.settings.columns,
             needs_setup: self.needs_setup,
+            waits_for_codex: self.waits_for_codex && self.demo.is_none(),
         }
     }
 }
@@ -117,6 +120,7 @@ pub struct Snapshot {
     terminal: Option<String>,
     columns: u8,
     needs_setup: bool,
+    waits_for_codex: bool,
 }
 
 /// Changes the decks, and tells the window when that changed what it shows.
@@ -216,14 +220,30 @@ pub fn now() -> Nanos {
     Nanos::try_from(since_epoch.as_nanos()).unwrap_or(Nanos::MAX)
 }
 
-/// Makes Claude Code report its sessions, or says why that is not possible.
+/// Makes Claude Code and Codex report their sessions, or says why that is not
+/// possible.
 pub fn connect(app: &AppHandle) {
     let app = app.clone();
     thread::spawn(move || {
         if let Err(problem) = connect::connect() {
             cannot_show(&app, &problem);
         }
+        match connect::connect_codex() {
+            Ok(waits) => log_failure(change(&app, |decks| decks.waits_for_codex = waits)),
+            Err(problem) => report(&app, format!("Codex sessions cannot be shown: {problem}.")),
+        }
     });
+}
+
+/// Something of Codex arrived, so the user has allowed it.
+fn heard_codex(app: &AppHandle, folder: &Path) {
+    if !app.state::<LiveDeck>().lock().waits_for_codex {
+        return;
+    }
+    if let Err(error) = connect::heard_codex(folder) {
+        eprintln!("Deckhand will ask about Codex again at its next start: {error}");
+    }
+    log_failure(change(app, |decks| decks.waits_for_codex = false));
 }
 
 /// Follows real sessions for as long as the app runs. False when it cannot.
@@ -247,6 +267,9 @@ pub fn follow_sessions(app: &AppHandle) -> bool {
         let watcher = watch_commands(&app);
         watch_time(&app, folder);
         listener::listen(&socket, |message| {
+            if message.tool == Tool::Codex {
+                heard_codex(&app, folder);
+            }
             let Some(message) = codex::complete(message) else {
                 return;
             };

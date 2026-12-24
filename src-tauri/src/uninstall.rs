@@ -1,5 +1,5 @@
 //! `--uninstall`: takes Deckhand out again, in a terminal. Nothing is removed
-//! before the entries in Claude Code's settings are gone.
+//! before the entries in the settings of Claude Code and Codex are gone.
 
 use std::env;
 use std::fs;
@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use crate::agents::tmux::{Pane, PaneState, Tmux};
 use crate::connect::{self, short};
+use crate::sessions::event::Tool;
 use crate::tools;
 
 /// As in tauri.conf.json. The names of the app's folders.
@@ -16,8 +17,8 @@ const IDENTIFIER: &str = "app.deckhand.desktop";
 
 /// Everything there may be to take out.
 struct Plan {
-    /// Claude Code's folders with entries of Deckhand.
-    connected: Vec<PathBuf>,
+    /// The folders of Claude Code and Codex with entries of Deckhand.
+    connected: Vec<(Tool, PathBuf)>,
     /// Deckhand's own files and folders that exist.
     own: Vec<PathBuf>,
     /// The app itself, when it is in an Applications folder.
@@ -49,11 +50,18 @@ fn uninstall(is_agreed: bool) -> Result<(), String> {
     }
     refuse_with_agents(&running_agents(&data)?)?;
 
-    let other = env::var_os("CLAUDE_CONFIG_DIR").filter(|folder| !folder.is_empty());
+    let folder = |name: &str| {
+        let folder = env::var_os(name).filter(|folder| !folder.is_empty());
+        folder.map(PathBuf::from)
+    };
+    let others = [
+        (Tool::Claude, folder("CLAUDE_CONFIG_DIR")),
+        (Tool::Codex, folder("CODEX_HOME")),
+    ];
     let app = env::current_exe()
         .ok()
         .and_then(|program| installed_app(&program, &home));
-    let plan = Plan::new(&home, other.map(PathBuf::from), app);
+    let plan = Plan::new(&home, others, app);
     if plan.is_empty() {
         println!("There is nothing to remove.");
         return Ok(());
@@ -67,7 +75,7 @@ fn uninstall(is_agreed: bool) -> Result<(), String> {
     println!("Deckhand is gone. Your tools, repos and conversations are untouched.");
     let backups = plan.backups();
     if !backups.is_empty() {
-        println!("Backups of Claude Code's settings that Deckhand made are still there:");
+        println!("Backups of settings that Deckhand made are still there:");
         for backup in backups {
             println!("  {}", short(&backup));
         }
@@ -76,12 +84,18 @@ fn uninstall(is_agreed: bool) -> Result<(), String> {
 }
 
 impl Plan {
-    fn new(home: &Path, other: Option<PathBuf>, app: Option<PathBuf>) -> Self {
+    fn new(home: &Path, others: [(Tool, Option<PathBuf>); 2], app: Option<PathBuf>) -> Self {
         // An app opened from Finder does not know CLAUDE_CONFIG_DIR, one opened
         // from a terminal does. So there may be entries in both.
-        let mut connected = vec![home.join(".claude")];
-        connected.extend(other.filter(|other| *other != home.join(".claude")));
-        connected.retain(|folder| connect::may_have_entries(folder));
+        let mut connected = vec![
+            (Tool::Claude, home.join(".claude")),
+            (Tool::Codex, home.join(".codex")),
+        ];
+        for (tool, other) in others {
+            let new = other.map(|other| (tool, other));
+            connected.extend(new.filter(|new| !connected.contains(new)));
+        }
+        connected.retain(|(tool, folder)| connect::may_have_entries(*tool, folder));
         let mut own = own_places(home);
         own.retain(|path| fs::symlink_metadata(path).is_ok());
         Self {
@@ -96,8 +110,8 @@ impl Plan {
     }
 
     fn text(&self) -> String {
-        let entries = self.connected.iter().map(|folder| {
-            let file = short(&folder.join("settings.json"));
+        let entries = self.connected.iter().map(|(tool, folder)| {
+            let file = short(&folder.join(connect::settings_file(*tool)));
             format!("  Deckhand's hooks in {file}, after a backup")
         });
         let files = self.own.iter().chain(&self.app);
@@ -106,8 +120,8 @@ impl Plan {
     }
 
     fn carry_out(&self) -> Result<(), String> {
-        for folder in &self.connected {
-            connect::take_out(folder)
+        for (tool, folder) in &self.connected {
+            connect::take_out(*tool, folder)
                 .map_err(|problem| format!("Nothing of Deckhand was removed: {problem}."))?;
         }
         // The app last, so that this can be run again after a problem.
@@ -126,11 +140,12 @@ impl Plan {
         let is_backup = |path: &PathBuf| {
             let name = path.file_name().unwrap_or_default().to_string_lossy();
             name.starts_with("settings.json.deckhand-backup-")
+                || name.starts_with("hooks.json.deckhand-backup-")
         };
         let mut found: Vec<PathBuf> = self
             .connected
             .iter()
-            .filter_map(|folder| fs::read_dir(folder).ok())
+            .filter_map(|(_, folder)| fs::read_dir(folder).ok())
             .flatten()
             .filter_map(|entry| Some(entry.ok()?.path()))
             .filter(is_backup)
@@ -218,9 +233,12 @@ fn agrees() -> io::Result<bool> {
 mod tests {
     use super::*;
     use crate::agents::id::AgentId;
-    use crate::sessions::event::Tool;
 
     const ENTRY: &str = r#"{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"mine"}]},{"hooks":[{"type":"command","command":"'/x/deckhand-report' --tool claude 2>/dev/null || true"}]}]}}"#;
+
+    fn claude_in(other: Option<PathBuf>) -> [(Tool, Option<PathBuf>); 2] {
+        [(Tool::Claude, other), (Tool::Codex, None)]
+    }
 
     /// A home folder of its own for each test.
     fn home(name: &str) -> PathBuf {
@@ -249,26 +267,28 @@ mod tests {
         put(&app.join("Contents/MacOS/deckhand"), "x");
         let settings = home.join(".claude/settings.json");
         put(&settings, ENTRY);
+        let codex = home.join(".codex/hooks.json");
+        put(&codex, &ENTRY.replace("--tool claude", "--tool codex"));
         let other = home.join("other");
         put(&other.join("settings.json"), ENTRY);
         let neighbor = home.join("Library/Application Support/app.deckhand.desktop2/file");
         put(&neighbor, "x");
 
-        let plan = Plan::new(&home, Some(other.clone()), Some(app.clone()));
-        assert_eq!(plan.text().lines().count(), 9);
+        let plan = Plan::new(&home, claude_in(Some(other.clone())), Some(app.clone()));
+        assert_eq!(plan.text().lines().count(), 10);
         plan.carry_out().expect("removed");
         assert!(own_places(&home).iter().all(|place| !place.exists()));
         assert!(!app.exists());
         assert!(neighbor.exists());
-        assert_eq!(plan.backups().len(), 2);
-        for file in [&settings, &other.join("settings.json")] {
+        assert_eq!(plan.backups().len(), 3);
+        for file in [&settings, &codex, &other.join("settings.json")] {
             let text = fs::read_to_string(file).expect("settings");
             assert!(
                 text.contains("mine") && !text.contains("deckhand"),
                 "{text}"
             );
         }
-        assert!(Plan::new(&home, Some(other), None).is_empty());
+        assert!(Plan::new(&home, claude_in(Some(other)), None).is_empty());
         plan.carry_out().expect("nothing left to do");
         fs::remove_dir_all(home).expect("removed");
     }
@@ -279,7 +299,7 @@ mod tests {
         put(&home.join(".claude/settings.json"), "{ oops");
         let data = data_folder(&home).join("deckhand.db");
         put(&data, "x");
-        let error = Plan::new(&home, None, None)
+        let error = Plan::new(&home, claude_in(None), None)
             .carry_out()
             .expect_err("it must stop");
         assert!(error.contains("not valid JSON"), "{error}");
@@ -295,7 +315,9 @@ mod tests {
         let data = data_folder(&home);
         fs::create_dir_all(data.parent().expect("a folder")).expect("a folder");
         std::os::unix::fs::symlink(home.join("elsewhere"), &data).expect("a link");
-        Plan::new(&home, None, None).carry_out().expect("removed");
+        Plan::new(&home, claude_in(None), None)
+            .carry_out()
+            .expect("removed");
         assert!(real.exists() && fs::symlink_metadata(&data).is_err());
         fs::remove_dir_all(home).expect("removed");
     }

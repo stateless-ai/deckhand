@@ -149,6 +149,7 @@ mod tests {
             "terminal": null,
             "columns": 4,
             "needsSetup": false,
+            "waitsForCodex": false,
         });
         if std::env::var_os("UPDATE_FIXTURES").is_some() {
             let text = serde_json::to_string_pretty(&sent).expect("cards are plain data");

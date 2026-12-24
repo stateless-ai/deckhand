@@ -382,5 +382,6 @@
   "problems": [],
   "terminal": null,
   "columns": 4,
-  "needsSetup": false
+  "needsSetup": false,
+  "waitsForCodex": false
 }

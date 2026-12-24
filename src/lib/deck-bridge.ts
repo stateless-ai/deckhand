@@ -14,6 +14,8 @@ export const deckSchema = z.object({
   columns: columnsSchema,
   /** The first steps are shown instead of the cards. */
   needsSetup: z.boolean(),
+  /** Codex has not reported anything yet. It asks the user before it does. */
+  waitsForCodex: z.boolean(),
 });
 export type DeckState = z.infer<typeof deckSchema>;
 

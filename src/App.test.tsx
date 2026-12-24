@@ -20,6 +20,7 @@ const empty: DeckState = {
   terminal: null,
   columns: 4,
   needsSetup: false,
+  waitsForCodex: false,
 };
 const demo: DeckState = {
   isDemo: true,
@@ -28,6 +29,7 @@ const demo: DeckState = {
   terminal: null,
   columns: 4,
   needsSetup: false,
+  waitsForCodex: false,
 };
 
 /** Stands in for the Rust side. Returns the commands it was sent. */
@@ -94,6 +96,14 @@ it("shows every problem", async () => {
   render(<App />);
   const shown = await screen.findAllByRole("alert");
   expect(shown.map((alert) => alert.textContent)).toEqual(problems);
+});
+
+it("says what Codex waits for until it reports something", async () => {
+  fakeCore({ ...empty, waitsForCodex: true });
+  render(<App />);
+  expect(await screen.findByText(/Trust all and continue/)).toBeTruthy();
+  await act(() => emit("deck-changed", empty));
+  expect(screen.queryByText(/Trust all and continue/)).toBeNull();
 });
 
 it("leaves demo mode", async () => {

@@ -274,7 +274,7 @@ mod tests {
     /// Claude Code calls the reporter for these, so each must mean something.
     #[test]
     fn every_event_asked_for_is_understood() {
-        for (event, _) in crate::connect::entries::EVENTS {
+        for (event, _) in crate::connect::entries::CLAUDE_EVENTS {
             let kind = kind_of(&calling(event, "Bash"));
             assert_ne!(kind, EventKind::Other, "{event}");
         }

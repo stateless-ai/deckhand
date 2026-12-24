@@ -1,19 +1,20 @@
-//! Deckhand's entries in Claude Code's settings. Works on the settings only,
-//! and never on the file.
+//! Deckhand's entries in the settings of Claude Code and Codex, which are built
+//! the same way. Works on the settings only, and never on the file.
 
 use std::path::Path;
 
+use deckhand_protocol::Tool;
 use serde_json::{Map, Value, json};
 
 use super::problem::Problem;
 
-/// The events Deckhand listens to, and whether Claude Code may carry on while
+/// The events of Claude Code Deckhand listens to, and whether Claude Code may carry on while
 /// the reporter runs. It ignores that wish for `Interrupt`, and at the end of a
 /// session nothing would wait for the reporter.
 ///
 /// `WorktreeCreate` must never be here: a hook on it replaces what Claude Code
 /// does itself.
-pub const EVENTS: &[(&str, bool)] = &[
+pub const CLAUDE_EVENTS: &[(&str, bool)] = &[
     ("SessionStart", true),
     ("UserPromptSubmit", true),
     ("PreToolUse", true),
@@ -30,18 +31,43 @@ pub const EVENTS: &[(&str, bool)] = &[
     ("SessionEnd", false),
 ];
 
+/// The same for Codex. It asks the user again about every entry that is new or
+/// changed, so these stay the same from version to version.
+pub const CODEX_EVENTS: &[(&str, bool)] = &[
+    ("SessionStart", true),
+    ("UserPromptSubmit", true),
+    ("PreToolUse", true),
+    ("PostToolUse", true),
+    ("PermissionRequest", true),
+    ("PostModelRequest", true),
+    ("PreCompact", true),
+    ("PostCompact", true),
+    ("Stop", true),
+    ("Interrupt", false),
+    ("SubagentStart", true),
+    ("SubagentStop", true),
+    ("SessionEnd", false),
+];
+
+pub fn events(tool: Tool) -> &'static [(&'static str, bool)] {
+    match tool {
+        Tool::Claude => CLAUDE_EVENTS,
+        Tool::Codex => CODEX_EVENTS,
+    }
+}
+
 /// In seconds. The reporter stops itself long before. More than 1.5 would give
 /// every hook at the end of a session more time, and so make quitting slower.
 const TIMEOUT: u32 = 1;
 
 /// What follows the path in every entry, whatever the version.
-const REPORTER_CALL: &str = "/deckhand-report' --tool claude";
+const REPORTER_CALL: &str = "/deckhand-report' --tool ";
 
 /// The settings with Deckhand's entries, or None when they are already there.
-pub fn added(settings: &Value, reporter: &Path) -> Result<Option<Value>, Problem> {
-    let command = command(reporter)?;
+pub fn added(tool: Tool, settings: &Value, reporter: &Path) -> Result<Option<Value>, Problem> {
+    let command = command(tool, reporter)?;
     check_form(settings)?;
-    if is_current(settings, &command) {
+    if is_current(tool, settings, &command) {
         return Ok(None);
     }
     // Takes out what an older version added, so nothing runs twice.
@@ -52,7 +78,7 @@ pub fn added(settings: &Value, reporter: &Path) -> Result<Option<Value>, Problem
         .or_insert_with(|| Value::Object(Map::new()))
         .as_object_mut()
         .ok_or(Problem::OddSettings)?;
-    for (event, in_background) in EVENTS {
+    for (event, in_background) in events(tool) {
         hooks
             .entry(*event)
             .or_insert_with(|| Value::Array(Vec::new()))
@@ -101,13 +127,17 @@ pub fn are_off(settings: &Value) -> bool {
     settings.get("disableAllHooks") == Some(&Value::Bool(true))
 }
 
-/// Claude Code hands this text to `sh`. The path is the only part that varies.
+/// The tool hands this text to a shell. The path is the only part that varies.
 /// A direct call without a shell would show an error in every session once the
 /// reporter is gone.
-fn command(reporter: &Path) -> Result<String, Problem> {
+fn command(tool: Tool, reporter: &Path) -> Result<String, Problem> {
+    let name = match tool {
+        Tool::Claude => "claude",
+        Tool::Codex => "codex",
+    };
     let path = reporter.to_str().ok_or(Problem::OddPath)?;
     let quoted = path.replace('\'', r"'\''");
-    Ok(format!("'{quoted}' --tool claude 2>/dev/null || true"))
+    Ok(format!("'{quoted}' --tool {name} 2>/dev/null || true"))
 }
 
 fn handler(command: &str, in_background: bool) -> Value {
@@ -136,12 +166,12 @@ fn handlers(settings: &Value) -> impl Iterator<Item = (&str, &Value)> {
 }
 
 /// Exactly one right entry for each event, and none anywhere else.
-fn is_current(settings: &Value, command: &str) -> bool {
+fn is_current(tool: Tool, settings: &Value, command: &str) -> bool {
     let ours: Vec<_> = handlers(settings)
         .filter(|(_, handler)| is_ours(handler))
         .collect();
-    ours.len() == EVENTS.len()
-        && EVENTS.iter().all(|(event, in_background)| {
+    ours.len() == events(tool).len()
+        && events(tool).iter().all(|(event, in_background)| {
             ours.contains(&(event, &handler(command, *in_background)))
         })
 }
@@ -168,7 +198,7 @@ mod tests {
     const REPORTER: &str = "/Users/demo/Library/Application Support/x/deckhand-report";
 
     fn add(settings: &Value) -> Value {
-        added(settings, Path::new(REPORTER))
+        added(Tool::Claude, settings, Path::new(REPORTER))
             .expect("usual settings")
             .expect("a change")
     }
@@ -206,8 +236,8 @@ mod tests {
     fn every_event_gets_one_entry() {
         let settings = add(&json!({}));
         let hooks = settings["hooks"].as_object().expect("hooks");
-        assert_eq!(hooks.len(), EVENTS.len());
-        for (event, in_background) in EVENTS {
+        assert_eq!(hooks.len(), CLAUDE_EVENTS.len());
+        for (event, in_background) in CLAUDE_EVENTS {
             let expected = if *in_background {
                 json!(true)
             } else {
@@ -218,6 +248,51 @@ mod tests {
             assert_eq!(settings["hooks"][event].as_array().map(Vec::len), Some(1));
         }
         assert!(!hooks.contains_key("WorktreeCreate"));
+    }
+
+    #[test]
+    fn codex_gets_entries_of_its_own() {
+        let own = with_own_hooks();
+        let added = |settings: &Value| added(Tool::Codex, settings, Path::new(REPORTER));
+        let settings = added(&own).expect("usual settings").expect("a change");
+        for (event, _) in CODEX_EVENTS {
+            let entries = settings["hooks"][event].as_array().expect("a list");
+            let entry = &entries.last().expect("an entry")["hooks"][0];
+            let command = entry["command"].as_str().expect("a command");
+            assert!(command.contains("' --tool codex "), "{event}: {command}");
+        }
+        assert!(matches!(added(&settings), Ok(None)));
+        assert_eq!(text(&remove(&settings)), text(&own));
+    }
+
+    /// Codex asks the user again when any of this changes.
+    #[test]
+    fn the_entries_of_codex_stay_as_they_are() {
+        let settings = added(Tool::Codex, &json!({}), Path::new("/x/deckhand-report"));
+        let settings = settings.expect("usual settings").expect("a change");
+        let command = "'/x/deckhand-report' --tool codex 2>/dev/null || true";
+        let waited_for = json!([{ "hooks": [
+            { "type": "command", "command": command, "timeout": 1 },
+        ] }]);
+        let in_background = json!([{ "hooks": [
+            { "type": "command", "command": command, "timeout": 1, "async": true },
+        ] }]);
+        let expected = json!({ "hooks": {
+            "SessionStart": in_background,
+            "UserPromptSubmit": in_background,
+            "PreToolUse": in_background,
+            "PostToolUse": in_background,
+            "PermissionRequest": in_background,
+            "PostModelRequest": in_background,
+            "PreCompact": in_background,
+            "PostCompact": in_background,
+            "Stop": in_background,
+            "Interrupt": waited_for,
+            "SubagentStart": in_background,
+            "SubagentStop": in_background,
+            "SessionEnd": waited_for,
+        } });
+        assert_eq!(settings, expected);
     }
 
     #[test]
@@ -241,12 +316,18 @@ mod tests {
     #[test]
     fn adding_twice_changes_nothing() {
         let once = add(&with_own_hooks());
-        assert!(matches!(added(&once, Path::new(REPORTER)), Ok(None)));
+        assert!(matches!(
+            added(Tool::Claude, &once, Path::new(REPORTER)),
+            Ok(None)
+        ));
         // Hooks the user adds behind them do not count as a change.
         let mut more = once;
         let stop = more["hooks"]["Stop"].as_array_mut().expect("a list");
         stop.push(json!({ "hooks": [{ "type": "command", "command": "later" }] }));
-        assert!(matches!(added(&more, Path::new(REPORTER)), Ok(None)));
+        assert!(matches!(
+            added(Tool::Claude, &more, Path::new(REPORTER)),
+            Ok(None)
+        ));
     }
 
     #[test]
@@ -292,7 +373,7 @@ mod tests {
             json!({ "hooks": [] }),
             json!({ "hooks": { "Stop": {} } }),
         ] {
-            let result = added(&settings, Path::new(REPORTER));
+            let result = added(Tool::Claude, &settings, Path::new(REPORTER));
             assert!(matches!(result, Err(Problem::OddSettings)), "{settings}");
             assert!(removed(&settings).is_err(), "{settings}");
         }
@@ -321,7 +402,7 @@ mod tests {
             // Stands in for the reporter, and shows how it was called.
             std::os::unix::fs::symlink("/bin/echo", &reporter).expect("a link");
             let run = || {
-                let command = command(&reporter).expect("a readable path");
+                let command = command(Tool::Claude, &reporter).expect("a readable path");
                 Command::new("/bin/sh")
                     .args(["-c", &command])
                     .output()
