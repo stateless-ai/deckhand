@@ -92,7 +92,7 @@ If you only drag the app to the Trash, its hooks stay behind. They do no harm, b
 
     ./setup.sh --no-install   # says what is missing
     pnpm tauri dev            # leaves your real Claude Code settings alone
-    pnpm check                # every check. GitHub runs those that need no Mac
+    pnpm check                # every check
 
 `pnpm check` also needs `brew install gitleaks cargo-audit`. Demo mode opens with the button in an empty deck, or with `--demo`.
 

@@ -33,7 +33,8 @@ Someone who finds the repo can install Deckhand with one command or one download
   - known problems in npm and Rust packages
   - secrets and personal paths, in the files and the whole history
   - the built app opens in demo mode and shows its cards, in a folder of its own
-- Our own workflow on GitHub Actions, `ci.yml`, runs what needs no Mac for each pull request and each push to `main`. It can only read the code and gets no secrets
+- Our own workflows on GitHub Actions for each pull request and each push to `main`: `ci.yml` runs what needs no Mac, and `mac.yml` the rest on a clean Mac, once a pull request is ready. They can only read the code and get no secrets
+- `mac.yml` never has to pass before a merge, because GitHub is often out of Macs. When it fails, the reason is looked at
 - Everything runs on the development Mac before every push
 - An Intel Mac is told by `./setup.sh` that Deckhand needs Apple silicon
 
@@ -57,7 +58,7 @@ Scanned on 2026-12-24: every version of every file, all commit messages and pull
 
 ## Ways that were considered
 
-- **Checks and releases only on this Mac.** Nothing to wait for, but things can pass here only because they are already installed. Chosen in the end for what needs a Mac, because GitHub's Macs were not dependable
+- **Checks and releases only on this Mac.** Nothing to wait for, but things can pass here only because they are already installed. So a clean Mac on GitHub looks too, without holding anything up
 - **A signed app.** Opens without a detour, but costs 99 USD a year. Can be added later without changing the rest
 - **Taking out with a script only.** It would need a second version of the careful code that edits Claude Code's settings, and people with the DMG would not have it. Not chosen
 
@@ -91,7 +92,7 @@ Built on 2026-12-24. Tried for real on the development Mac: `./setup.sh` from a 
 
 Different from the plan:
 
-- Only Apple silicon, and no Mac on GitHub. The Intel Macs there were slow and failed three times for reasons of their own, such as programs without a signature and building tmux. Those with Apple silicon often do not start. The price: no clean, separate Mac tests the app
+- Only Apple silicon. An Intel Mac on GitHub was tried first, because more of those are free. It was slow, and never got through: once because only Apple silicon signs compiled programs by itself, once because that Mac could not reach github.com
 - A card's title has a small arrow, so that it can be seen that it opens the conversation
 - If setup installs Homebrew itself, it adds it to the shell's profile. Otherwise new terminals would not find `claude`
 
