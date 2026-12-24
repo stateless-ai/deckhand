@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use super::changes::{Change, FileChange, Hunk, Opened, count, shorten};
 use super::entries::{Conversation, Place, State, Step, What, cut};
+use super::question::question;
 use super::words;
 
 /// Kinds of items that are not shown.
@@ -71,6 +72,21 @@ pub fn take(
         conversation.has_gaps = true;
         return;
     };
+    if let Some(question) = question_in(&read.kind, &read.payload) {
+        let what = What::Step {
+            line: words::asked(&question),
+            state: State::Done,
+            changes: Vec::new(),
+        };
+        let id = conversation.add(what, touched);
+        let call = read.payload.get("call_id").and_then(Value::as_str);
+        let step = Step {
+            call: call.unwrap_or_default().to_owned(),
+            asked: place,
+            answered: Some(place),
+        };
+        conversation.steps.insert(id, step);
+    }
     if read.kind != "event_msg" {
         return;
     }
@@ -92,6 +108,13 @@ pub fn take(
         },
         _ => {}
     }
+}
+
+/// Codex asks the user with a script, and writes that down as soon as it asks.
+fn question_in(kind: &str, payload: &Value) -> Option<String> {
+    let field = |name: &str| payload.get(name).and_then(Value::as_str);
+    let is_script = kind == "response_item" && field("type") == Some("custom_tool_call");
+    question(field("input").filter(|_| is_script)?)
 }
 
 fn item_of(payload: &Value) -> Option<Item> {
@@ -236,6 +259,15 @@ fn starts(line: &str) -> Option<(u64, u64)> {
 
 /// Everything about a step, from its line.
 pub fn open(line: &Value) -> Opened {
+    let kind = line.get("type").and_then(Value::as_str).unwrap_or_default();
+    if let Some(question) = line.get("payload").and_then(|all| question_in(kind, all)) {
+        let (text, is_cut) = cut(question);
+        return Opened {
+            input: Some(text),
+            is_cut,
+            ..Opened::default()
+        };
+    }
     let Some(item) = line.get("payload").and_then(item_of) else {
         return Opened::default();
     };
@@ -306,6 +338,23 @@ mod tests {
             &json!({ "type": "CommandExecution", "id": "e1", "status": status,
             "command": ["/bin/zsh", "-lc", "ls src"], "aggregated_output": "a\nb\n" }),
         )
+    }
+
+    #[test]
+    fn a_question_is_shown_as_soon_as_it_is_asked() {
+        let script = |input: &str| {
+            json!({ "type": "response_item", "payload": {
+                "type": "custom_tool_call", "call_id": "c1", "name": "exec", "input": input } })
+        };
+        let asks = script(
+            r#"const r = await tools.message_user__request_user_input({questions:[{id:"n",question:"a.txt or\nb.txt?"}]});"#,
+        );
+        let searches = script("ALL_TOOLS.filter(x => /request_user_input|ask/.test(x.name))");
+        assert_eq!(
+            told(&read(&[searches, asks.clone()])),
+            ["Done Asked: a.txt or b.txt?"]
+        );
+        assert_eq!(open(&asks).input.as_deref(), Some("a.txt or\nb.txt?"));
     }
 
     #[test]
