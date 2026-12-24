@@ -1,6 +1,6 @@
 # Slice 10: go to a session, and pop an agent out
 
-Status: approved 2026-12-24
+Status: done 2026-12-24
 
 Every card gets one button that takes the user to where its session runs. An agent in Deckhand can also be opened in the user's own terminal. Moving a running session into Deckhand ("Bring in") is the risky half. It gets a plan and a pull request of its own after this one.
 
@@ -107,4 +107,4 @@ Different from the plan:
 - Ghostty keeps a window open after its program has ended. Windows that Deckhand opened there close themselves with the agent
 - Starting in Claude desktop is for new conversations only. Earlier ones resume in Deckhand
 
-Not tried, because only the owner can answer the question of macOS: Terminal, and the click itself in Ghostty from the finished app. Also open: whether Claude desktop shows the chosen folder for a new session.
+The owner tried it on 2026-12-24 and it worked: the click in Ghostty, opening an agent in a terminal, and starting in Claude desktop. Not tried on their own: choosing a tab in Terminal with several windows, and a session in VS Code.
