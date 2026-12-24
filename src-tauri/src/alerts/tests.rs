@@ -4,6 +4,7 @@ use super::*;
 use crate::sessions::card::Details;
 use crate::sessions::deck::Deck;
 use crate::sessions::event::{Agent, Call, Event, EventKind, Notice, Process, StartSource};
+use crate::sessions::session::Waiting;
 
 const SECOND: Nanos = 1_000_000_000;
 const MINUTE: Nanos = 60 * SECOND;
@@ -39,6 +40,7 @@ impl Desk {
             model: None,
             turn: None,
             process: None,
+            is_shared: false,
             is_desktop: self.is_desktop,
             started_as: None,
             agent: None,
@@ -327,7 +329,11 @@ fn an_approved_command_takes_its_alert_back() {
     let mut asked = desk.event("shop", 2 * SECOND, EventKind::PermissionRequest(bash));
     asked.process = Some(process);
     desk.apply(&asked);
-    desk.deck.approve("shop", 2 * SECOND, 9 * SECOND);
+    let command = Waiting {
+        asked: 2 * SECOND,
+        fingerprint: None,
+    };
+    desk.deck.approve("shop", &command, 9 * SECOND);
     assert_eq!(titles(&desk.update(9 * SECOND)), ["-"]);
     // The command ran for a long time without the user.
     let sent = desk.on("shop", 609, stop("Done."));

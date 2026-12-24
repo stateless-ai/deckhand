@@ -8,17 +8,18 @@ import {
   loadBringIn,
 } from "../../../lib/bring-in";
 import type { Session } from "../../../lib/session";
+import { toolLook } from "../../../lib/tool-look";
 import { choice, Message, NoticeBox } from "./NoticeBox";
 
 const hint = "Bring into Deckhand";
 
 /** What happens when the user says yes, as the session is now. */
 function questionFor(
-  status: Session["status"],
+  { tool, status }: Session,
   { leftOut, asks }: BringInQuestion,
 ): string {
   const parts = [
-    "Move this conversation into Deckhand? Claude Code restarts there and goes on where it was. Text you typed but did not send is lost.",
+    `Move this conversation into Deckhand? ${toolLook[tool].label} restarts there and goes on where it was. Text you typed but did not send is lost.`,
   ];
   if (status === "working") {
     parts.push("Its current step stops, so tell it to go on afterwards.");
@@ -45,7 +46,7 @@ export function useBringIn(
   session: Session,
   onBroughtIn: (agent: string) => void,
 ): { button: ReactNode; notice: ReactNode } {
-  const { id, title, tool, agent, place, status } = session;
+  const { id, title, agent, place } = session;
   const [state, setState] = useState<State | null>(null);
   const isBusy = useRef(false);
   const isGone = useRef(false);
@@ -82,9 +83,9 @@ export function useBringIn(
 
   const isInTerminal =
     agent === null &&
-    tool === "claude" &&
     place !== null &&
-    place.kind !== "claude";
+    place.kind !== "claude" &&
+    place.kind !== "codex";
 
   return {
     button: isInTerminal && (
@@ -113,7 +114,7 @@ export function useBringIn(
           <Message isProblem text={state.message} />
         ) : (
           <>
-            <Message text={questionFor(status, state.question)} />
+            <Message text={questionFor(session, state.question)} />
             <button
               type="button"
               aria-disabled={state.kind === "moving"}

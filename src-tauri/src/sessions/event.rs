@@ -58,6 +58,13 @@ pub enum EventKind {
         background: bool,
     },
     Interrupt,
+    /// Codex began to summarize the conversation, by itself or because the user
+    /// asked for it.
+    Summarizing,
+    /// `is_turn` when that was all the user asked for.
+    Summarized {
+        is_turn: bool,
+    },
     StopFailure {
         error: String,
         message: Option<String>,
@@ -81,7 +88,9 @@ pub struct Event {
     /// Claude's `prompt_id` or Codex's `turn_id`.
     pub turn: Option<String>,
     pub process: Option<Process>,
-    /// Runs in the Claude desktop app.
+    /// The process runs many sessions, not only this one.
+    pub is_shared: bool,
+    /// Runs in the desktop app of its tool.
     pub is_desktop: bool,
     /// The agent Deckhand started, if it is this one or runs inside it.
     pub started_as: Option<AgentId>,

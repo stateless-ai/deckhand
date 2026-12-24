@@ -189,13 +189,14 @@ it("opens a conversation from its title and with Enter", async () => {
     [claude.id],
   ]);
 
-  // Codex has none that can be read, and made-up sessions have none at all.
   fireEvent.keyDown(card(codex.id), { key: "Enter" });
-  expect(screen.queryByRole("button", { name: codex.title })).toBeNull();
+  expect(openConversation).toHaveBeenLastCalledWith(codex.id);
+
+  // Made-up sessions have none.
   rerender(deck([claude]));
   fireEvent.keyDown(card(claude.id), { key: "Enter" });
   expect(screen.queryByRole("button", { name: claude.title })).toBeNull();
-  expect(openConversation).toHaveBeenCalledTimes(2);
+  expect(openConversation).toHaveBeenCalledTimes(3);
 
   rerender(real);
   vi.mocked(openConversation).mockRejectedValue("Nothing was asked yet");

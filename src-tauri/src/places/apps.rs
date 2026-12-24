@@ -20,16 +20,19 @@ pub enum Known {
     Iterm,
     VsCode,
     Claude,
+    /// Its app, which macOS lists as ChatGPT.
+    Codex,
     /// Any other app. It can only be brought forward.
     Other,
 }
 
-const KNOWN: [Known; 5] = [
+const KNOWN: [Known; 6] = [
     Known::Ghostty,
     Known::Terminal,
     Known::Iterm,
     Known::VsCode,
     Known::Claude,
+    Known::Codex,
 ];
 
 /// The program `claude` is inside an app of this name, but has no window.
@@ -44,6 +47,7 @@ impl Known {
             Self::Iterm => Some("com.googlecode.iterm2"),
             Self::VsCode => Some("com.microsoft.VSCode"),
             Self::Claude => Some("com.anthropic.claudefordesktop"),
+            Self::Codex => Some("com.openai.codex"),
             Self::Other => None,
         }
     }
@@ -55,6 +59,7 @@ impl Known {
             Self::Iterm => "iTerm",
             Self::VsCode => "VS Code",
             Self::Claude => "Claude",
+            Self::Codex => "Codex",
             Self::Other => bundle
                 .file_stem()
                 .and_then(OsStr::to_str)

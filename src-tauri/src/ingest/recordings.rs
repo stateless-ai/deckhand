@@ -1,5 +1,6 @@
-//! Plays real Claude Code sessions, recorded with version 2.1.357 and cleaned
-//! by `scripts/clean-recording.mjs`, through everything between hook and card.
+//! Plays real sessions through everything between hook and card. Recorded with
+//! Claude Code 2.1.357 and Codex 0.180.0, and cleaned by
+//! `scripts/clean-recording.mjs`.
 
 use deckhand_protocol::{Message, Process, Tool};
 use deckhand_report::event::{HookInput, is_scripted};
@@ -13,7 +14,8 @@ use crate::sessions::event::Event;
 #[derive(Deserialize)]
 struct Recorded {
     ms: u64,
-    entrypoint: String,
+    /// Only Claude Code has one.
+    entrypoint: Option<String>,
     input: HookInput,
 }
 
@@ -24,9 +26,13 @@ fn events(json: &str) -> Vec<Event> {
         .into_iter()
         .filter_map(|one| {
             let at = (one.ms + 1) * 1_000_000;
+            let tool = match one.entrypoint {
+                Some(_) => Tool::Claude,
+                None => Tool::Codex,
+            };
             event_from(Message {
-                scripted: is_scripted(&one.entrypoint),
-                ..one.input.into_message(at, Tool::Claude, process)
+                scripted: one.entrypoint.as_deref().is_some_and(is_scripted),
+                ..one.input.into_message(at, tool, process)
             })
         })
         .collect()
@@ -53,9 +59,12 @@ fn play<'a>(events: impl IntoIterator<Item = &'a Event>) -> Vec<Option<Status>> 
 
 macro_rules! recording {
     ($name:literal) => {
+        recording!("claude", $name)
+    };
+    ($tool:literal, $name:literal) => {
         (
-            $name,
-            include_str!(concat!("../../../fixtures/claude/", $name, ".json")),
+            concat!($tool, " ", $name),
+            include_str!(concat!("../../../fixtures/", $tool, "/", $name, ".json")),
         )
     };
 }
@@ -104,6 +113,40 @@ fn recordings() -> Vec<((&'static str, &'static str), Vec<Status>)> {
         (recording!("compact"), vec![Starting, Working, Finished]),
         (recording!("resume"), vec![Working, Finished]),
         (recording!("scripted"), vec![]),
+        (
+            recording!("codex", "turn"),
+            vec![Starting, Working, Finished],
+        ),
+        (recording!("codex", "approved"), one_block()),
+        (
+            recording!("codex", "refused"),
+            vec![Starting, Working, NeedsYou, Finished],
+        ),
+        (recording!("codex", "two-requests"), one_block()),
+        (
+            recording!("codex", "interrupt"),
+            vec![Starting, Working, Finished],
+        ),
+        (recording!("codex", "question"), one_block()),
+        (
+            recording!("codex", "edits"),
+            vec![Starting, Working, Finished],
+        ),
+        (
+            recording!("codex", "subagent"),
+            vec![Starting, Working, Finished],
+        ),
+        (
+            recording!("codex", "compact"),
+            vec![Starting, Working, Finished, Working, Finished],
+        ),
+        (
+            recording!("codex", "new"),
+            vec![Starting, Working, Finished, Starting, Working, Finished],
+        ),
+        (recording!("codex", "resume"), vec![Working, Finished]),
+        // Why it failed is only in Codex's own file.
+        (recording!("codex", "failed"), vec![Starting, Working]),
     ]
 }
 

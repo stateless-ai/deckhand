@@ -9,14 +9,18 @@ use std::path::PathBuf;
 use serde_json::Value;
 
 use super::changes::{self, Opened};
+use super::codex;
 use super::entries::{Conversation, Entry, Place};
 use crate::agents::conversations::file_of;
+use crate::sessions::event::Tool;
 
 /// How many entries the window gets at once.
 pub const PAGE: usize = 200;
 
 pub struct Follower {
-    claude: PathBuf,
+    tool: Tool,
+    /// The folder of the tool.
+    home: PathBuf,
     session: String,
     file: Option<Known>,
     /// Counts how often the conversation was read from the start.
@@ -44,9 +48,10 @@ pub enum News {
 }
 
 impl Follower {
-    pub fn new(claude: PathBuf, session: String) -> Self {
+    pub fn new(tool: Tool, home: PathBuf, session: String) -> Self {
         Self {
-            claude,
+            tool,
+            home,
             session,
             file: None,
             edition: 0,
@@ -58,7 +63,10 @@ impl Follower {
     pub fn look(&mut self) -> io::Result<News> {
         let known = self.file.as_ref().map(|known| known.path.clone());
         let Some(path) = known.map_or_else(
-            || file_of(&self.claude, &self.session),
+            || match self.tool {
+                Tool::Claude => file_of(&self.home, &self.session),
+                Tool::Codex => crate::places::codex::file_of(&self.home, &self.session),
+            },
             |path| Ok(Some(path)),
         )?
         else {
@@ -102,7 +110,12 @@ impl Follower {
                         start: read,
                         length,
                     };
-                    self.conversation.take(&line, place, &mut touched);
+                    match self.tool {
+                        Tool::Claude => self.conversation.take(&line, place, &mut touched),
+                        Tool::Codex => {
+                            codex::take(&mut self.conversation, &line, place, &mut touched);
+                        }
+                    }
                     read += u64::try_from(length).unwrap_or(u64::MAX);
                 }
                 Err(error) => break Err(error),
@@ -139,6 +152,9 @@ impl Follower {
         let known = self.file.as_ref().ok_or_else(gone)?;
         let mut file = File::open(&known.path)?;
         let asked = line_at(&mut file, step.asked)?;
+        if self.tool == Tool::Codex {
+            return Ok(codex::open(&asked));
+        }
         let answered = step.answered.map(|at| line_at(&mut file, at)).transpose()?;
         Ok(changes::open(&step.call, &asked, answered.as_ref()))
     }
@@ -174,7 +190,7 @@ mod tests {
         }
 
         fn follower(&self) -> Follower {
-            Follower::new(self.0.clone(), SESSION.to_owned())
+            Follower::new(Tool::Claude, self.0.clone(), SESSION.to_owned())
         }
 
         fn file(&self) -> PathBuf {

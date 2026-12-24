@@ -52,10 +52,6 @@ pub fn summary(line: &[u8]) -> Vec<Change> {
     let Ok(line) = serde_json::from_slice::<Value>(line) else {
         return Vec::new();
     };
-    let count = |file: &FileChange, sign: char| {
-        let lines = file.hunks.iter().flat_map(|hunk| &hunk.lines);
-        lines.filter(|line| line.starts_with(sign)).count()
-    };
     files(&line)
         .into_iter()
         .map(|file| Change {
@@ -64,6 +60,12 @@ pub fn summary(line: &[u8]) -> Vec<Change> {
             path: file.path,
         })
         .collect()
+}
+
+/// How many lines begin with this sign.
+pub fn count(file: &FileChange, sign: char) -> usize {
+    let lines = file.hunks.iter().flat_map(|hunk| &hunk.lines);
+    lines.filter(|line| line.starts_with(sign)).count()
 }
 
 fn files(line: &Value) -> Vec<FileChange> {
@@ -145,7 +147,7 @@ pub fn open(call: &str, asked: &Value, answered: Option<&Value>) -> Opened {
 }
 
 /// Leaves out lines after the most that is shown. Returns whether it did.
-fn shorten(files: &mut [FileChange]) -> bool {
+pub fn shorten(files: &mut [FileChange]) -> bool {
     let mut room = super::entries::MAX_TEXT;
     let mut is_cut = false;
     for hunk in files.iter_mut().flat_map(|file| &mut file.hunks) {

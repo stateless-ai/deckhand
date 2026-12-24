@@ -70,9 +70,15 @@ pub struct Message {
     /// Started by a script, not by a person.
     #[serde(default)]
     pub scripted: bool,
-    /// Runs in the Claude desktop app, which has alerts of its own.
+    /// Runs in the desktop app of its tool, which has alerts of its own.
     #[serde(default)]
     pub desktop: bool,
+    /// The process runs many sessions, not only this one.
+    #[serde(default)]
+    pub shared: bool,
+    /// Codex's file of the conversation. Only for what its hooks do not say.
+    #[serde(default)]
+    pub transcript: Option<String>,
     /// Set when Deckhand started the agent, or an agent above this one.
     #[serde(default)]
     pub deckhand_id: Option<String>,

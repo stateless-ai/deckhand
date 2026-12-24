@@ -12,8 +12,9 @@ use std::process::exit;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use deckhand_protocol::Process;
 use deckhand_protocol::{MAX_LINE, MISSED, MISSED_IS_FULL, Message, Tool, socket_path};
-use deckhand_report::event::{HookInput, is_desktop, is_scripted};
+use deckhand_report::event::{CodexRun, HookInput, codex_run, is_desktop, is_scripted};
 
 const TIME_LIMIT: Duration = Duration::from_millis(250);
 
@@ -42,11 +43,27 @@ fn report(at: u64) -> Option<()> {
     };
     let input = BufReader::with_capacity(64 * 1024, std::io::stdin().lock());
     let input: HookInput = serde_json::from_reader(input).ok()?;
-    let message = input.into_message(at, tool, deckhand_process::agent());
-    let entry = std::env::var("CLAUDE_CODE_ENTRYPOINT").unwrap_or_default();
+    let process = deckhand_process::agent();
+    let message = input.into_message(at, tool, process);
+    // Codex reports each answer of the model. Only a failed one says something.
+    if message.event == "PostModelRequest" && message.detail.as_deref() != Some("failed") {
+        return None;
+    }
+    let (scripted, desktop, shared) = match tool {
+        Tool::Claude => {
+            let entry = std::env::var("CLAUDE_CODE_ENTRYPOINT").unwrap_or_default();
+            (is_scripted(&entry), is_desktop(&entry), false)
+        }
+        Tool::Codex => {
+            let run = process.map(run_of).unwrap_or_default();
+            let is_desktop = run.is_server && process.is_some_and(is_in_its_app);
+            (run.is_scripted, is_desktop, run.is_server)
+        }
+    };
     let message = Message {
-        scripted: is_scripted(&entry),
-        desktop: is_desktop(&entry),
+        scripted,
+        desktop,
+        shared,
         deckhand_id: std::env::var("DECKHAND_ID")
             .ok()
             .filter(|id| id.len() <= 64),
@@ -61,6 +78,24 @@ fn report(at: u64) -> Option<()> {
         return None;
     }
     receiver.write_all(&line).ok()
+}
+
+fn run_of(codex: Process) -> CodexRun {
+    let arguments = deckhand_process::arguments_of(codex).unwrap_or_default();
+    let readable: Vec<String> = arguments
+        .iter()
+        .map(|one| one.to_string_lossy().into_owned())
+        .collect();
+    codex_run(&readable)
+}
+
+/// Whether Codex's desktop app started it, and not a terminal.
+fn is_in_its_app(codex: Process) -> bool {
+    let above = deckhand_process::surroundings(codex).map(|at| at.above);
+    above.is_some_and(|above| {
+        let mut parents = above.iter().flat_map(|one| one.path.iter());
+        parents.any(|part| part == "ChatGPT.app")
+    })
 }
 
 /// Where to write what nobody hears. Never creates the file: without it there

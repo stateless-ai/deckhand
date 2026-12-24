@@ -1,5 +1,6 @@
-# A second look on a clean Mac. All of it runs on the development Mac before each
-# push, so this never has to pass before a merge: GitHub is often out of Macs.
+# A second look on a clean Mac, which has to pass before a merge. All of it runs
+# on the development Mac before each push too. GitHub is often out of Macs, so it
+# can take a while to start.
 # https://github.com/actions/runner-images/issues/15291
 name: Mac
 

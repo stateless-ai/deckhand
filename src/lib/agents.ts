@@ -14,8 +14,8 @@ const optionsSchema = z.object({
   tools: z.array(toolSchema),
   /** Why nothing can be started. */
   problem: z.string().nullable(),
-  /** A session can start in the Claude desktop app instead. */
-  hasClaudeDesktop: z.boolean(),
+  /** Those whose desktop app is here, where a session can start instead. */
+  desktops: z.array(toolSchema),
   places: z.array(placeSchema),
 });
 export type StartOptions = z.infer<typeof optionsSchema>;
@@ -23,7 +23,7 @@ export type StartOptions = z.infer<typeof optionsSchema>;
 const formSchema = z.object({
   tools: z.array(toolSchema),
   problem: z.string().nullable(),
-  hasClaudeDesktop: z.boolean(),
+  desktops: z.array(toolSchema),
   /** Null when the repo is not on this Mac. */
   folder: z.string().nullable(),
   hasRepoFolder: z.boolean(),
@@ -31,6 +31,7 @@ const formSchema = z.object({
   prompt: z.string(),
   conversations: z.array(
     z.object({
+      tool: toolSchema,
       id: z.string(),
       title: z.string(),
       updatedAt: z.number().int().nonnegative(),
@@ -106,19 +107,20 @@ export async function startOnItem(
   return z.string().parse(await invoke("start_on_item", { item, ...start }));
 }
 
-/** Opens Claude desktop with the prompt filled in. The user sends it there. */
-export async function startInClaude(
-  folder: string,
-  prompt: string,
-): Promise<void> {
-  await invoke("start_in_claude", { folder, prompt });
+/** Opens the desktop app of the tool with the prompt filled in. The user sends it there. */
+export async function startInDesktop(start: {
+  tool: Tool;
+  folder: string;
+  prompt: string;
+}): Promise<void> {
+  await invoke("start_in_desktop", start);
 }
 
-export async function startItemInClaude(
+export async function startItemInDesktop(
   row: WorkRow,
-  start: { branch: string; prompt: string },
+  start: { tool: Tool; branch: string; prompt: string },
 ): Promise<void> {
-  await invoke("start_item_in_claude", { item: itemOf(row), ...start });
+  await invoke("start_item_in_desktop", { item: itemOf(row), ...start });
 }
 
 export async function quitAgent(agent: string): Promise<void> {

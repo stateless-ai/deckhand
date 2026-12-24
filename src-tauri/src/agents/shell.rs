@@ -11,7 +11,7 @@ use crate::sessions::event::Tool;
 pub enum Begin {
     /// Empty means that it waits.
     Prompt(String),
-    /// The id of an earlier conversation, and options for Claude Code.
+    /// The id of an earlier conversation, and options for the tool.
     Resume { id: String, options: Vec<String> },
 }
 
@@ -56,7 +56,11 @@ pub fn command(shell: &OsStr, tool: Tool, begin: &Begin) -> Vec<OsString> {
             command.extend(options.iter().map(Into::into));
             command.extend(["--resume".into(), id.into()]);
         }
-        Begin::Resume { id, .. } => command.extend(["resume".into(), id.into()]),
+        Begin::Resume { id, options } => {
+            command.push("resume".into());
+            command.extend(options.iter().map(Into::into));
+            command.push(id.into());
+        }
     }
     command
 }

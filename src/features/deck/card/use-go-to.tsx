@@ -22,6 +22,7 @@ const icons: Record<Place["kind"], ReactNode> = {
   terminal: <TerminalIcon />,
   editor: <CodeIcon />,
   claude: <AppIcon />,
+  codex: <AppIcon />,
   app: <AppIcon />,
 };
 

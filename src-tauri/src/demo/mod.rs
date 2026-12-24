@@ -87,6 +87,7 @@ impl Script {
                 pid: index,
                 started: start,
             }),
+            is_shared: false,
             is_desktop: false,
             started_as: None,
             agent: beat.agent.map(|(id, kind)| Agent {
@@ -148,6 +149,7 @@ mod tests {
             "terminal": null,
             "columns": 4,
             "needsSetup": false,
+            "waitsForCodex": false,
         });
         if std::env::var_os("UPDATE_FIXTURES").is_some() {
             let text = serde_json::to_string_pretty(&sent).expect("cards are plain data");

@@ -12,14 +12,14 @@ use super::id::AgentId;
 use super::repos::{self, Place};
 use super::shell::{Begin, is_conversation};
 use super::words::{self, Work};
-use super::{Agents, address, launch, quit, skills};
+use super::{Agents, address, codex, launch, quit, skills};
 use crate::connect;
 use crate::git::Repo;
 use crate::github::pulls::repo_named;
 use crate::live::LiveDeck;
 use crate::live::facts::{Facts, settings};
 use crate::places::apps::{Known, open_link};
-use crate::places::claude;
+use crate::places::{self, claude};
 use crate::sessions::event::Tool;
 use crate::tools::Tools;
 
@@ -33,8 +33,8 @@ pub struct Options {
     tools: Vec<Tool>,
     /// Why nothing can be started.
     problem: Option<String>,
-    /// Whether a session can start in the Claude desktop app instead.
-    has_claude_desktop: bool,
+    /// Those whose desktop app is here, where a session can start instead.
+    desktops: Vec<Tool>,
     places: Vec<Place>,
 }
 
@@ -59,7 +59,10 @@ pub fn get_start_options(app: AppHandle) -> Result<Options, String> {
     Ok(Options {
         tools: known,
         problem,
-        has_claude_desktop: Known::Claude.find().is_some(),
+        desktops: [Tool::Claude, Tool::Codex]
+            .into_iter()
+            .filter(|tool| desktop(*tool).find().is_some())
+            .collect(),
         places: repos::list(&settings.repo_folders),
     })
 }
@@ -131,7 +134,7 @@ pub struct Item {
 pub struct Form {
     tools: Vec<Tool>,
     problem: Option<String>,
-    has_claude_desktop: bool,
+    desktops: Vec<Tool>,
     /// None when the repo is not on this Mac.
     folder: Option<String>,
     has_repo_folder: bool,
@@ -168,9 +171,13 @@ pub fn get_start_form(app: AppHandle, item: Item) -> Result<Form, String> {
     );
     let earlier = |folder: &Path| {
         let open = app.state::<LiveDeck>().lock().real.open_conversations();
-        connect::claude_home()
-            .map(|claude| conversations::list(&claude, folder, &branch, &open))
-            .unwrap_or_default()
+        let of_claude = connect::claude_home()
+            .map(|home| conversations::list(&home, folder, &branch, &open))
+            .unwrap_or_default();
+        let of_codex = connect::codex_home()
+            .map(|home| codex::list(&home, folder, &branch, &open))
+            .unwrap_or_default();
+        [of_claude, of_codex].concat()
     };
     let conversations = match (&found, &item.branch) {
         (Some((folder, _)), Some(_)) => earlier(folder),
@@ -180,7 +187,7 @@ pub fn get_start_form(app: AppHandle, item: Item) -> Result<Form, String> {
     Ok(Form {
         tools: options.tools,
         problem: options.problem,
-        has_claude_desktop: options.has_claude_desktop,
+        desktops: options.desktops,
         folder,
         has_repo_folder: !settings.repo_folders.is_empty(),
         branch,
@@ -205,41 +212,60 @@ pub fn start_on_item(
     launch(&app, tool, &folder, &begin, None)
 }
 
-/// Opens a new session in the Claude desktop app, with the prompt filled in.
+/// The desktop app of a tool.
+fn desktop(tool: Tool) -> Known {
+    match tool {
+        Tool::Claude => Known::Claude,
+        Tool::Codex => Known::Codex,
+    }
+}
+
+/// Opens a new session in the desktop app, with the prompt filled in.
 #[tauri::command(async)]
-pub fn start_in_claude(folder: String, prompt: String) -> Result<(), String> {
+pub fn start_in_desktop(tool: Tool, folder: String, prompt: String) -> Result<(), String> {
     let folder = PathBuf::from(folder);
     if !folder.is_absolute() || !folder.is_dir() {
         return Err("This folder does not exist any more".to_owned());
     }
-    open_in_claude(&folder, &prompt)
+    open_in_desktop(tool, &folder, &prompt)
 }
 
 /// The same for a pull request or an issue, on its branch.
 #[tauri::command(async)]
-pub fn start_item_in_claude(
+pub fn start_item_in_desktop(
     app: AppHandle,
+    tool: Tool,
     item: Item,
     branch: String,
     prompt: String,
 ) -> Result<(), String> {
     let (folder, remote) = checkout(&app, &item)?;
     // Before the branch changes.
-    claude_link(&folder, &prompt)?;
+    new_link(tool, &folder, &prompt)?;
     prepare(&app, &item, &branch, &folder, &remote)?;
-    open_in_claude(&folder, &prompt)
+    open_in_desktop(tool, &folder, &prompt)
 }
 
-fn claude_link(folder: &Path, prompt: &str) -> Result<String, String> {
+fn new_link(tool: Tool, folder: &Path, prompt: &str) -> Result<String, String> {
     let folder = folder
         .to_str()
         .ok_or("The folder's name is not readable text")?;
-    claude::new_link(folder, prompt)
+    match tool {
+        Tool::Claude => claude::new_link(folder, prompt),
+        Tool::Codex => places::codex::new_link(
+            folder,
+            &skills::for_codex(prompt, &skills::known(folder.as_ref())),
+        ),
+    }
 }
 
-fn open_in_claude(folder: &Path, prompt: &str) -> Result<(), String> {
-    open_link(Known::Claude, &claude_link(folder, prompt)?)
-        .map_err(|problem| format!("Claude did not open: {problem}"))
+fn open_in_desktop(tool: Tool, folder: &Path, prompt: &str) -> Result<(), String> {
+    let name = match tool {
+        Tool::Claude => "Claude",
+        Tool::Codex => "The Codex app",
+    };
+    open_link(desktop(tool), &new_link(tool, folder, prompt)?)
+        .map_err(|problem| format!("{name} did not open: {problem}"))
 }
 
 /// Where the item's repo is on this Mac, and which remote is GitHub.

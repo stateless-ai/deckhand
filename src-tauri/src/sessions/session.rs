@@ -61,6 +61,24 @@ pub struct Block {
     pub call: Option<Call>,
 }
 
+/// A command that waits for permission.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Waiting {
+    pub asked: Nanos,
+    /// Of the command itself. None for Claude Code, which wraps its commands in
+    /// something else.
+    pub fingerprint: Option<String>,
+}
+
+impl Waiting {
+    pub fn is(&self, block: &Block) -> bool {
+        let call = block.call.as_ref();
+        block.at == self.asked
+            && (self.fingerprint.is_none()
+                || call.is_some_and(|call| call.fingerprint == self.fingerprint))
+    }
+}
+
 /// A tool call that started or ended in this turn.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SeenCall {
@@ -184,9 +202,30 @@ impl Session {
         self.blocks.iter().min_by_key(|block| block.at)
     }
 
+    /// The commands that wait for permission, as far as they can be recognized
+    /// when they start.
+    pub fn waiting_commands(&self) -> Vec<Waiting> {
+        if self.tool == Tool::Claude {
+            let only = self.only_waiting_command();
+            let only = only.map(|asked| Waiting {
+                asked,
+                fingerprint: None,
+            });
+            return only.into_iter().collect();
+        }
+        let calls = self.blocks.iter().filter_map(|block| {
+            let call = block.call.as_ref().filter(|call| call.tool == "Bash")?;
+            Some(Waiting {
+                asked: block.at,
+                fingerprint: Some(call.fingerprint.clone()?),
+            })
+        });
+        calls.collect()
+    }
+
     /// When the only command that waits for permission asked for it. None when
     /// another command runs too, because then a new process proves nothing.
-    pub fn waiting_command(&self) -> Option<Nanos> {
+    fn only_waiting_command(&self) -> Option<Nanos> {
         let is_command = |call: &Call| call.tool == "Bash";
         let mut waiting = self
             .blocks

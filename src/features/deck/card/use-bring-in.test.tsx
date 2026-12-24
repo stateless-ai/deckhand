@@ -48,18 +48,20 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("is there for Claude Code in anything with a terminal", () => {
-  for (const kind of ["terminal", "editor", "app"] as const) {
-    show({ place: { kind, app: "X" } });
-    expect(screen.getByRole("button")).toHaveAccessibleName(
-      "Bring into Deckhand: Fix it",
-    );
-    cleanup();
+it("is there for both tools in anything with a terminal", () => {
+  for (const tool of ["claude", "codex"] as const) {
+    for (const kind of ["terminal", "editor", "app"] as const) {
+      show({ tool, place: { kind, app: "X" } });
+      expect(screen.getByRole("button")).toHaveAccessibleName(
+        "Bring into Deckhand: Fix it",
+      );
+      cleanup();
+    }
   }
   const others: Partial<Session>[] = [
     { place: { kind: "claude", app: "Claude" } },
     { place: null },
-    { tool: "codex" },
+    { tool: "codex", place: { kind: "codex", app: "Codex" } },
     { place: null, agent: { id: "a1", hasEnded: false, outside: null } },
   ];
   for (const other of others) {

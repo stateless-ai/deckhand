@@ -2,6 +2,7 @@
 
 pub mod apps;
 pub mod claude;
+pub mod codex;
 pub mod commands;
 pub mod custom;
 mod script;
@@ -23,6 +24,7 @@ pub enum Kind {
     Terminal,
     Editor,
     Claude,
+    Codex,
     App,
 }
 
@@ -55,6 +57,7 @@ impl Host {
                 }
                 Known::VsCode => (Kind::Editor, known.name(bundle)),
                 Known::Claude => (Kind::Claude, known.name(bundle)),
+                Known::Codex => (Kind::Codex, known.name(bundle)),
                 Known::Other => (Kind::App, known.name(bundle)),
             },
         };

@@ -1,4 +1,4 @@
-//! Moves a session of Claude Code from a terminal into Deckhand. The old copy
+//! Moves a session of Claude Code or Codex from a terminal into Deckhand. The old copy
 //! ends first, so there are never two of one conversation.
 
 use std::collections::HashMap;
@@ -18,10 +18,11 @@ use super::conversations::{Saved, saved};
 use super::id::AgentId;
 use super::options::{self, Options};
 use super::shell::{Begin, is_conversation};
-use super::{Agents, launch, outside};
-use crate::connect::claude_home;
+use super::{Agents, codex, launch, outside};
+use crate::connect::{claude_home, codex_home};
 use crate::live::{LiveDeck, change, log_failure, now};
 use crate::places::apps::{Known, identify};
+use crate::places::codex::file_of;
 use crate::places::tab::Tab;
 use crate::places::{Host, host};
 use crate::sessions::event::Tool;
@@ -49,6 +50,7 @@ pub struct Question {
 
 /// A session that can be moved.
 struct Found {
+    tool: Tool,
     session: String,
     process: Process,
     folder: PathBuf,
@@ -71,8 +73,8 @@ fn look_at(app: &AppHandle, card: &str) -> Result<Found, String> {
     if found.agent.is_some() {
         return Err("It runs in Deckhand already".to_owned());
     }
-    if found.tool != Tool::Claude || !is_conversation(&found.session) {
-        return Err("Only sessions of Claude Code can be moved".to_owned());
+    if !is_conversation(&found.session) {
+        return Err("This session cannot be moved".to_owned());
     }
     let ended = "This session has ended";
     let process = found.process.ok_or(ended)?;
@@ -80,14 +82,18 @@ fn look_at(app: &AppHandle, card: &str) -> Result<Found, String> {
     let is_desktop = matches!(
         host(&at.above, identify),
         Some(Host::App {
-            known: Known::Claude,
+            known: Known::Claude | Known::Codex,
             ..
         })
     );
     if at.tty.is_none() || is_desktop {
         return Err("It does not run in a terminal".to_owned());
     }
-    let options = arguments_of(process).and_then(sorted);
+    let sort = match found.tool {
+        Tool::Claude => options::sort,
+        Tool::Codex => codex::sort,
+    };
+    let options = arguments_of(process).and_then(|all| sorted(all, sort));
     if options.as_ref().is_some_and(|options| options.is_print) {
         return Err("It only gives one answer and ends, so it cannot be moved".to_owned());
     }
@@ -95,11 +101,17 @@ fn look_at(app: &AppHandle, card: &str) -> Result<Found, String> {
     if options.as_ref().is_some_and(|all| length(all) > MAX_PROMPT) {
         return Err("The options it was started with are too long to take along".to_owned());
     }
-    let folders = folder_of(process).into_iter();
-    let folders = folders.chain([PathBuf::from(&found.folder)]);
-    let folder = folder_with(folders, &found.session)?;
+    let own = PathBuf::from(&found.folder);
+    let folder = match found.tool {
+        Tool::Claude => folder_with(folder_of(process).into_iter().chain([own]), &found.session)?,
+        Tool::Codex => {
+            is_saved_by_codex(&found.session)?;
+            own
+        }
+    };
     let tmux = app.state::<Agents>().tmux(app)?;
     Ok(Found {
+        tool: found.tool,
         session: found.session,
         process,
         folder,
@@ -109,12 +121,12 @@ fn look_at(app: &AppHandle, card: &str) -> Result<Found, String> {
 }
 
 /// None when one of them is not text, because then it cannot be read.
-fn sorted(arguments: Vec<OsString>) -> Option<Options> {
+fn sorted(arguments: Vec<OsString>, sort: fn(&[String]) -> Options) -> Option<Options> {
     let arguments: Option<Vec<String>> = arguments
         .into_iter()
         .map(|argument| argument.into_string().ok())
         .collect();
-    arguments.map(|arguments| options::sort(&arguments))
+    arguments.map(|arguments| sort(&arguments))
 }
 
 /// The folder where Claude Code finds this conversation again.
@@ -134,6 +146,16 @@ fn folder_with(folders: impl Iterator<Item = PathBuf>, id: &str) -> Result<PathB
     } else {
         "Nothing was asked in it yet, so there is nothing to move".to_owned()
     })
+}
+
+/// Codex finds its conversations from every folder.
+fn is_saved_by_codex(id: &str) -> Result<(), String> {
+    let home = codex_home().ok_or("The folder of Codex was not found")?;
+    match file_of(&home, id) {
+        Ok(Some(_)) => Ok(()),
+        Ok(None) => Err("Nothing was asked in it yet, so there is nothing to move".to_owned()),
+        Err(error) => Err(format!("Its conversation cannot be read: {error}")),
+    }
 }
 
 /// What to ask before moving the session on this card.
@@ -165,26 +187,23 @@ pub fn bring_in(app: AppHandle, card: String) -> Result<AgentId, String> {
 }
 
 fn carry_over(app: &AppHandle, found: Found) -> Result<AgentId, String> {
+    let (name, again) = match found.tool {
+        Tool::Claude => ("Claude Code", format!("claude --resume {}", found.session)),
+        Tool::Codex => ("Codex", format!("codex resume {}", found.session)),
+    };
     ask_to_end(found.process)
-        .map_err(|error| format!("Claude Code could not be asked to quit: {error}"))?;
-    let again = format!("claude --resume {}", found.session);
+        .map_err(|error| format!("{name} could not be asked to quit: {error}"))?;
     if !has_ended(found.process, END_LIMIT) {
         return Err(format!(
-            "Claude Code did not quit, so nothing was moved. To quit it yourself, type /exit there. To go on later, type: {again}"
+            "{name} did not quit, so nothing was moved. To quit it yourself, type /exit there. To go on later, type: {again}"
         ));
     }
     let begin = Begin::Resume {
         id: found.session.clone(),
         options: found.options.map(|all| all.kept).unwrap_or_default(),
     };
-    let agent = launch(
-        app,
-        Tool::Claude,
-        &found.folder,
-        &begin,
-        Some(&found.session),
-    )
-    .map_err(|problem| format!("{problem}. To go on in the old tab, type: {again}"))?;
+    let agent = launch(app, found.tool, &found.folder, &begin, Some(&found.session))
+        .map_err(|problem| format!("{problem}. To go on in the old tab, type: {again}"))?;
     if let Some(tab) = found.tab {
         let tabs = app.state::<Tabs>();
         let mut tabs = tabs.0.lock().unwrap_or_else(PoisonError::into_inner);
@@ -269,7 +288,7 @@ mod tests {
     fn options_that_are_not_text_are_not_guessed() {
         use std::os::unix::ffi::OsStringExt;
         let odd = OsString::from_vec(vec![b'-', 0xff]);
-        assert_eq!(sorted(vec!["--model".into(), odd]), None);
-        assert_eq!(sorted(Vec::new()), Some(Options::default()));
+        assert_eq!(sorted(vec!["--model".into(), odd], options::sort), None);
+        assert_eq!(sorted(Vec::new(), options::sort), Some(Options::default()));
     }
 }

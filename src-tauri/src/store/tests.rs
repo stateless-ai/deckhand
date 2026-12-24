@@ -23,6 +23,7 @@ fn session(id: &str, at: u64) -> Session {
         model: None,
         turn: None,
         process: None,
+        is_shared: false,
         is_desktop: false,
         started_as: None,
         agent: None,

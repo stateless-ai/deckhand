@@ -12,12 +12,15 @@ use tauri::{AppHandle, Manager};
 
 use super::pace::{EVERY, Hurry, Pace};
 use super::{LiveDeck, change, log_failure, now};
+use crate::connect::codex_home;
 use crate::git::{self, Folder};
 use crate::github::ask::Trouble;
 use crate::github::my_work::{self, Group, Work};
 use crate::github::pulls::{self, Found, Place, repo_named};
 use crate::places::claude::{self, Listed};
+use crate::places::codex;
 use crate::sessions::card::{Details, Millis, PullRequest, PullRequestState, Status, millis};
+use crate::sessions::event::Tool;
 use crate::settings::commands::show_look;
 use crate::settings::{self, Settings};
 use crate::tools::{self, Tools};
@@ -46,6 +49,8 @@ struct Known {
     is_stale: bool,
     /// What Claude desktop calls its sessions.
     listed: HashMap<String, Listed>,
+    /// What Codex calls its sessions.
+    codex_titles: HashMap<String, String>,
 }
 
 impl Facts {
@@ -174,7 +179,8 @@ fn publish(app: &AppHandle) {
         for (id, folder, _) in decks.real.folders() {
             let mut details = known.details(&folder);
             let listed = known.listed.get(&id);
-            details.title = listed.and_then(|listed| listed.title.clone());
+            let title = listed.and_then(|listed| listed.title.as_ref());
+            details.title = title.or_else(|| known.codex_titles.get(&id)).cloned();
             decks.real.set_details(&id, details);
             if listed.is_some_and(|listed| listed.is_archived) {
                 decks.real.close(&id);
@@ -231,7 +237,7 @@ fn watch_folders(app: &AppHandle, looks: &Receiver<Look>, github: &Sender<Hurry>
             }
         }
         seen = folders;
-        let has_new_titles = look_at_claude(app);
+        let has_new_titles = look_at_claude(app) | look_at_codex(app);
         if has_looked || has_new_titles {
             publish(app);
             // Only fails when the app is quitting.
@@ -254,6 +260,20 @@ fn look_at_claude(app: &AppHandle) -> bool {
     let mut known = facts.known();
     let is_new = known.listed != listed;
     known.listed = listed;
+    is_new
+}
+
+/// The same for Codex, wherever it runs.
+fn look_at_codex(app: &AppHandle) -> bool {
+    let shown = app.state::<LiveDeck>().lock().real.shown_of(Tool::Codex);
+    let home = codex_home().filter(|_| !shown.is_empty());
+    let titles = home
+        .map(|home| codex::titles(&home, &shown))
+        .unwrap_or_default();
+    let facts = app.state::<Facts>();
+    let mut known = facts.known();
+    let is_new = known.codex_titles != titles;
+    known.codex_titles = titles;
     is_new
 }
 

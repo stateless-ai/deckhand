@@ -4,7 +4,7 @@
 use super::card::Status;
 use super::event::{Agent, Call, Event, EventKind, Nanos, Notice, StartSource};
 use super::question::ends_on_question;
-use super::session::{Block, Hidden, Phase, Reconnecting, SeenCall, Session, Subagent};
+use super::session::{Block, Hidden, Phase, Reconnecting, SeenCall, Session, Subagent, Waiting};
 use crate::agents::id::AgentId;
 
 const MINUTE: Nanos = 60 * 1_000_000_000;
@@ -113,15 +113,13 @@ pub fn restore(
 }
 
 /// The session after the command that waited for permission was seen starting.
-/// Claude Code reports only its end, which can be much later.
-pub fn approve(mut session: Session, started: Nanos) -> Session {
-    if let Some(asked) = session.waiting_command() {
-        session.blocks.retain(|block| block.at != asked);
-        session.newest = session.newest.max(started);
-        session.alone_since = Some(started);
-        if !session.phase.is_over() {
-            keep_working(&mut session);
-        }
+/// Only its end is reported, which can be much later.
+pub fn approve(mut session: Session, command: &Waiting, started: Nanos) -> Session {
+    session.blocks.retain(|block| !command.is(block));
+    session.newest = session.newest.max(started);
+    session.alone_since = Some(started);
+    if !session.phase.is_over() {
+        keep_working(&mut session);
     }
     session
 }
@@ -263,6 +261,19 @@ fn main_event(session: &mut Session, event: &Event, is_newest: bool) -> bool {
                 clear_main(session);
             } else {
                 clear_everything(session, event.at);
+            }
+            true
+        }
+        EventKind::Summarizing => {
+            session.phase = Phase::WORKING;
+            session.message = Some("Summarizing the conversation".to_owned());
+            true
+        }
+        EventKind::Summarized { is_turn } => {
+            if *is_turn {
+                let phase = Phase::Finished { interrupted: false };
+                let message = "The conversation was summarized".to_owned();
+                turn_ended(session, event, phase, Some(&message));
             }
             true
         }
@@ -441,7 +452,8 @@ fn permission_requested(
         block.agent.as_deref() == agent
             && block.call.as_ref().is_some_and(|blocked| {
                 blocked.tool == call.tool
-                    && (block.at == event.at || asks_the_user(&call.tool).is_some())
+                    && (asks_the_user(&call.tool).is_some()
+                        || (block.at == event.at && blocked.fingerprint == call.fingerprint))
             })
     });
     if answered || repeated {
@@ -541,7 +553,7 @@ fn is_same_question(a: &Call, b: &Call) -> bool {
 
 fn asks_the_user(tool: &str) -> Option<&'static str> {
     match tool {
-        "AskUserQuestion" => Some(QUESTION),
+        "AskUserQuestion" | "request_user_input" => Some(QUESTION),
         "ExitPlanMode" => Some(PLAN),
         _ => None,
     }
@@ -613,14 +625,21 @@ fn comes_back(session: &Session, event: &Event, newly_waits: bool) -> bool {
 
 fn error_reason(error: &str) -> &'static str {
     match error {
-        "rate_limit" => "Rate limited",
-        "authentication_failed" => "Sign-in failed",
+        "rate_limit" | "rate_limit_exceeded" => "Rate limited",
+        "authentication_failed" | "unauthorized" => "Sign-in failed",
         "oauth_org_not_allowed" => "Organization not allowed",
         "account_on_hold" => "Account on hold",
         "billing_error" => "Billing problem",
-        "invalid_request" => "Invalid request",
+        // The names Codex uses.
+        "usage_limit_exceeded" => "Usage limit reached",
+        "context_window_exceeded" => "The conversation is too long",
+        "server_overloaded" => "The server is overloaded",
+        "http_connection_failed"
+        | "response_stream_connection_failed"
+        | "response_stream_disconnected" => "Connection failed",
+        "invalid_request" | "bad_request" => "Invalid request",
         "model_not_found" => "Model not found",
-        "server_error" => "Server error",
+        "server_error" | "internal_server_error" => "Server error",
         "max_output_tokens" => "Reply was too long",
         "cloud_credential_error" => "Cloud sign-in failed",
         _ => "Something went wrong",

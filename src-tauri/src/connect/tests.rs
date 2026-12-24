@@ -11,15 +11,23 @@ struct Home(Places);
 
 impl Home {
     fn new(name: &str) -> Self {
+        Self::of(Tool::Claude, name)
+    }
+
+    fn of(tool: Tool, name: &str) -> Self {
         let folder = env::temp_dir().join(format!("dk-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         let places = Places {
             bundled: folder.join("app/deckhand-report"),
             data: folder.join("data"),
-            claude: folder.join(".claude"),
+            tool,
+            home: folder.join(match tool {
+                Tool::Claude => ".claude",
+                Tool::Codex => ".codex",
+            }),
             company_blocks: || false,
         };
-        for folder in [&folder.join("app"), &places.data, &places.claude] {
+        for folder in [&folder.join("app"), &places.data, &places.home] {
             fs::create_dir_all(folder).expect("a folder");
         }
         fs::write(&places.bundled, "program").expect("a file");
@@ -42,7 +50,7 @@ impl Home {
 
     /// Everything in Claude Code's folder, by name.
     fn files(&self) -> Vec<String> {
-        let mut names: Vec<_> = fs::read_dir(&self.0.claude)
+        let mut names: Vec<_> = fs::read_dir(&self.0.home)
             .expect("a folder")
             .map(|entry| entry.expect("an entry").file_name())
             .map(|name| name.into_string().expect("a readable name"))
@@ -58,7 +66,10 @@ impl Home {
 
     fn is_connected(&self) -> bool {
         let reporter = self.0.data.join(REPORTER);
-        matches!(entries::added(&self.json(), &reporter), Ok(None))
+        matches!(
+            entries::added(self.0.tool, &self.json(), &reporter),
+            Ok(None)
+        )
     }
 
     /// Connecting fails with this text, and changes nothing.
@@ -81,7 +92,7 @@ fn a_missing_or_empty_file() {
     assert_eq!(mode & 0o777, 0o600);
 
     let folder = Home::new("folder");
-    fs::remove_dir(&folder.0.claude).expect("it was empty");
+    fs::remove_dir(&folder.0.home).expect("it was empty");
     folder.0.connect().expect("connected");
     assert!(folder.is_connected());
 
@@ -118,14 +129,14 @@ fn everything_else_stays_and_is_backed_up() {
     assert!(home.is_connected());
 
     let [backup] = home.backups().try_into().expect("one backup");
-    let backup = home.0.claude.join(backup);
+    let backup = home.0.home.join(backup);
     assert_eq!(fs::read_to_string(&backup).expect("a backup"), own);
     for path in [&backup, &home.0.settings()] {
         let mode = fs::metadata(path).expect("a file").mode();
         assert_eq!(mode & 0o777, 0o640);
     }
 
-    take_out(&home.0.claude).expect("disconnected");
+    take_out(Tool::Claude, &home.0.home).expect("disconnected");
     let original: Value = serde_json::from_str(own).expect("valid");
     assert_eq!(home.json().to_string(), original.to_string());
     // No temporary files, only the settings and two backups.
@@ -155,7 +166,7 @@ fn connecting_again_writes_nothing() {
 #[test]
 fn a_linked_file_stays_linked() {
     let home = Home::new("link");
-    let dotfiles = home.0.claude.with_file_name("dotfiles");
+    let dotfiles = home.0.home.with_file_name("dotfiles");
     fs::create_dir(&dotfiles).expect("a folder");
     let real = dotfiles.join("claude.json");
     fs::write(&real, r#"{"a":1}"#).expect("a file");
@@ -179,7 +190,7 @@ fn a_read_only_file_or_folder_is_left_alone() {
     home.refuses("could not be changed");
 
     let home = Home::with("readonly-folder", "{}");
-    let mode = |mode| fs::set_permissions(&home.0.claude, Permissions::from_mode(mode));
+    let mode = |mode| fs::set_permissions(&home.0.home, Permissions::from_mode(mode));
     mode(0o500).expect("its owner");
     home.refuses("could not be changed");
     mode(0o700).expect("its owner");
@@ -222,7 +233,7 @@ fn a_change_by_someone_else_is_kept() {
         assert_eq!(calls.get(), 2);
         assert_eq!(home.json(), json!({ "a": 2, "b": true }));
         let [backup] = home.backups().try_into().expect("one backup");
-        let backup = fs::read_to_string(home.0.claude.join(backup));
+        let backup = fs::read_to_string(home.0.home.join(backup));
         assert_eq!(backup.expect("a backup"), r#"{"a":2}"#);
         assert_eq!(home.files().len(), 2);
     }
@@ -245,26 +256,26 @@ fn a_file_that_never_stops_changing() {
 #[test]
 fn taking_out_twice_and_without_settings() {
     let home = Home::with("out", r#"{"a":1}"#);
-    assert!(!may_have_entries(&home.0.claude));
+    assert!(!may_have_entries(Tool::Claude, &home.0.home));
     home.0.connect().expect("connected");
-    assert!(may_have_entries(&home.0.claude));
-    take_out(&home.0.claude).expect("taken out");
-    assert!(!may_have_entries(&home.0.claude));
+    assert!(may_have_entries(Tool::Claude, &home.0.home));
+    take_out(Tool::Claude, &home.0.home).expect("taken out");
+    assert!(!may_have_entries(Tool::Claude, &home.0.home));
     assert_eq!(home.json(), json!({ "a": 1 }));
     let files = home.files();
-    take_out(&home.0.claude).expect("nothing to do");
+    take_out(Tool::Claude, &home.0.home).expect("nothing to do");
     assert_eq!(home.files(), files);
 
     let missing = Home::new("out-missing");
-    take_out(&missing.0.claude).expect("nothing to do");
+    take_out(Tool::Claude, &missing.0.home).expect("nothing to do");
     assert!(missing.files().is_empty());
 }
 
 #[test]
 fn settings_that_cannot_be_read_stop_taking_out() {
     let home = Home::with("out-broken", "{ oops");
-    assert!(may_have_entries(&home.0.claude));
-    let error = take_out(&home.0.claude).expect_err("it must refuse");
+    assert!(may_have_entries(Tool::Claude, &home.0.home));
+    let error = take_out(Tool::Claude, &home.0.home).expect_err("it must refuse");
     assert!(error.contains("not valid JSON"), "{error}");
     assert_eq!(home.text(), "{ oops");
 }
@@ -274,14 +285,14 @@ fn a_home_folder_with_unusual_characters() {
     let home = Home::with("it's a \"höme\" $x", "{}");
     home.0.connect().expect("connected");
     assert!(home.is_connected());
-    take_out(&home.0.claude).expect("disconnected");
+    take_out(Tool::Claude, &home.0.home).expect("disconnected");
     assert_eq!(home.json(), json!({}));
 }
 
 #[test]
 fn test_copies_get_no_real_settings() {
     let folder = |is_test_copy, set: &[(&str, &str)]| {
-        claude_folder(is_test_copy, |name| {
+        home_of(Tool::Claude, is_test_copy, |name| {
             let found = set.iter().find(|(key, _)| *key == name);
             found.map(|(_, value)| (*value).into())
         })
@@ -299,6 +310,39 @@ fn test_copies_get_no_real_settings() {
         Some("/Users/demo/.claude".into())
     );
     assert_eq!(folder(false, &[]), None);
+    let codex = |is_test_copy| {
+        home_of(Tool::Codex, is_test_copy, |name| match name {
+            "HOME" => Some("/Users/demo".into()),
+            _ => None,
+        })
+    };
+    assert_eq!(codex(true), None);
+    assert_eq!(codex(false), Some("/Users/demo/.codex".into()));
     // This is a test copy itself.
-    assert!(places().is_none());
+    assert!(claude_home().is_none() && codex_home().is_none());
+}
+
+#[test]
+fn codex_has_to_report_again_after_new_entries() {
+    let own = r#"{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"mine"}]}]}}"#;
+    let home = Home::of(Tool::Codex, "codex");
+    fs::write(home.0.settings(), own).expect("a file");
+    heard_codex(&home.0.data).expect("a mark");
+    let mark = home.0.data.join(HEARD_CODEX);
+
+    home.0.connect().expect("connected");
+    assert!(home.is_connected());
+    assert!(!mark.exists(), "Codex asks about them first");
+    heard_codex(&home.0.data).expect("a mark");
+    home.0.connect().expect("still connected");
+    assert!(mark.exists(), "nothing changed");
+
+    assert!(may_have_entries(Tool::Codex, &home.0.home));
+    take_out(Tool::Codex, &home.0.home).expect("taken out");
+    assert_eq!(home.json().to_string(), own);
+    assert!(
+        home.files()
+            .iter()
+            .all(|name| name.starts_with("hooks.json"))
+    );
 }

@@ -1,5 +1,5 @@
 # What needs no Mac. The rest runs on the development Mac before each push, with
-# `pnpm check`, and in mac.yml when GitHub has a Mac free.
+# `pnpm check`, and in mac.yml on a clean one.
 name: CI
 
 on:

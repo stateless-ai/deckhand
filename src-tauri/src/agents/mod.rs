@@ -3,6 +3,7 @@
 mod address;
 mod branches;
 pub mod bring_in;
+mod codex;
 pub mod commands;
 pub mod conversations;
 pub mod id;

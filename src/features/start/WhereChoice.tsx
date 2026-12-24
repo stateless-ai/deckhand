@@ -1,27 +1,29 @@
 import { Segmented } from "../../components/Segmented";
 import type { Tool } from "../../lib/session";
 
-export type Where = "deckhand" | "claude";
+export type Where = "deckhand" | "desktop";
 
-const options = [
-  { value: "deckhand", label: "In Deckhand" },
-  { value: "claude", label: "In Claude desktop" },
-] as const;
+const labels: Record<Tool, string> = {
+  claude: "In Claude desktop",
+  codex: "In the Codex app",
+};
 
-/** Codex cannot run in Claude desktop, whatever was chosen before. */
+/** Without the tool's desktop app it is Deckhand, whatever was chosen before. */
 export function placeFor(
   chosen: Where,
   tool: Tool | null,
-  hasClaudeDesktop: boolean,
+  desktops: Tool[],
 ): Where {
-  return tool === "claude" && hasClaudeDesktop ? chosen : "deckhand";
+  return tool !== null && desktops.includes(tool) ? chosen : "deckhand";
 }
 
-/** Where a new Claude Code session runs. */
+/** Where a new session runs. */
 export function WhereChoice({
+  tool,
   value,
   onChange,
 }: {
+  tool: Tool;
   value: Where;
   onChange: (where: Where) => void;
 }) {
@@ -29,11 +31,14 @@ export function WhereChoice({
     <div className="flex flex-wrap items-center gap-2">
       <Segmented
         legend="Where it runs"
-        options={options}
+        options={[
+          { value: "deckhand", label: "In Deckhand" },
+          { value: "desktop", label: labels[tool] },
+        ]}
         value={value}
         onChange={onChange}
       />
-      {value === "claude" && (
+      {value === "desktop" && (
         <span className="text-small text-ink-soft">
           The prompt is filled in, and you send it there
         </span>

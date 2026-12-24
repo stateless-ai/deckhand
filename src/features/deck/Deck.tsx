@@ -174,8 +174,8 @@ export function Deck({
     cards.findIndex(({ id }) => id === current),
   );
 
-  // Codex keeps its conversations in another way.
-  const canRead = ({ tool }: Session) => tool === "claude" && !isDemo;
+  // Made-up sessions have no conversation.
+  const canRead = !isDemo;
 
   function read({ id }: Session) {
     openConversation(id).catch((error: unknown) =>
@@ -186,7 +186,7 @@ export function Deck({
   function onKeyDown(event: KeyboardEvent<HTMLLIElement>, index: number) {
     const session = cards[index];
     const isOnCard = event.target === event.currentTarget;
-    if (event.key === "Enter" && isOnCard && session && canRead(session)) {
+    if (event.key === "Enter" && isOnCard && session && canRead) {
       event.preventDefault();
       read(session);
       return;
@@ -304,7 +304,7 @@ export function Deck({
                       note={note?.card === session.id ? note.text : null}
                       onNoteRead={() => setNote(null)}
                       onBroughtIn={goToBroughtIn}
-                      onRead={canRead(session) ? () => read(session) : null}
+                      onRead={canRead ? () => read(session) : null}
                       onClose={(id) => close(id, index)}
                     />
                   </div>

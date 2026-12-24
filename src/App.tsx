@@ -26,6 +26,7 @@ export function App() {
     terminal: null,
     columns: 4,
     needsSetup: false,
+    waitsForCodex: false,
   });
   const [failed, setFailed] = useState(false);
   const [wanted, setWanted] = useState<string | null>(null);
@@ -103,6 +104,12 @@ export function App() {
             {text}
           </p>
         ),
+      )}
+      {deck.waitsForCodex && (
+        <p role="status" className="bg-card p-2 text-body">
+          Codex is waiting for your OK. Start codex and choose “Trust all and
+          continue”.
+        </p>
       )}
       {deck.needsSetup && !deck.isDemo ? (
         <Setup

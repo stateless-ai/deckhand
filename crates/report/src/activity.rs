@@ -2,6 +2,8 @@
 
 use serde_json::Value;
 
+use crate::patch;
+
 pub fn activity(tool: &str, input: &Value) -> String {
     match tool {
         "Read" => file_line(input, "Reading"),
@@ -14,6 +16,12 @@ pub fn activity(tool: &str, input: &Value) -> String {
         "Task" | "Agent" => "Working with a subagent".to_string(),
         "AskUserQuestion" => "Asking you a question".to_string(),
         "ExitPlanMode" => "Presenting a plan".to_string(),
+        // The names Codex uses. Its reading and searching are commands too.
+        "apply_patch" => patch_line(input),
+        "request_user_input" => "Asking you a question".to_string(),
+        "update_plan" => "Updating the plan".to_string(),
+        "spawn_agent" => "Starting a subagent".to_string(),
+        _ if tool.ends_with("wait_agent") => "Waiting for a subagent".to_string(),
         "TodoWrite" | "TaskCreate" | "TaskUpdate" => "Updating the plan".to_string(),
         _ if tool.starts_with("mcp__") => {
             let server = tool
@@ -25,6 +33,20 @@ pub fn activity(tool: &str, input: &Value) -> String {
             format!("Using {}", clip(server))
         }
         _ => format!("Using {}", clip(tool)),
+    }
+}
+
+/// "Editing {file}", or how many files there are.
+fn patch_line(input: &Value) -> String {
+    let patch = input.get("command").and_then(Value::as_str);
+    let files = patch.map(patch::files).unwrap_or_default();
+    match files.as_slice() {
+        [] => "Editing a file".to_string(),
+        [path] => {
+            let name = path.rsplit('/').next().unwrap_or_default();
+            format!("Editing {}", clip(name))
+        }
+        many => format!("Editing {} files", many.len()),
     }
 }
 
@@ -95,6 +117,24 @@ mod tests {
             ("TodoWrite", json!(null), "Updating the plan"),
             ("TaskCreate", json!(null), "Updating the plan"),
             ("TaskUpdate", json!(null), "Updating the plan"),
+            (
+                "apply_patch",
+                json!({"command": "*** Begin Patch\n*** Update File: /repo/src/a.rs\n@@\n-x\n+y\n*** End Patch"}),
+                "Editing a.rs",
+            ),
+            (
+                "apply_patch",
+                json!({"command": "*** Add File: a\n+x\n*** Delete File: b"}),
+                "Editing 2 files",
+            ),
+            ("apply_patch", json!(null), "Editing a file"),
+            ("request_user_input", json!(null), "Asking you a question"),
+            ("spawn_agent", json!(null), "Starting a subagent"),
+            (
+                "multi_agent_v1wait_agent",
+                json!(null),
+                "Waiting for a subagent",
+            ),
             ("mcp__github__create_issue", json!(null), "Using github"),
             ("mcp__slack", json!(null), "Using slack"),
             ("SomeCustomTool", json!(null), "Using SomeCustomTool"),
