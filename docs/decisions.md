@@ -144,4 +144,5 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 ## Open
 
 - Codex is installed on the development Mac since 2026-12-23, but not signed in. Recording it needs the owner to sign in.
+- A session in Codex's shared background program belongs to the `codex` in a terminal that names it, was started at most 15 seconds before it, or is the only one in its folder. Otherwise its card names the folder, and Deckhand does not guess. It is only looked for when a session starts or gets a prompt, because the user is at the terminal then.
 - A session started from the Claude desktop app's own window gets its card (tried in slice 6 with a short answer). Its permission prompts and closing it have not been tried yet.

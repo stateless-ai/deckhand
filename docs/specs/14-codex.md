@@ -53,7 +53,7 @@ Codex sessions get the same cards as Claude Code: they show up by themselves, wi
 
 These need the owner's "Trust all" first, because only then do the real hooks run.
 
-- Codex can run its sessions in a shared background program. Then the hook does not say which terminal it is. Plan: find the `codex` in a terminal in the same folder. When that is not clear, the card names the folder and brings nothing forward on a guess
+- Codex can run its sessions in a shared background program. Then the hook does not say which terminal it is. Built as planned: Deckhand finds the `codex` in a terminal in the same folder. When that is not clear, the card names the folder and brings nothing forward on a guess
 - The Codex extension in VS Code, which is not installed here
 
 What cannot be reached is written in `docs/codex-gaps.md`.
