@@ -1,6 +1,6 @@
 # Slice 12: settings and first start
 
-Status: built 2026-12-24, waiting for the owner to try it
+Status: done 2026-12-24
 
 Everything that can be chosen gets a place in the app, and someone who opens Deckhand for the first time is led to their first card.
 
@@ -120,3 +120,5 @@ Good to know:
 
 - Whoever quits in the middle of the setup sees it again at the next start. What was chosen is kept
 - What is typed in a field less than a second before the window is closed can be lost
+
+The owner tried it on 2026-12-24 with the finished app, and it worked.
