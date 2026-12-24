@@ -93,6 +93,11 @@ Built on 2026-12-24. Tried for real on the development Mac: `./setup.sh` from a 
 Different from the plan:
 
 - The checks on GitHub have two parts. What works everywhere runs on Linux, because Macs are scarce there
+- On GitHub the Mac part runs on an Intel Mac, because those with Apple silicon often do not start there. It runs when a pull request is ready, on `main` and before a release, not for drafts or when only texts changed
+- tmux for that Mac is built by `scripts/tmux.sh` and kept, because Homebrew compiled everything around it too
+- A card's title has a small arrow, so that it can be seen that it opens the conversation
 - If setup installs Homebrew itself, it adds it to the shell's profile. Otherwise new terminals would not find `claude`
 
-Not tried: a Mac without any of the tools, an Intel Mac, and macOS older than 27. The release workflow can only start once it is on `main`.
+Found by GitHub's Intel Mac: only on Apple silicon does the compiler sign what it builds. On Intel the reporter had no signature, and the app could not be built, with `./setup.sh` neither. It is signed in its own step now.
+
+Not tried: a Mac without any of the tools, and macOS older than 27. The release workflow can only start once it is on `main`.

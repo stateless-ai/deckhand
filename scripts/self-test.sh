@@ -6,11 +6,12 @@ cd "$(dirname "$0")/.."
 
 app=${1:-}
 if [ -z "$app" ]; then
-  # Not in target/release, where the app in use may be.
+  # Not in target/release, where the app in use may be. The reporter is signed
+  # here, because the compiler does that only on Apple silicon.
   pnpm tauri build --debug --bundles app --config '{
     "build": {
       "beforeBuildCommand": "",
-      "beforeBundleCommand": "cargo build --locked -p deckhand-report"
+      "beforeBundleCommand": "cargo build --locked -p deckhand-report && codesign --force --sign - target/debug/deckhand-report"
     },
     "bundle": { "macOS": { "files": { "MacOS/deckhand-report": "../target/debug/deckhand-report" } } }
   }'
