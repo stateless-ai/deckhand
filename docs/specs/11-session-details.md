@@ -1,6 +1,6 @@
 # Slice 11: session details
 
-Status: waiting for approval
+Status: approved 2026-12-24
 
 A click on a card's title opens the whole conversation in a window of its own, to read it without going to its terminal or app. It is only for reading.
 
