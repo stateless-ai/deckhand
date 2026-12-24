@@ -23,6 +23,7 @@ import { useSlide } from "./use-slide";
 export function Deck({
   sessions,
   isDemo,
+  terminal = null,
   wanted = null,
   onShown,
   onClose,
@@ -31,6 +32,8 @@ export function Deck({
 }: {
   sessions: readonly Session[];
   isDemo: boolean;
+  /** Where agents open outside Deckhand. */
+  terminal?: string | null;
   /** The session whose card to go to, as soon as it is there. */
   wanted?: string | null;
   onShown?: () => void;
@@ -258,6 +261,7 @@ export function Deck({
                   >
                     <Card
                       session={session}
+                      terminal={terminal}
                       isExpanded={isLarge(session)}
                       onExpand={(large) =>
                         setExpanded(large ? session.id : null)

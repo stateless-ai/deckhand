@@ -13,11 +13,17 @@ import { APP_NAME } from "./lib/app";
 import type { DeckState } from "./lib/deck-bridge";
 import { demoSessions } from "./test-data/sessions";
 
-const empty: DeckState = { isDemo: false, sessions: [], problems: [] };
+const empty: DeckState = {
+  isDemo: false,
+  sessions: [],
+  problems: [],
+  terminal: null,
+};
 const demo: DeckState = {
   isDemo: true,
   sessions: demoSessions(Date.now()),
   problems: [],
+  terminal: null,
 };
 
 /** Stands in for the Rust side. Returns the commands it was sent. */

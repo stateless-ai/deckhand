@@ -4,6 +4,7 @@ use serde::Serialize;
 
 use super::event::{Nanos, Tool};
 use crate::agents::id::AgentId;
+use crate::places::Place;
 
 /// Milliseconds since the epoch, as JavaScript counts.
 pub type Millis = u64;
@@ -144,6 +145,17 @@ pub struct AgentView {
     pub id: AgentId,
     /// It ended with an error. Its last screen is still there.
     pub has_ended: bool,
+    /// The window outside Deckhand that shows it too.
+    pub outside: Option<Outside>,
+}
+
+/// A window outside Deckhand. It sets the size of the agent's screen.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Outside {
+    /// The app's name.
+    pub app: String,
+    pub columns: u16,
+    pub rows: u16,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -161,6 +173,8 @@ pub struct Card {
     pub message: Option<String>,
     /// Set for agents that run in Deckhand, with their terminal.
     pub agent: Option<AgentView>,
+    /// Where any other session runs. None when that is not known.
+    pub place: Option<Place>,
     pub subagents: Vec<SubagentRow>,
     pub pull_request: Option<PullRequest>,
     pub issue: Option<Issue>,

@@ -4,6 +4,7 @@ import { Terminal } from "../../terminal/Terminal";
 /** The inside of a card whose agent runs in Deckhand: mostly its terminal. */
 export function AgentBody({
   agent,
+  outside,
   title,
   path,
   folder,
@@ -14,6 +15,8 @@ export function AgentBody({
   onLeaveTerminal,
 }: {
   agent: string;
+  /** The size of its window outside Deckhand, or null. */
+  outside: { columns: number; rows: number } | null;
   title: string;
   path: string;
   folder: string;
@@ -51,6 +54,7 @@ export function AgentBody({
       <div className="mt-2 min-h-0 flex-1">
         <Terminal
           agent={agent}
+          outside={outside}
           label={`Terminal: ${title}`}
           onLeave={onLeaveTerminal}
         />

@@ -19,6 +19,7 @@ function session(status: Status, id: string): Session {
     needsYouSince: null,
     message: null,
     agent: null,
+    place: null,
     subagents: [],
     pullRequest: null,
     issue: null,

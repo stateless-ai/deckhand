@@ -11,26 +11,33 @@ mod skills;
 pub mod tmux;
 mod words;
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use deckhand_process::{Surroundings, surroundings_of};
 use deckhand_protocol::socket_path;
 use tauri::{AppHandle, Manager};
 
 use crate::live::facts::Facts;
 use crate::live::{LiveDeck, change, log_failure, now};
+use crate::places::{apps, host};
+use crate::sessions::card::Outside;
 use crate::sessions::event::Tool;
 use crate::tools;
 use id::AgentId;
 use shell::Begin;
-use tmux::{PaneState, Start, Tmux};
+use tmux::{Client, PaneState, Start, Tmux};
 
 /// How often tmux is asked while agents run. An agent's end is noticed sooner,
 /// because its terminal closes.
 const EVERY: Duration = Duration::from_secs(5);
+
+/// The same while one is open outside, because its size and its end show here.
+const EVERY_OUTSIDE: Duration = Duration::from_secs(1);
 
 /// How long an agent may take to quit before its terminal is closed.
 const QUIT_LIMIT: Duration = Duration::from_secs(5);
@@ -94,8 +101,14 @@ pub fn start(app: &AppHandle) {
 
 fn follow(app: &AppHandle, wakes: &Receiver<()>) {
     loop {
-        let has_agents = app.state::<LiveDeck>().lock().real.has_agents();
-        let woken = if has_agents {
+        let (has_agents, has_outside) = {
+            let live = app.state::<LiveDeck>();
+            let decks = live.lock();
+            (decks.real.has_agents(), decks.real.has_outside())
+        };
+        let woken = if has_outside {
+            wakes.recv_timeout(EVERY_OUTSIDE)
+        } else if has_agents {
             wakes.recv_timeout(EVERY)
         } else {
             wakes.recv().map_err(|_| RecvTimeoutError::Disconnected)
@@ -112,10 +125,61 @@ fn update(app: &AppHandle) {
     let Ok(tmux) = app.state::<Agents>().tmux(app) else {
         return;
     };
-    match tmux.list() {
-        Ok(panes) => log_failure(change(app, |decks| decks.real.update_agents(panes))),
+    let listed = tmux.list().and_then(|panes| {
+        // Nobody can look at an agent when there is none.
+        let clients = if panes.is_empty() {
+            Vec::new()
+        } else {
+            tmux.clients()?
+        };
+        Ok((panes, windows(clients)))
+    });
+    match listed {
+        Ok((panes, windows)) => log_failure(change(app, |decks| {
+            decks.real.update_agents(panes, &windows);
+        })),
         Err(problem) => eprintln!("tmux did not list the agents: {problem}"),
     }
+}
+
+/// The window outside Deckhand that shows this agent, the one used last.
+pub fn outside(app: &AppHandle, id: &AgentId) -> Result<Option<Client>, String> {
+    let clients = app.state::<Agents>().tmux(app)?.clients()?;
+    let mut windows = clients
+        .into_iter()
+        .filter(|client| client.agent == *id && surroundings_outside(client).is_some())
+        .collect::<Vec<_>>();
+    windows.sort_by_key(|client| client.active);
+    Ok(windows.pop())
+}
+
+/// Where each agent is open outside Deckhand.
+fn windows(mut clients: Vec<Client>) -> BTreeMap<AgentId, Outside> {
+    clients.sort_by_key(|client| client.active);
+    clients
+        .into_iter()
+        .filter_map(|client| {
+            let around = surroundings_outside(&client)?;
+            let place = host(&around.above, apps::identify).map(|host| host.place());
+            Some((
+                client.agent,
+                Outside {
+                    app: place.map_or_else(|| "another window".to_owned(), |place| place.app),
+                    columns: client.columns,
+                    rows: client.rows,
+                },
+            ))
+        })
+        .collect()
+}
+
+/// None for the terminal in a card, and for one that has just closed. Deckhand
+/// starts the card's itself. One from the user's own command is further down.
+fn surroundings_outside(client: &Client) -> Option<Surroundings> {
+    let around = surroundings_of(client.pid);
+    let me = std::process::id();
+    let is_inside = around.above.first().is_some_and(|parent| parent.pid == me);
+    (!is_inside && around.tty.is_some()).then_some(around)
 }
 
 /// Starts an agent. Its card is there before it is.

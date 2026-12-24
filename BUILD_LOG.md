@@ -172,3 +172,22 @@ Started 2026-12-24. Claude wrote tmux, the terminal, everything that starts a pr
 - One slow terminal could have held up typing in all others. Found while reading the code again, and tested since.
 - It allowed prompts of 100,000 characters. tmux refuses them above about 16,000.
 - While testing it copied a line of text over what the owner had on the clipboard.
+
+## Slice 10: go to a session, pop an agent out
+
+Started 2026-12-24. Claude wrote everything that starts a program or a script, finding the place, sizes, the button and its questions.
+
+**Qwen**
+
+| Task                                | Result                                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------- |
+| 18: checking the user's own command | Right in every case, about 2 min. Its test did not compile, so Claude fixed that line |
+| 19: the words on the button         | Right in every case, about 1 min, kept. Only the shared type was moved                |
+
+**What Claude got wrong**
+
+- A window opened with the user's own command counted as "inside", because Deckhand starts it. The trial in the real app showed it, and no test had.
+- The script for new windows let capital letters through as an agent's name. In some languages `a-z` has capitals in it. A test found it.
+- A script for Terminal waited two minutes for a question of macOS that nobody saw. Scripts have a time limit now.
+- Windows in Ghostty stayed open after their agent had ended.
+- Once the old copy of the app was tested instead of the new one, because it was opened before the build was done.

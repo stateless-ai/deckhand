@@ -4,17 +4,22 @@
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use super::id::AgentId;
+use super::id::{AgentId, LETTERS};
+use crate::places::terminals::quoted;
 use crate::sessions::event::Tool;
 use crate::tools::{Answer, Failure, Late, run};
 
 const LIMIT: Duration = Duration::from_secs(10);
 
 const CONFIG_FILE: &str = "tmux.conf";
+
+/// Shows an agent in any terminal. Written at every start, too.
+const SCRIPT_FILE: &str = "open-agent.sh";
 
 /// Written by Deckhand at every start, so changes to it are lost.
 const CONFIG: &str = include_str!("tmux.conf");
@@ -32,6 +37,10 @@ const PASSED_ON: [&str; 8] = [
     "__CF_USER_TEXT_ENCODING",
 ];
 
+/// Every terminal that shows an agent, with the size of the agent's screen.
+const CLIENTS: &str =
+    "#{session_name}|#{client_activity}|#{client_pid}|#{window_width}|#{window_height}";
+
 /// Between the fields of a list. Cannot be in an id, a tool or a number.
 const LIST: &str = "#{session_name}|#{@deckhand_tool}|#{pane_dead}|#{pane_dead_status}|#{session_created}|#{session_path}";
 
@@ -39,6 +48,7 @@ const LIST: &str = "#{session_name}|#{@deckhand_tool}|#{pane_dead}|#{pane_dead_s
 pub struct Tmux {
     program: PathBuf,
     config: PathBuf,
+    script: PathBuf,
     server: [OsString; 2],
     /// Only for copies of the app that listen somewhere else.
     socket: Option<OsString>,
@@ -53,6 +63,17 @@ pub struct Pane {
     /// Seconds since the epoch.
     pub created: u64,
     pub state: PaneState,
+}
+
+/// A terminal that shows an agent: the one in its card, or one outside.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Client {
+    pub agent: AgentId,
+    /// When it was last used, in seconds since the epoch.
+    pub active: u64,
+    pub pid: u32,
+    pub columns: u16,
+    pub rows: u16,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,12 +109,21 @@ impl Tmux {
             Some(_) => ["-S".into(), folder.join("tmux.sock").into()],
             None => ["-L".into(), "deckhand".into()],
         };
-        Ok(Self {
+        let tmux = Self {
             program,
             config,
+            script: folder.join(SCRIPT_FILE),
             server,
             socket: chosen_socket,
-        })
+        };
+        let script = tmux.script_text().ok_or_else(|| {
+            io::Error::new(io::ErrorKind::InvalidData, "a folder's name is not text")
+        })?;
+        if fs::read(&tmux.script).ok().as_deref() != Some(script.as_bytes()) {
+            fs::write(&tmux.script, script)?;
+        }
+        fs::set_permissions(&tmux.script, fs::Permissions::from_mode(0o700))?;
+        Ok(tmux)
     }
 
     pub fn start(&self, start: &Start) -> Result<(), String> {
@@ -134,6 +164,23 @@ impl Tmux {
         Ok(text.lines().filter_map(read_pane).collect())
     }
 
+    /// Every terminal that shows an agent right now.
+    pub fn clients(&self) -> Result<Vec<Client>, String> {
+        let mut command = self.command();
+        command.args(["list-clients", "-F", CLIENTS]);
+        let answer = run(command, &[], LIMIT, Late::Stop).map_err(|error| error.to_string())?;
+        if answer.code != Some(0) {
+            let reason = String::from_utf8_lossy(&answer.stderr);
+            return if is_not_running(&reason) {
+                Ok(Vec::new())
+            } else {
+                Err(first_line(&reason))
+            };
+        }
+        let text = String::from_utf8_lossy(&answer.stdout);
+        Ok(text.lines().filter_map(read_client).collect())
+    }
+
     /// Presses keys, by tmux's names for them.
     pub fn press(&self, id: &AgentId, keys: &[&str]) -> Result<(), String> {
         let mut command = self.command();
@@ -164,8 +211,38 @@ impl Tmux {
     /// The program and arguments that show an agent's terminal.
     pub fn attach(&self, id: &AgentId) -> (OsString, Vec<OsString>) {
         let mut arguments = self.arguments();
-        arguments.extend(["attach-session".into(), "-t".into(), id.exactly().into()]);
+        // The size is up to a window outside Deckhand, as long as there is one.
+        arguments.extend(["attach-session", "-f", "ignore-size", "-t"].map(Into::into));
+        arguments.push(id.exactly().into());
         (self.program.clone().into(), arguments)
+    }
+
+    /// A program that shows the agent whose id it gets, in the terminal it is
+    /// started in.
+    pub fn script(&self) -> &Path {
+        &self.script
+    }
+
+    fn script_text(&self) -> Option<String> {
+        let mut words = vec![quoted(self.program.to_str()?)];
+        for argument in self.arguments() {
+            words.push(quoted(argument.to_str()?));
+        }
+        let tmux = words.join(" ");
+        let close = quoted(include_str!("../places/scripts/ghostty-close.applescript"));
+        // One by one, because `a-z` has capitals in it in some languages.
+        let letters = std::str::from_utf8(LETTERS).ok()?;
+        Some(format!(
+            "#!/bin/sh\n\
+             # Shows one of Deckhand's agents. Deckhand writes this file at every start.\n\
+             case \"$1\" in\n\
+             \x20 '' | *[!{letters}]*) echo 'Usage: open-agent.sh <agent>' >&2; exit 2 ;;\n\
+             esac\n\
+             unset TMUX TMUX_PANE\n\
+             {tmux} attach-session -t \"=dh-$1\" || exit\n\
+             # Ghostty keeps a window whose program has ended.\n\
+             if [ \"$2\" = close ]; then exec osascript -e {close} \"$(tty)\"; fi\n"
+        ))
     }
 
     fn arguments(&self) -> Vec<OsString> {
@@ -236,6 +313,17 @@ fn read_pane(line: &str) -> Option<Pane> {
         } else {
             PaneState::Running
         },
+    })
+}
+
+fn read_client(line: &str) -> Option<Client> {
+    let mut fields = line.split('|');
+    Some(Client {
+        agent: AgentId::of_session(fields.next()?)?,
+        active: fields.next()?.parse().ok()?,
+        pid: fields.next()?.parse().ok()?,
+        columns: fields.next()?.parse().ok()?,
+        rows: fields.next()?.parse().ok()?,
     })
 }
 

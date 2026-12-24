@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { IconButton } from "../../../components/IconButton";
+import { CloseIcon, ExpandIcon, ShrinkIcon } from "../../../components/icons";
 import { problemFrom, quitAgent } from "../../../lib/agents";
 import { formatWait } from "../../../lib/format";
 import type { Session } from "../../../lib/session";
@@ -8,6 +10,7 @@ import { Chips } from "./Chips";
 import { QuitQuestion } from "./QuitQuestion";
 import { StatusBadge } from "./StatusBadge";
 import { SubagentList } from "./SubagentList";
+import { useGoTo } from "./use-go-to";
 
 function UpdatedAge({ at }: { at: number }) {
   const age = useNow((now) => formatWait(now - at));
@@ -21,6 +24,8 @@ const tool: Record<Session["tool"], { label: string; color: string }> = {
 
 export function Card(props: {
   session: Session;
+  /** Where agents open outside Deckhand, or null when nothing was chosen. */
+  terminal?: string | null;
   isExpanded?: boolean;
   onExpand?: (isExpanded: boolean) => void;
   /** The keyboard should go back from the terminal to the card. */
@@ -28,7 +33,8 @@ export function Card(props: {
   onClose: (id: string) => void;
 }) {
   const { session, onClose, isExpanded = false, onExpand } = props;
-  const { onLeaveTerminal = () => {} } = props;
+  const { onLeaveTerminal = () => {}, terminal = null } = props;
+  const goTo = useGoTo(session, terminal);
   const [quitting, setQuitting] = useState<"no" | "asked" | "yes">("no");
   const [problem, setProblem] = useState<string | null>(null);
   const {
@@ -63,6 +69,9 @@ export function Card(props: {
         ? "text-error"
         : "text-ink-soft";
 
+  const closeWords =
+    agent === null || agent.hasEnded ? "Remove card" : "Quit agent";
+
   function quit(agentId: string) {
     if (quitting === "yes") return;
     setQuitting("yes");
@@ -96,36 +105,33 @@ export function Card(props: {
             {model}
           </span>
         )}
-        <span className="ml-auto flex shrink-0 items-center gap-2">
+        <span className="ml-auto flex shrink-0 items-center gap-1">
           <StatusBadge status={status} needsYouSince={needsYouSince} />
           {agent !== null && onExpand && (
-            <button
-              type="button"
+            <IconButton
+              label={isExpanded ? "Shrink" : "Expand"}
               aria-expanded={isExpanded}
               onClick={() => onExpand(!isExpanded)}
-              className="rounded-card text-small text-ink-soft"
             >
-              {isExpanded ? "Shrink" : "Expand"}
-            </button>
+              {isExpanded ? <ShrinkIcon /> : <ExpandIcon />}
+            </IconButton>
           )}
-          <button
-            type="button"
-            aria-label={
-              agent === null || agent.hasEnded
-                ? `Remove card: ${title}`
-                : `Quit agent: ${title}`
-            }
+          {goTo.button}
+          <IconButton
+            label={`${closeWords}: ${title}`}
+            hint={closeWords}
             onClick={close}
-            className="rounded-card text-body text-ink-soft"
           >
-            ×
-          </button>
+            <CloseIcon />
+          </IconButton>
         </span>
       </div>
+      {goTo.notice}
 
       {agent !== null ? (
         <AgentBody
           agent={agent.id}
+          outside={agent.outside}
           title={title}
           path={path}
           folder={folder}

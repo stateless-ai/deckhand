@@ -19,6 +19,7 @@ export function demoSessions(now: number): Session[] {
       message:
         "Added a token-bucket rate limiter to the public endpoints and wired it into the middleware chain. Now writing integration tests for burst traffic.",
       agent: null,
+      place: null,
       subagents: [
         {
           id: "demo-1a",
@@ -72,6 +73,7 @@ export function demoSessions(now: number): Session[] {
       message:
         "I need your permission to rewrite the config loader before I can continue with the dashboard work.",
       agent: null,
+      place: null,
       subagents: [],
       pullRequest: {
         number: 118,
@@ -110,6 +112,7 @@ export function demoSessions(now: number): Session[] {
       message:
         "I have the client half-refactored: should it fail fast, or retry with backoff, when it hits a cold cache?",
       agent: null,
+      place: null,
       subagents: [],
       pullRequest: null,
       issue: null,
@@ -131,6 +134,7 @@ export function demoSessions(now: number): Session[] {
       message:
         "Summarized the site's navigation and rewrote the getting-started guide. The new guide covers installation, first project, and publishing in three short sections, and every link in the docs now resolves. I also fixed the broken anchors left over from the last restructure and updated the table of contents so the pages render in a sensible order. Nothing else in the guide needed changes, and the preview build is clean.",
       agent: null,
+      place: null,
       subagents: [],
       pullRequest: {
         number: 31,
@@ -167,6 +171,7 @@ export function demoSessions(now: number): Session[] {
       message:
         "Stopped: the provider rate-limited this session before the migration finished. Four files still have uncommitted changes.",
       agent: null,
+      place: null,
       subagents: [],
       pullRequest: null,
       issue: null,
@@ -194,6 +199,7 @@ export function demoSessions(now: number): Session[] {
       needsYouSince: null,
       message: null,
       agent: null,
+      place: null,
       subagents: [],
       pullRequest: null,
       issue: null,
@@ -214,6 +220,7 @@ export function demoSessions(now: number): Session[] {
       needsYouSince: null,
       message: null,
       agent: null,
+      place: null,
       subagents: [],
       pullRequest: null,
       issue: null,
@@ -234,6 +241,7 @@ export function demoSessions(now: number): Session[] {
       needsYouSince: null,
       message: "The process ended without finishing; no output was captured.",
       agent: null,
+      place: null,
       subagents: [],
       pullRequest: null,
       issue: null,
@@ -263,6 +271,7 @@ export function demoSessions(now: number): Session[] {
       message:
         "Splitting the build into stages and iterating on the draft pages.",
       agent: null,
+      place: null,
       subagents: [
         {
           id: "demo-9a",

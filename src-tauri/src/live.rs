@@ -10,7 +10,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread::{self, Thread};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use deckhand_process::{command_started, is_running};
+use deckhand_process::{command_started, is_running, surroundings};
 use deckhand_protocol::socket_path;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -20,6 +20,7 @@ use crate::alerts::{Alerts, mac};
 use crate::connect;
 use crate::demo::script::script;
 use crate::ingest::{listener, mapping};
+use crate::places::{apps, host};
 use crate::sessions::card::Card;
 use crate::sessions::deck::Deck;
 use crate::sessions::event::{EventKind, Nanos};
@@ -64,11 +65,16 @@ impl Decks {
         self.demo.as_mut().unwrap_or(&mut self.real)
     }
 
+    pub fn is_demo(&self) -> bool {
+        self.demo.is_some()
+    }
+
     fn snapshot(&self) -> Snapshot {
         Snapshot {
             is_demo: self.demo.is_some(),
             sessions: self.demo.as_ref().unwrap_or(&self.real).cards(),
             problems: [&self.problems[..], self.settings_problem.as_slice()].concat(),
+            terminal: self.settings.terminal.map(|one| self.settings.name_of(one)),
         }
     }
 }
@@ -98,6 +104,8 @@ pub struct Snapshot {
     is_demo: bool,
     sessions: Vec<Card>,
     problems: Vec<String>,
+    /// The app agents open in outside Deckhand. None until the user chose one.
+    terminal: Option<String>,
 }
 
 /// Changes the decks, and tells the window when that changed what it shows.
@@ -221,6 +229,7 @@ pub fn follow_sessions(app: &AppHandle) -> bool {
         listener::listen(&socket, |message| {
             if let Some(event) = mapping::event_from(message) {
                 log_failure(change(&app, |decks| decks.real.apply(&event)));
+                locate(&app);
                 if event.kind == EventKind::SessionEnd && event.started_as.is_some() {
                     app.state::<Agents>().look();
                 }
@@ -230,6 +239,27 @@ pub fn follow_sessions(app: &AppHandle) -> bool {
         });
     });
     true
+}
+
+/// Finds out where new sessions run.
+fn locate(app: &AppHandle) {
+    let new = app.state::<LiveDeck>().lock().real.unplaced();
+    if new.is_empty() {
+        return;
+    }
+    // Not while the deck is locked, because it asks macOS.
+    let found: Vec<_> = new
+        .into_iter()
+        .map(|process| {
+            let host = surroundings(process).and_then(|at| host(&at.above, apps::identify));
+            (process, host.map(|host| host.place()))
+        })
+        .collect();
+    log_failure(change(app, |decks| {
+        for (process, place) in found {
+            decks.real.set_place(process, place);
+        }
+    }));
 }
 
 /// Brings back the sessions from before, as they are now.
@@ -259,6 +289,7 @@ fn restore(app: &AppHandle, folder: &Path) {
         decks.real = deck;
         decks.saver = saver;
     }));
+    locate(app);
     forget_missed(folder);
     app.state::<Facts>().look();
 }
@@ -306,6 +337,7 @@ fn watch_time(app: &AppHandle, folder: &Path) {
                 decks.real.notice_gone(now(), is_running);
                 decks.real.tick(now());
             }));
+            locate(&app);
             if had_missed {
                 forget_missed(&folder);
             }

@@ -14,6 +14,7 @@ export function App() {
     isDemo: false,
     sessions: [],
     problems: [],
+    terminal: null,
   });
   const [failed, setFailed] = useState(false);
   const [wanted, setWanted] = useState<string | null>(null);
@@ -66,6 +67,7 @@ export function App() {
       <Deck
         sessions={deck.sessions}
         isDemo={deck.isDemo}
+        terminal={deck.terminal}
         wanted={wanted}
         onShown={() => setWanted(null)}
         onClose={(id) => {

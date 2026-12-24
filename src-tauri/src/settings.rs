@@ -10,6 +10,8 @@ use serde_json::Value;
 
 use crate::connect::file;
 use crate::connect::problem::Problem;
+use crate::places::custom;
+use crate::places::terminals::Choice;
 
 const FILE: &str = "settings.json";
 const NUMBER: &str = "<number>";
@@ -32,6 +34,10 @@ pub struct Settings {
     pub github_owner: Option<String>,
     pub issue_prompt: String,
     pub pull_request_prompt: String,
+    /// Where agents open outside Deckhand. None until the user chose.
+    pub terminal: Option<Choice>,
+    /// For `custom`: any program, with `{command}` where the agent goes.
+    pub terminal_command: Option<String>,
 }
 
 impl Default for Settings {
@@ -45,8 +51,16 @@ impl Default for Settings {
             github_owner: None,
             issue_prompt: "Implement this GitHub issue: {url}".to_owned(),
             pull_request_prompt: "Continue the work on this pull request: {url}".to_owned(),
+            terminal: None,
+            terminal_command: None,
         }
     }
+}
+
+/// Only what is checked by hand.
+#[derive(Deserialize)]
+struct Named {
+    terminal: Option<String>,
 }
 
 /// The settings, or why they cannot be used, to end a sentence with.
@@ -56,10 +70,29 @@ pub fn read(folder: &Path) -> Result<Settings, String> {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Settings::default()),
         Err(error) => return Err(format!("{FILE} cannot be read ({error})")),
     };
-    let settings: Settings = serde_json::from_str(&text).map_err(|error| {
+    let mistake = |error: serde_json::Error| {
         let (line, column) = (error.line(), error.column());
         format!("{FILE} has a mistake in line {line}, column {column}")
-    })?;
+    };
+    // First, because a list of what is possible helps more than a line.
+    let named: Named = serde_json::from_str(&text).map_err(mistake)?;
+    let is_known = |name: &str| Choice::read(name).is_some();
+    if named.terminal.is_some_and(|name| !is_known(&name)) {
+        let text = "has to be ghostty, terminal or custom";
+        return Err(format!("terminal in {FILE} {text}"));
+    }
+    let settings: Settings = serde_json::from_str(&text).map_err(mistake)?;
+    match &settings.terminal_command {
+        Some(command) => custom::words(command)
+            .map(|_| ())
+            .map_err(|why| format!("terminalCommand in {FILE} cannot be used: {why}"))?,
+        None if settings.terminal == Some(Choice::Custom) => {
+            return Err(format!(
+                "terminal in {FILE} is custom, and terminalCommand is missing"
+            ));
+        }
+        None => {}
+    }
     if !settings.issue_branch.contains(NUMBER) {
         return Err(format!("issueBranch in {FILE} needs {NUMBER} in it"));
     }
@@ -89,7 +122,37 @@ pub fn add_repo_folder(folder: &Path, added: &str) -> Result<(), String> {
     })
 }
 
+/// Makes this the terminal agents open in. Everything else in the file is kept.
+pub fn set_terminal(folder: &Path, terminal: Choice) -> Result<(), String> {
+    file::change(&folder.join(FILE), |settings| {
+        let mut settings = settings.clone();
+        let entries = settings.as_object_mut().ok_or(Problem::OddSettings)?;
+        entries.insert("terminal".to_owned(), terminal.key().into());
+        Ok(Some(settings))
+    })
+    .map_err(|problem| problem.text(FILE))
+}
+
 impl Settings {
+    /// What this terminal is called. The user's own goes by its program.
+    pub fn name_of(&self, terminal: Choice) -> String {
+        if let Some(app) = terminal.app() {
+            return app.name(Path::new("")).to_owned();
+        }
+        let words = self
+            .terminal_command
+            .as_deref()
+            .map(custom::words)
+            .and_then(Result::ok);
+        let program = words.and_then(|words| words.into_iter().next());
+        program
+            .as_deref()
+            .and_then(|program| program.rsplit('/').next())
+            .filter(|name| !name.is_empty())
+            .unwrap_or("your terminal")
+            .to_owned()
+    }
+
     /// Whether My work leaves this repo out.
     pub fn hides(&self, owner: &str, name: &str) -> bool {
         self.hide.iter().any(|entry| match entry.split_once('/') {
@@ -183,6 +246,40 @@ mod tests {
             assert!(add("/c").is_err());
             assert_eq!(fs::read_to_string(&file).expect("readable"), broken);
         }
+        fs::remove_dir_all(folder).expect("removed");
+    }
+
+    #[test]
+    fn the_terminal_is_one_that_can_be_used() {
+        let some = from(r#"{ "terminal": "ghostty" }"#).expect("valid");
+        assert_eq!(some.name_of(some.terminal.expect("chosen")), "Ghostty");
+        let text = r#"{ "terminal": "custom", "terminalCommand": "/x/kitty {command}" }"#;
+        let some = from(text).expect("valid");
+        assert_eq!(some.name_of(Choice::Custom), "kitty");
+        for (text, part) in [
+            (r#"{ "terminal": "iterm" }"#, "ghostty, terminal or custom"),
+            (r#"{ "terminal": "custom" }"#, "terminalCommand is missing"),
+            (
+                r#"{ "terminalCommand": "kitty" }"#,
+                "{command} exactly once",
+            ),
+        ] {
+            let problem = from(text).expect_err("not possible");
+            assert!(problem.contains(part), "{problem}");
+        }
+    }
+
+    #[test]
+    fn choosing_a_terminal_keeps_the_rest_of_the_file() {
+        let folder = std::env::temp_dir().join(format!("dset-term-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("a folder");
+        let file = folder.join(FILE);
+        fs::write(&file, r#"{ "later": 1, "terminal": "ghostty" }"#).expect("written");
+        assert_eq!(set_terminal(&folder, Choice::Terminal), Ok(()));
+        let text = fs::read_to_string(&file).expect("readable");
+        assert!(text.contains("\"later\": 1"), "{text}");
+        let read = read(&folder).expect("valid");
+        assert_eq!(read.terminal, Some(Choice::Terminal));
         fs::remove_dir_all(folder).expect("removed");
     }
 

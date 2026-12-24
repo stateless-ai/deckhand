@@ -7,9 +7,11 @@ import {
   problemFrom,
   type StartOptions,
   startAgent,
+  startInClaude,
 } from "../../lib/agents";
 import type { Tool } from "../../lib/session";
 import { ToolChoice } from "./ToolChoice";
+import { placeFor, type Where, WhereChoice } from "./WhereChoice";
 
 const button =
   "rounded-card border border-line px-2 py-1 text-small text-ink aria-disabled:cursor-wait aria-disabled:text-ink-faint";
@@ -26,6 +28,7 @@ export function StartPanel({
 }) {
   const [options, setOptions] = useState<StartOptions | null>(null);
   const [chosen, setChosen] = useState<Tool | null>(null);
+  const [chosenWhere, setChosenWhere] = useState<Where>("deckhand");
   const [prompt, setPrompt] = useState("");
   const [typed, setTyped] = useState("");
   /** What is being done, or null. One thing at a time. */
@@ -49,6 +52,8 @@ export function StartPanel({
   }, [load]);
 
   const tool = chosen ?? options?.tools[0] ?? null;
+  const canUseClaude = options?.hasClaudeDesktop ?? false;
+  const where = placeFor(chosenWhere, tool, canUseClaude);
 
   /** Stays open with the prompt when something fails. */
   async function attempt(what: string, work: () => Promise<void>) {
@@ -66,6 +71,11 @@ export function StartPanel({
 
   async function startIn(folder: string) {
     if (tool === null) return;
+    if (where === "claude") {
+      await startInClaude(folder, prompt);
+      onClose();
+      return;
+    }
     onStarted(await startAgent({ tool, folder, prompt }));
   }
 
@@ -106,6 +116,9 @@ export function StartPanel({
               value={tool}
               onChange={setChosen}
             />
+            {tool === "claude" && canUseClaude && (
+              <WhereChoice value={where} onChange={setChosenWhere} />
+            )}
             <textarea
               aria-label="Prompt"
               placeholder="Prompt, or leave it empty"

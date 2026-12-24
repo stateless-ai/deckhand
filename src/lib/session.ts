@@ -103,6 +103,14 @@ export const gitWarningSchema = z.object({
 });
 export type GitWarning = z.infer<typeof gitWarningSchema>;
 
+/** Where a session runs that Deckhand did not start. */
+const placeSchema = z.object({
+  kind: z.enum(["terminal", "editor", "claude", "app"]),
+  /** The app's name, such as "Ghostty". */
+  app: z.string(),
+});
+export type Place = z.infer<typeof placeSchema>;
+
 export const sessionSchema = z.object({
   id: z.string().min(1),
   tool: toolSchema,
@@ -123,8 +131,18 @@ export const sessionSchema = z.object({
       id: z.string().min(1),
       /** With an error. Its last screen is still there. */
       hasEnded: z.boolean(),
+      /** The window outside Deckhand that shows it too, and sets its size. */
+      outside: z
+        .object({
+          app: z.string(),
+          columns: z.number().int().positive(),
+          rows: z.number().int().positive(),
+        })
+        .nullable(),
     })
     .nullable(),
+  /** Where any other session runs. Null when that is not known. */
+  place: placeSchema.nullable(),
   subagents: z.array(subagentSchema),
   pullRequest: pullRequestSchema.nullable(),
   issue: issueSchema.nullable(),

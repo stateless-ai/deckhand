@@ -1,6 +1,8 @@
 //! Every row and rule of `docs/specs/02-state-machine.md`, seen from the cards.
 
-use super::card::{Card, Status};
+use std::collections::BTreeMap;
+
+use super::card::{Card, Outside, Status};
 use super::deck::Deck;
 use super::event::*;
 
@@ -1012,7 +1014,7 @@ mod in_deckhand {
         assert_eq!(before.status, Status::Starting);
         assert_eq!(before.title, "project");
         // tmux may be asked before it knows the new one.
-        deck.update_agents(Vec::new());
+        deck.update_agents(Vec::new(), &BTreeMap::new());
         assert_eq!(only(&deck), before);
 
         deck.apply(&started(event(1, begin(StartSource::Startup))));
@@ -1076,7 +1078,7 @@ mod in_deckhand {
         // The agent goes on before tmux has answered.
         deck.apply(&started(event(2, stop("Done."))));
         assert_eq!(only(&deck).agent, None);
-        deck.update_agents(pane(PaneState::Running));
+        deck.update_agents(pane(PaneState::Running), &BTreeMap::new());
         assert_eq!(only(&deck).id, id);
         let nested = in_session("s2", started(event(3, EventKind::Prompt)));
         deck.apply(&Event {
@@ -1089,7 +1091,10 @@ mod in_deckhand {
     #[test]
     fn its_card_goes_when_it_ends_and_stays_when_it_fails() {
         let mut deck = running();
-        deck.update_agents(pane(PaneState::Failed { code: Some(127) }));
+        deck.update_agents(
+            pane(PaneState::Failed { code: Some(127) }),
+            &BTreeMap::new(),
+        );
         let card = only(&deck);
         assert_eq!(card.status, Status::Error);
         assert_eq!(
@@ -1099,11 +1104,43 @@ mod in_deckhand {
         assert!(card.agent.is_some_and(|agent| agent.has_ended));
 
         let mut deck = running();
-        deck.update_agents(pane(PaneState::Running));
+        deck.update_agents(pane(PaneState::Running), &BTreeMap::new());
         deck.apply(&started(event(1, EventKind::Prompt)));
         deck.apply(&started(event(2, EventKind::SessionEnd)));
-        deck.update_agents(Vec::new());
+        deck.update_agents(Vec::new(), &BTreeMap::new());
         assert!(deck.cards().is_empty());
+    }
+
+    #[test]
+    fn a_window_outside_shows_on_its_card_until_it_closes() {
+        let mut deck = running();
+        let window = Outside {
+            app: "Ghostty".into(),
+            columns: 120,
+            rows: 40,
+        };
+        let windows = BTreeMap::from([(id(), window.clone())]);
+        deck.update_agents(pane(PaneState::Running), &windows);
+        assert!(deck.has_outside());
+        let outside = |deck: &Deck| only(deck).agent.and_then(|agent| agent.outside);
+        assert_eq!(outside(&deck), Some(window));
+        deck.update_agents(pane(PaneState::Running), &BTreeMap::new());
+        assert!(!deck.has_outside());
+        assert_eq!(outside(&deck), None);
+    }
+
+    #[test]
+    fn going_to_it_needs_the_agent_and_its_session() {
+        let mut deck = running();
+        let card = only(&deck).id;
+        let found = deck.whereabouts(&card).expect("it is known");
+        assert_eq!((found.agent, found.process), (Some(id()), None));
+        assert_eq!(found.folder, "/Users/me/project");
+        deck.apply(&started(event(1, EventKind::Prompt)));
+        let found = deck.whereabouts(&card).expect("it is known");
+        assert_eq!(found.session, "s1");
+        assert!(found.process.is_some());
+        assert_eq!(deck.whereabouts("s2"), None);
     }
 
     #[test]

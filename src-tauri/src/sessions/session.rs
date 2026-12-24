@@ -253,6 +253,7 @@ impl Session {
             needs_you_since: self.needs_you_since().map(millis),
             message: self.message.clone(),
             agent: None,
+            place: None,
             subagents: self.subagents.iter().map(|sub| self.row(sub)).collect(),
             pull_request: details.pull_request.clone(),
             issue: details.issue.clone(),
