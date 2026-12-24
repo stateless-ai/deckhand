@@ -1,6 +1,6 @@
 # Slice 11: session details
 
-Status: approved 2026-12-24
+Status: built 2026-12-24, waiting to be tried
 
 A click on a card's title opens the whole conversation in a window of its own, to read it without going to its terminal or app. It is only for reading.
 
@@ -44,7 +44,7 @@ A click on a card's title opens the whole conversation in a window of its own, t
 
 ## Who builds what
 
-Claude: reading and following the file, the window, what each window may do. Qwen, one small function each: the line for a step, and splitting a reply into paragraphs, lists and code.
+Claude: reading and following the file, the window, what each window may do. Qwen, one small function each: the line for a step, and splitting a reply into paragraphs, lists and code (Claude wrote the second one in the end).
 
 ## How it is tested
 
@@ -66,3 +66,18 @@ No new dependencies.
 - A long real conversation opens fast and follows live
 - Nothing in a conversation can run as code or change anything
 - All tests and checks pass
+
+## Result
+
+Built on 2026-12-24. Tried in a separate copy of the app: a session in a terminal, the same one after it was brought into Deckhand, and a conversation of several thousand lines that was still going on. New entries showed up live, older ones loaded without moving the text, and the terminals in the cards stayed connected. All 88 conversations on the owner's Mac, also from Claude desktop and VS Code, were read without gaps, the slowest in 0.03 seconds. A made-up one of 26 MB takes 0.06 seconds.
+
+Different from the plan:
+
+- Tables are shown as tables. They are drawn from text too
+- "cd folder" at the beginning of a command is left out of its line. A click shows the whole command
+- Closing a card does not end its window, only the end of the session does
+
+Good to know:
+
+- Each kind of window has its own list of commands in `src-tauri/permissions/commands.toml`. A new command has to be added there, and a test checks it
+- Changes made by a command are shown as far as Claude Code wrote them down. It leaves some files out

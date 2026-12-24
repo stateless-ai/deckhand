@@ -9,6 +9,7 @@ import {
 import { DetailsContext } from "../../components/HoverLink";
 import { cardOf, problemFrom } from "../../lib/agents";
 import { showInOldTab } from "../../lib/bring-in";
+import { openConversation } from "../../lib/details";
 import type { Session } from "../../lib/session";
 import { MyWork } from "../my-work/MyWork";
 import { StartPanel } from "../start/StartPanel";
@@ -167,9 +168,25 @@ export function Deck({
     cards.findIndex(({ id }) => id === current),
   );
 
+  // Codex keeps its conversations in another way.
+  const canRead = ({ tool }: Session) => tool === "claude" && !isDemo;
+
+  function read({ id }: Session) {
+    openConversation(id).catch((error: unknown) =>
+      setNote({ card: id, text: problemFrom(error) }),
+    );
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLLIElement>, index: number) {
+    const session = cards[index];
+    const isOnCard = event.target === event.currentTarget;
+    if (event.key === "Enter" && isOnCard && session && canRead(session)) {
+      event.preventDefault();
+      read(session);
+      return;
+    }
     // Arrow keys pressed inside a card's buttons belong to the button.
-    if (event.target !== event.currentTarget || !isArrowKey(event.key)) return;
+    if (!isOnCard || !isArrowKey(event.key)) return;
     event.preventDefault();
     if (!list.current) return;
     const next = nextIndex(event.key, index, cards.length, grid.columns);
@@ -280,6 +297,7 @@ export function Deck({
                       note={note?.card === session.id ? note.text : null}
                       onNoteRead={() => setNote(null)}
                       onBroughtIn={goToBroughtIn}
+                      onRead={canRead(session) ? () => read(session) : null}
                       onClose={(id) => close(id, index)}
                     />
                   </div>

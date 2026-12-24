@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { bringIn, loadBringIn, showInOldTab } from "../../lib/bring-in";
+import { openConversation } from "../../lib/details";
 import type { Session } from "../../lib/session";
 import { demoSessions } from "../../test-data/sessions";
 import { Deck } from "./Deck";
@@ -17,6 +18,7 @@ vi.mock("../../lib/bring-in", () => ({
   bringIn: vi.fn(),
   showInOldTab: vi.fn(),
 }));
+vi.mock("../../lib/details", () => ({ openConversation: vi.fn() }));
 vi.mock("../terminal/Terminal", () => ({ Terminal: () => null }));
 
 afterEach(cleanup);
@@ -146,4 +148,48 @@ it("shows a session's tab again once it is an agent, or says why not", async () 
   expect(vi.mocked(showInOldTab).mock.calls).toEqual([["a1"]]);
   fireEvent.click(screen.getByRole("button", { name: "OK" }));
   expect(screen.queryByText("Its old tab is busy")).toBeNull();
+});
+
+it("opens a conversation from its title and with Enter", async () => {
+  vi.mocked(openConversation).mockReset().mockResolvedValue();
+  const [claude, codex] = (["claude", "codex"] as const).map((tool) => {
+    const session = all.find((one) => one.tool === tool);
+    if (!session) throw new Error("No such demo session");
+    return session;
+  });
+  if (!claude || !codex) throw new Error("No sessions");
+  const real = (
+    <Deck
+      sessions={[claude, codex]}
+      isDemo={false}
+      onClose={noop}
+      onTryDemo={noop}
+      onLeaveDemo={noop}
+    />
+  );
+  const { rerender } = render(real);
+  const card = (id: string) => {
+    const found = document.querySelector(`[data-id="${id}"]`);
+    if (!found) throw new Error("No such card");
+    return found;
+  };
+  fireEvent.click(screen.getByRole("button", { name: claude.title }));
+  fireEvent.keyDown(card(claude.id), { key: "Enter" });
+  expect(vi.mocked(openConversation).mock.calls).toEqual([
+    [claude.id],
+    [claude.id],
+  ]);
+
+  // Codex has none that can be read, and made-up sessions have none at all.
+  fireEvent.keyDown(card(codex.id), { key: "Enter" });
+  expect(screen.queryByRole("button", { name: codex.title })).toBeNull();
+  rerender(deck([claude]));
+  fireEvent.keyDown(card(claude.id), { key: "Enter" });
+  expect(screen.queryByRole("button", { name: claude.title })).toBeNull();
+  expect(openConversation).toHaveBeenCalledTimes(2);
+
+  rerender(real);
+  vi.mocked(openConversation).mockRejectedValue("Nothing was asked yet");
+  fireEvent.click(screen.getByRole("button", { name: claude.title }));
+  expect(await screen.findByText("Nothing was asked yet")).toBeInTheDocument();
 });

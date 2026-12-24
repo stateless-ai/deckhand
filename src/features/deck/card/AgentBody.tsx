@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Terminal } from "../../terminal/Terminal";
+import { CardTitle } from "./CardTitle";
 
 /** The inside of a card whose agent runs in Deckhand: mostly its terminal. */
 export function AgentBody({
@@ -13,6 +14,7 @@ export function AgentBody({
   problem,
   question,
   onLeaveTerminal,
+  onRead,
 }: {
   agent: string;
   /** The size of its window outside Deckhand, or null. */
@@ -25,14 +27,13 @@ export function AgentBody({
   problem: string | null;
   question: ReactNode;
   onLeaveTerminal: () => void;
+  onRead: (() => void) | null;
 }) {
   return (
     <>
       {/* One line, to leave the room to the terminal. */}
       <div className="mt-1 flex min-w-0 shrink-0 items-baseline gap-2">
-        <h2 className="truncate font-semibold text-title" title={path}>
-          {title}
-        </h2>
+        <CardTitle title={title} path={path} className="" onRead={onRead} />
         {reason !== null ? (
           <p className={`min-w-0 truncate text-small ${reasonColor}`}>
             {reason}

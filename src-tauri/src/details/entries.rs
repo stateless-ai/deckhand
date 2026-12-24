@@ -384,6 +384,13 @@ fn said(text: &str) -> Said {
     if let Some(command) = inside(text, "bash-input") {
         return Said::Words(format!("! {command}"));
     }
+    // Pasted text is marked with a line before and after it.
+    let lines = text.lines().filter(|line| {
+        let mark = line.strip_prefix("</").or_else(|| line.strip_prefix('<'));
+        mark.is_none_or(|mark| !mark.starts_with("pasted_content") || !mark.ends_with('>'))
+    });
+    let text = lines.collect::<Vec<_>>().join("\n");
+    let text = text.trim();
     let is_added = [
         "<local-command-",
         "<bash-",
@@ -535,6 +542,9 @@ mod tests {
                 json!([{ "type": "text", "text": "Look <system-reminder>no</system-reminder>here" },
                 { "type": "image" }]),
             ),
+            user(json!(
+                "<pasted_content id=\"a1\">\n<b>x</b>\n</pasted_content id=\"a1\">\nSee?"
+            )),
             user(json!([{ "type": "text", "text": "[Request interrupted by user]" }])),
             queued("human"),
             queued("task-notification"),
@@ -545,6 +555,7 @@ mod tests {
             "prompt /clear",
             "prompt ! ls",
             "prompt Look here",
+            "prompt <b>x</b>\nSee?",
             "note Interrupted",
             "prompt Also this",
             "note The conversation was summarized here",

@@ -36,7 +36,8 @@ pub fn step(tool: &str, input: &Value) -> String {
 
 /// `Ran …` for a command, with a description when the command is long.
 fn bash(input: &Value) -> String {
-    match text(input, "command") {
+    let command = text(input, "command").map(|command| after_cd(&command).to_owned());
+    match command {
         Some(command) if command.chars().count() <= MOST && !command.contains('\n') => {
             format!("Ran {}", short(&command))
         }
@@ -46,6 +47,18 @@ fn bash(input: &Value) -> String {
         },
         None => "Ran a command".to_owned(),
     }
+}
+
+/// Many commands first go to their folder, which says nothing about them.
+fn after_cd(command: &str) -> &str {
+    let parts = command.strip_prefix("cd ").and_then(|rest| {
+        let end = rest.find([';', '&', '\n', '|', '"', '\'', '`', '(', '<'])?;
+        let (_, next) = rest.split_at(end);
+        next.strip_prefix("&&")
+            .or_else(|| next.strip_prefix([';', '\n']))
+    });
+    let rest = parts.map(str::trim).filter(|rest| !rest.is_empty());
+    rest.unwrap_or(command)
 }
 
 /// `Asked: …` for the first question, if there is one.
@@ -137,6 +150,16 @@ mod tests {
                 "Ran: Run two things",
             ),
             ("Bash", json!({"command": "a\n b"}), "Ran a b"),
+            ("Bash", json!({"command": "cd /a/b; ls"}), "Ran ls"),
+            ("Bash", json!({"command": "cd /a && ls -a"}), "Ran ls -a"),
+            ("Bash", json!({"command": "cd /a\nls"}), "Ran ls"),
+            ("Bash", json!({"command": "cd /a"}), "Ran cd /a"),
+            ("Bash", json!({"command": "cd /a;"}), "Ran cd /a;"),
+            (
+                "Bash",
+                json!({"command": "cd \"$(x; y)\" && z"}),
+                "Ran cd \"$(x; y)\" && z",
+            ),
             ("Bash", json!({}), "Ran a command"),
             ("Read", json!({"file_path": "/a/b/deck.rs"}), "Read deck.rs"),
             (

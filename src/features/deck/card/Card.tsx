@@ -4,8 +4,10 @@ import { CloseIcon, ExpandIcon, ShrinkIcon } from "../../../components/icons";
 import { problemFrom, quitAgent } from "../../../lib/agents";
 import { formatWait } from "../../../lib/format";
 import type { Session } from "../../../lib/session";
+import { toolLook } from "../../../lib/tool-look";
 import { useNow } from "../../../lib/use-now";
 import { AgentBody } from "./AgentBody";
+import { CardTitle } from "./CardTitle";
 import { Chips } from "./Chips";
 import { Message, NoticeBox } from "./NoticeBox";
 import { QuitQuestion } from "./QuitQuestion";
@@ -18,11 +20,6 @@ function UpdatedAge({ at }: { at: number }) {
   const age = useNow((now) => formatWait(now - at));
   return <span className="text-small text-ink-soft">{age} ago</span>;
 }
-
-const tool: Record<Session["tool"], { label: string; color: string }> = {
-  claude: { label: "Claude Code", color: "text-claude" },
-  codex: { label: "Codex", color: "text-codex" },
-};
 
 export function Card(props: {
   session: Session;
@@ -37,19 +34,21 @@ export function Card(props: {
   onNoteRead?: () => void;
   /** The session on this card is now this agent. */
   onBroughtIn?: (agent: string) => void;
+  /** Opens the whole conversation. Null when there is none to read. */
+  onRead?: (() => void) | null;
   onClose: (id: string) => void;
 }) {
   const { session, onClose, isExpanded = false, onExpand } = props;
   const { onLeaveTerminal = () => {}, terminal = null } = props;
   const { note = null, onNoteRead = () => {} } = props;
-  const { onBroughtIn = () => {} } = props;
+  const { onBroughtIn = () => {}, onRead = null } = props;
   const goTo = useGoTo(session, terminal);
   const bringIn = useBringIn(session, onBroughtIn);
   const [quitting, setQuitting] = useState<"no" | "asked" | "yes">("no");
   const [problem, setProblem] = useState<string | null>(null);
   const {
     id,
-    tool: toolName,
+    tool,
     model,
     title,
     path,
@@ -106,9 +105,9 @@ export function Card(props: {
     >
       <div className="flex min-w-0 items-center gap-2">
         <span
-          className={`shrink-0 font-semibold text-body ${tool[toolName].color}`}
+          className={`shrink-0 font-semibold text-body ${toolLook[tool].color}`}
         >
-          {tool[toolName].label}
+          {toolLook[tool].label}
         </span>
         {model !== null && (
           <span className="min-w-0 truncate text-small text-ink-soft">
@@ -167,15 +166,16 @@ export function Card(props: {
             )
           }
           onLeaveTerminal={onLeaveTerminal}
+          onRead={onRead}
         />
       ) : (
         <>
-          <h2
-            className="mt-2 shrink-0 truncate font-semibold text-title"
-            title={path}
-          >
-            {title}
-          </h2>
+          <CardTitle
+            title={title}
+            path={path}
+            className="mt-2 shrink-0"
+            onRead={onRead}
+          />
           <div className="shrink-0 truncate text-small text-ink-soft">
             {folder}
           </div>

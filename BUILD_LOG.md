@@ -209,3 +209,20 @@ Started 2026-12-24. Claude wrote ending and starting, finding the shell and the 
 - One test of the hover details could press Escape before the page listened for it, and failed once while Qwen kept the Mac busy. It waits now.
 - It showed the whole outside window in the card, however small the font became. Claude had measured 2.5 px in slice 10 and only mentioned it. The owner found it unreadable at once.
 - Since slice 9 the column buttons only set a maximum, so with four cards 3 and 4 often changed nothing. The owner noticed it here. The number is taken literally now.
+
+## Slice 11: session details
+
+Started 2026-12-24. Claude wrote reading and following the file, the windows and their rights, and the page.
+
+**Qwen**
+
+| Task                    | Result                                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 21: the line for a step | Right in every case, about 4 min, kept                                                                             |
+| 22: splitting a reply   | Stopped after 8 min of thinking without a line of code. The task had too many rules for one piece. Claude wrote it |
+
+**What Claude got wrong**
+
+- Task 22 was too big: nine kinds of blocks and four kinds of words in one task.
+- Two pairs of files differed only in capital letters, which macOS does not tell apart.
+- The first version held the list of windows while it opened one. Closing another window at that moment could have frozen the app. Claude noticed it before the first try.
