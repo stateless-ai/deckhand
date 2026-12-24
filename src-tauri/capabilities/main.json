@@ -4,6 +4,7 @@
   "description": "The deck window. Add only the permissions it uses.",
   "windows": ["main"],
   "permissions": [
+    "deck",
     "core:window:allow-set-theme",
     "core:event:allow-listen",
     "core:event:allow-unlisten",

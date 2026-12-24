@@ -908,6 +908,17 @@ fn a_restart_keeps_what_runs_and_drops_what_does_not() {
 }
 
 #[test]
+fn a_conversation_can_be_looked_at_until_its_session_ends() {
+    let mut deck = after([event(1, EventKind::Prompt)]);
+    deck.close("s1");
+    assert!(deck.cards().is_empty());
+    let shown = deck.view_of("s1").expect("still known");
+    assert_eq!(shown.status, Status::Working);
+    deck.apply(&event(2, EventKind::SessionEnd));
+    assert_eq!(deck.view_of("s1"), None);
+}
+
+#[test]
 fn a_closed_card_stays_closed_after_a_restart() {
     let mut deck = after([event(1, EventKind::Prompt)]);
     deck.close("s1");

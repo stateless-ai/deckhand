@@ -112,6 +112,22 @@ pub fn saved(claude: &Path, folder: &Path, id: &str) -> io::Result<Saved> {
     Ok(found)
 }
 
+/// The file of a conversation, in whichever folder it was. The newest one when
+/// there are several. `id` must have the form of one.
+pub fn file_of(claude: &Path, id: &str) -> io::Result<Option<PathBuf>> {
+    let entries = match fs::read_dir(claude.join("projects")) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let files = entries.filter_map(|entry| {
+        let file = entry.ok()?.path().join(id).with_extension("jsonl");
+        let about = file.metadata().ok().filter(fs::Metadata::is_file)?;
+        Some((about.modified().ok()?, file))
+    });
+    Ok(files.max().map(|(_, file)| file))
+}
+
 const LONG_NAME: usize = 200;
 
 /// As Claude Code does it: `-` for each unit of UTF-16 that is not a plain

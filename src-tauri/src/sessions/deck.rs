@@ -282,6 +282,14 @@ impl Deck {
         })
     }
 
+    /// What the card of this session shows, also when the user closed it. None
+    /// when the session has ended.
+    pub fn view_of(&self, session: &str) -> Option<Card> {
+        let mut shown = self.sessions.get(session)?.clone();
+        shown.hidden = None;
+        shown.card(&self.details.get(session).cloned().unwrap_or_default())
+    }
+
     /// The state of an agent, or None when there is no such agent any more.
     pub fn agent_state(&self, id: &AgentId) -> Option<PaneState> {
         self.agents.get(id).map(|agent| agent.state)
