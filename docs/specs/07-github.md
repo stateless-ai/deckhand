@@ -107,3 +107,15 @@ Known limits
 - SSH host aliases such as `git@work:owner/repo` are not recognised as GitHub
 - A sign-in that exists only as `GH_TOKEN` in the shell's settings is not seen by an app opened from Finder
 - macOS may ask once whether Deckhand may read a folder such as Documents, when a session runs there
+
+## Change, 2026-12-24
+
+Asked for by the owner. My work drew its own copies of the pills: "PR #12" was plain text there, with the link and the details on the title.
+
+- The pull request, branch and issue on a card move to `src/components/`, and My work uses the same ones
+- In My work, pointing at "PR #12" or "Issue #12" shows the details, and a click opens GitHub, as on a card. The details still load only when somebody looks
+- A pull request that is a draft says "PR #12 draft" in both places
+- The title still opens GitHub, without details of its own
+- The repo's name, an issue's labels and "Blocked" stay grey or red text, because cards have no pill for them
+
+Result: built, and all checks pass. Seen in the built page with made-up rows. The pills are in `src/components/Pills.tsx`.

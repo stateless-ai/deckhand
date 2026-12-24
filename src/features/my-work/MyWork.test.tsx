@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -204,7 +205,7 @@ it("loads the details of a pull request once, when pointed at", async () => {
   vi.mocked(loadPullRequest).mockResolvedValue(pr);
   answer({ mine: [pull(7)] });
   show();
-  const link = await screen.findByRole("link", { name: "Pull 7" });
+  const link = await screen.findByRole("link", { name: "PR #7" });
   expect(loadPullRequest).not.toHaveBeenCalled();
   for (const _ of [1, 2]) {
     fireEvent.pointerEnter(link);
@@ -216,13 +217,40 @@ it("loads the details of a pull request once, when pointed at", async () => {
   expect(vi.mocked(loadPullRequest).mock.calls).toEqual([["me/r", 7]]);
 });
 
+it("opens GitHub from the title and from the number, as on a card", async () => {
+  const row = pull(7, { isDraft: true });
+  const task = issue(9, "me/r");
+  answer({ mine: [row], issues: [task] });
+  show();
+  const title = await screen.findByRole("link", { name: "Pull 7" });
+  const link = (name: string) => screen.getByRole("link", { name });
+  expect(title).toHaveAttribute("href", row.url);
+  expect(link("PR #7 draft")).toHaveAttribute("href", row.url);
+  expect(link("Issue #9")).toHaveAttribute("href", task.url);
+  fireEvent.pointerEnter(link("Issue #9"));
+  const details = await screen.findByRole("tooltip");
+  expect(details).toHaveTextContent("Issue about 9");
+});
+
+it("shows no details on the title", async () => {
+  answer({ mine: [pull(7)] });
+  show();
+  const title = await screen.findByRole("link", { name: "Pull 7" });
+  vi.useFakeTimers();
+  fireEvent.pointerEnter(title);
+  act(() => vi.advanceTimersByTime(1000));
+  vi.useRealTimers();
+  expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  expect(loadPullRequest).not.toHaveBeenCalled();
+});
+
 it("says why the details of a pull request are missing", async () => {
   vi.mocked(loadPullRequest)
     .mockRejectedValueOnce({ kind: "too_slow" })
     .mockResolvedValueOnce(null);
   answer({ mine: [pull(7)] });
   show();
-  const link = await screen.findByRole("link", { name: "Pull 7" });
+  const link = await screen.findByRole("link", { name: "PR #7" });
   fireEvent.pointerEnter(link);
   expect(await screen.findByText(/took too long/)).toBeInTheDocument();
   fireEvent.keyDown(window, { key: "Escape" });
