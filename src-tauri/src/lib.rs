@@ -1,11 +1,13 @@
 mod clock;
 pub mod connect;
 pub mod demo;
+mod git;
 pub mod github;
 pub mod ingest;
 pub mod live;
 pub mod sessions;
 pub mod store;
+mod tools;
 
 use tauri::Manager;
 
