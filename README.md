@@ -94,7 +94,7 @@ If you only drag the app to the Trash, its hooks stay behind. They do no harm, b
     pnpm tauri dev            # leaves your real Claude Code settings alone
     pnpm check                # every check
 
-`pnpm check` also needs `brew install gitleaks cargo-audit`. Demo mode opens with the button in an empty deck, or with `--demo`.
+`pnpm check` also needs `brew install gitleaks cargo-audit`. `pnpm coverage` shows which lines the tests reach, and needs `brew install cargo-llvm-cov lcov`. Demo mode opens with the button in an empty deck, or with `--demo`.
 
 The [specs](docs/specs) say what each part should do, and [decisions](docs/decisions.md) why.
 
