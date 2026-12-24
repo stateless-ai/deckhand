@@ -86,6 +86,7 @@ impl Script {
                 pid: index,
                 started: start,
             }),
+            is_desktop: false,
             agent: beat.agent.map(|(id, kind)| Agent {
                 id: id.to_owned(),
                 kind: Some(kind.to_owned()),

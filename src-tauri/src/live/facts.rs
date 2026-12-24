@@ -176,6 +176,9 @@ fn watch_folders(app: &AppHandle, looks: &Receiver<Look>, github: &Sender<Hurry>
         };
         let look_at_all = look == Look::All || looks.try_iter().any(|look| look == Look::All);
 
+        if look_at_all && let Err(problem) = settings(app) {
+            eprintln!("The settings are not used: {problem}");
+        }
         let mut folders: HashMap<String, Vec<(String, Status)>> = HashMap::new();
         for (id, folder, status) in app.state::<LiveDeck>().lock().real.folders() {
             folders.entry(folder).or_default().push((id, status));
@@ -248,7 +251,12 @@ fn settings(app: &AppHandle) -> Result<Settings, String> {
         .as_ref()
         .err()
         .map(|problem| format!("Your settings are not used, because {problem}."));
-    log_failure(change(app, |decks| decks.settings_problem = problem));
+    log_failure(change(app, |decks| {
+        decks.settings_problem = problem;
+        if let Ok(settings) = &read {
+            decks.settings = settings.clone();
+        }
+    }));
     read
 }
 

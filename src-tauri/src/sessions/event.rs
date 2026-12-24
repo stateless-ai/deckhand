@@ -79,6 +79,8 @@ pub struct Event {
     /// Claude's `prompt_id` or Codex's `turn_id`.
     pub turn: Option<String>,
     pub process: Option<Process>,
+    /// Runs in the Claude desktop app.
+    pub is_desktop: bool,
     pub agent: Option<Agent>,
     pub kind: EventKind,
 }

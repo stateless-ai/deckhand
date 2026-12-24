@@ -138,7 +138,7 @@ fn it_stops_when_its_input_never_ends() {
 }
 
 #[test]
-fn it_tells_scripted_runs_apart() {
+fn it_tells_scripted_runs_and_the_desktop_app_apart() {
     // What each kind of session calls itself, recorded with version 2.1.357.
     for (name, scripted) in [
         (Some("sdk-cli"), true),
@@ -162,7 +162,10 @@ fn it_tells_scripted_runs_apart() {
         let mut stdin = child.stdin.take().expect("a pipe");
         stdin.write_all(EVENT).expect("it reads");
         drop(stdin);
-        assert_eq!(received(&listener).scripted, scripted, "{name:?}");
+        let message = received(&listener);
+        assert_eq!(message.scripted, scripted, "{name:?}");
+        let is_desktop = name == Some("claude-desktop");
+        assert_eq!(message.desktop, is_desktop, "{name:?}");
         child.wait().expect("the reporter ends");
     }
 }

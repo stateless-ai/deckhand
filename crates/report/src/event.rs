@@ -85,6 +85,7 @@ impl HookInput {
                 .last_assistant_message
                 .map(|text| cut_middle(text, MAX_MESSAGE)),
             scripted: false,
+            desktop: false,
             background: self
                 .background_tasks
                 .iter()
@@ -97,6 +98,11 @@ impl HookInput {
 /// it calls itself in its hooks' environment. Recorded with version 2.1.357.
 pub fn is_scripted(entrypoint: &str) -> bool {
     entrypoint == "sdk-cli"
+}
+
+/// Whether it runs in the Claude desktop app. Seen on 2026-12-24.
+pub fn is_desktop(entrypoint: &str) -> bool {
+    entrypoint == "claude-desktop"
 }
 
 /// The same input gives the same fingerprint, whatever the order of its keys.

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { AlertsLine } from "./features/alerts/AlertsLine";
 import { Deck } from "./features/deck/Deck";
+import { watchClickedAlerts } from "./lib/alerts";
 import {
   closeSession,
   type DeckState,
@@ -15,6 +17,7 @@ export function App() {
     problems: [],
   });
   const [failed, setFailed] = useState(false);
+  const [wanted, setWanted] = useState<string | null>(null);
 
   function fail(error: unknown) {
     console.error("The deck could not be updated", error);
@@ -33,6 +36,14 @@ export function App() {
           setFailed(true);
         },
       ),
+    [],
+  );
+
+  useEffect(
+    () =>
+      watchClickedAlerts(setWanted, (error) => {
+        console.error("A clicked alert does not open its card", error);
+      }),
     [],
   );
 
@@ -56,6 +67,9 @@ export function App() {
       <Deck
         sessions={deck.sessions}
         isDemo={deck.isDemo}
+        notice={!deck.isDemo && <AlertsLine />}
+        wanted={wanted}
+        onShown={() => setWanted(null)}
         onClose={(id) => {
           closeSession(id).catch(fail);
         }}

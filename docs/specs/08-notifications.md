@@ -7,7 +7,7 @@ When an agent waits for the user, a Mac notification says so. Clicking it opens 
 ## What the user sees
 
 - **An agent needs you:** "Claude Code needs you", with the folder, the branch and the reason, such as "Needs permission"
-- **Long work is done:** the same kind of alert when an agent stops after 10 minutes or more, finished or with an error. Short answers stay silent
+- **Long work is done:** the same kind of alert when an agent stops after 10 minutes or more without the user, finished or with an error. Short answers stay silent
 - **At once,** without waiting whether the user answers by themselves
 - **Several together:** when more follow within 2 seconds, the alert that is already there becomes "3 agents need you", with their folders
 - **A click** opens Deckhand, scrolls to the card and puts the focus on it. For several, it opens the deck
@@ -35,7 +35,7 @@ The first time, one line above the cards says that Deckhand can tell you when an
 
 ## Settings
 
-Until slice 12, two more entries in `settings.json`, which may be missing: `alerts` (on) and `longWorkMinutes` (10, and 0 switches it off). Sound and style are set in the Mac's own System Settings.
+Until slice 12, one more entry in `settings.json`, which may be missing: `longWorkMinutes` (10, and 0 switches it off). Alerts themselves, their sound and their style are switched in the Mac's own System Settings.
 
 ## Safety
 
@@ -66,7 +66,7 @@ To find out while building: the name Claude desktop uses for itself in the envir
 
     src-tauri/src/alerts/          what to send, its text, and macOS
     src-tauri/src/live.rs          asks after every change
-    src-tauri/src/settings.rs      two more entries
+    src-tauri/src/settings.rs      one more entry
     crates/protocol, crates/report whether it is Claude desktop
     src/features/deck/             the line above the cards, and scrolling to a card
 

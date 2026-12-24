@@ -1,3 +1,4 @@
+mod alerts;
 mod clock;
 pub mod connect;
 pub mod demo;
@@ -21,6 +22,8 @@ pub fn run() {
             live::start_demo,
             live::leave_demo,
             live::close_session,
+            live::can_turn_on_alerts,
+            live::turn_on_alerts,
             live::facts::get_my_work,
             live::facts::get_pull_request
         ])
@@ -30,6 +33,7 @@ pub fn run() {
                 .get_webview_window("main")
                 .ok_or("tauri.conf.json defines no main window")?;
             window.set_title(&app.package_info().name)?;
+            live::hear_clicks(app.handle());
             live::facts::start(app.handle());
             let is_demo = std::env::args().skip(1).any(|arg| arg == "--demo");
             if live::follow_sessions(app.handle()) && !is_demo {
@@ -41,9 +45,11 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if matches!(event, tauri::WindowEvent::Focused(true)) {
+            if let tauri::WindowEvent::Focused(is_focused) = event {
+                window.state::<live::LiveDeck>().set_in_front(*is_focused);
                 // Missing while the app is still starting.
-                if let Some(facts) = window.try_state::<live::facts::Facts>() {
+                let facts = window.try_state::<live::facts::Facts>();
+                if let Some(facts) = facts.filter(|_| *is_focused) {
                     facts.look_everywhere();
                 }
             }

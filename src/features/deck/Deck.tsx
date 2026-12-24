@@ -1,6 +1,7 @@
 import {
   type FocusEvent,
   type KeyboardEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useRef,
@@ -33,12 +34,20 @@ function shownColumns(list: HTMLElement): number {
 export function Deck({
   sessions,
   isDemo,
+  notice,
+  wanted = null,
+  onShown,
   onClose,
   onTryDemo,
   onLeaveDemo,
 }: {
   sessions: readonly Session[];
   isDemo: boolean;
+  /** Shown between the header and the cards. */
+  notice?: ReactNode;
+  /** The session whose card to go to, as soon as it is there. */
+  wanted?: string | null;
+  onShown?: () => void;
   onClose: (id: string) => void;
   onTryDemo: () => void;
   onLeaveDemo: () => void;
@@ -103,6 +112,13 @@ export function Deck({
     card.focus({ preventScroll: true });
   }
 
+  useEffect(() => {
+    if (wanted === null || isDemo) return;
+    setWorkOpen(false);
+    goToCard(wanted);
+    onShown?.();
+  });
+
   // Exactly one card is in the Tab order. Arrow keys move between them.
   const currentIndex = Math.max(
     0,
@@ -151,6 +167,7 @@ export function Deck({
         onToggleWork={() => setWorkOpen((open) => !open)}
         workButton={workButton}
       />
+      {notice}
       {isWorkOpen && !isDemo && (
         // Takes no room, so the cards behind it stay where they are.
         <div className="relative z-5 h-0">

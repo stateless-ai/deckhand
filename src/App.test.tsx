@@ -26,6 +26,7 @@ function fakeCore(deck: unknown) {
   mockIPC(
     (command, args) => {
       commands(command, args);
+      if (command === "can_turn_on_alerts") return true;
       return command === "get_deck" ? deck : null;
     },
     { shouldMockEvents: true },
@@ -91,4 +92,28 @@ it("leaves demo mode", async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole("button", { name: "Leave demo" }));
   expect(commands).toHaveBeenCalledWith("leave_demo", expect.anything());
+});
+
+it("goes to the card of a clicked alert", async () => {
+  Element.prototype.scrollIntoView = vi.fn();
+  fakeCore({ ...demo, isDemo: false });
+  render(<App />);
+  const cards = await screen.findAllByRole("listitem");
+  const card = cards.find((item) => item.dataset.id === "demo-3");
+  fireEvent.click(screen.getByRole("button", { name: "My work" }));
+  await act(() => emit("show-card", "demo-3"));
+  expect(card).toHaveFocus();
+  expect(screen.getByRole("button", { name: "My work" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+});
+
+it("offers alerts, but not during the demo", async () => {
+  fakeCore(empty);
+  render(<App />);
+  const name = "Turn on alerts";
+  expect(await screen.findByRole("button", { name })).toBeInTheDocument();
+  await act(() => emit("deck-changed", demo));
+  expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
 });

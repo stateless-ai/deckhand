@@ -6,6 +6,7 @@ use super::card::{Card, Details, Status};
 use super::event::{Event, EventKind, Nanos, Process, StartSource};
 use super::machine;
 use super::session::{Phase, Session};
+use crate::alerts::{self, Standing};
 
 /// How long an ended session is remembered, so its late events make no card.
 const REMEMBER_ENDED: Nanos = 60 * 60 * 1_000_000_000;
@@ -145,6 +146,7 @@ impl Deck {
                 model: None,
                 turn: None,
                 process: session.process,
+                is_desktop: session.is_desktop,
                 agent: None,
                 kind: EventKind::ProcessGone,
             })
@@ -205,6 +207,19 @@ impl Deck {
             .values()
             .filter(|session| session.hidden.is_none())
             .map(|session| (session.id.clone(), session.cwd.clone(), session.status()))
+            .collect()
+    }
+
+    /// What the user could be alerted about. `long` is how long work has to take
+    /// before its end counts.
+    pub fn standing(&self, long: Option<Nanos>) -> Vec<Standing> {
+        self.sessions
+            .values()
+            .filter_map(|session| {
+                let details = self.details.get(&session.id);
+                let branch = details.and_then(|details| details.branch.clone());
+                alerts::standing(session, branch, long)
+            })
             .collect()
     }
 

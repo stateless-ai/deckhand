@@ -70,6 +70,9 @@ pub struct Message {
     /// Started by a script, not by a person.
     #[serde(default)]
     pub scripted: bool,
+    /// Runs in the Claude desktop app, which has alerts of its own.
+    #[serde(default)]
+    pub desktop: bool,
 }
 
 /// Where Deckhand listens. `DECKHAND_SOCKET` overrides it, for tests.

@@ -30,6 +30,7 @@
     "targets": ["app"],
     "category": "DeveloperTool",
     "macOS": {
+      "signingIdentity": "-",
       "files": {
         "MacOS/deckhand-report": "../target/release/deckhand-report"
       }

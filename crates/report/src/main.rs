@@ -13,7 +13,7 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use deckhand_protocol::{MAX_LINE, MISSED, MISSED_IS_FULL, Message, Tool, socket_path};
-use deckhand_report::event::{HookInput, is_scripted};
+use deckhand_report::event::{HookInput, is_desktop, is_scripted};
 
 const TIME_LIMIT: Duration = Duration::from_millis(250);
 
@@ -46,6 +46,7 @@ fn report(at: u64) -> Option<()> {
     let entry = std::env::var("CLAUDE_CODE_ENTRYPOINT").unwrap_or_default();
     let message = Message {
         scripted: is_scripted(&entry),
+        desktop: is_desktop(&entry),
         ..message
     };
     if message.scripted && !is_heard {

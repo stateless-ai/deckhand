@@ -13,9 +13,13 @@ name = "deckhand_lib"
 tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
+block2 = "0.6"
 deckhand-process = { path = "../crates/process" }
 deckhand-protocol = { path = "../crates/protocol" }
 libc = "0.2"
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-user-notifications = "0.3"
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
