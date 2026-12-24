@@ -28,7 +28,8 @@ async function open(over: Parameters<typeof fakeSettings>[0] = {}) {
   return core;
 }
 
-const owner = () => screen.getByRole("textbox", { name: "GitHub org" });
+const prompt = () =>
+  screen.getByRole("textbox", { name: "Default issue prompt" });
 
 function type(field: HTMLElement, text: string) {
   fireEvent.focus(field);
@@ -40,7 +41,9 @@ it("has the terminal first, and no list of what is installed", async () => {
   const titles = screen.getAllByRole("heading", { level: 2 });
   expect(titles.map((title) => title.textContent)).toEqual([
     "Terminal",
+    "Agents you use",
     "Repo folders",
+    "GitHub orgs",
     "Prompts",
     "Look",
   ]);
@@ -55,6 +58,45 @@ it("saves a choice at once and says so", async () => {
   expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
 });
 
+it("saves which agents are in use, or says why not", async () => {
+  const core = await open();
+  const codex = () => screen.getByRole("checkbox", { name: "Codex" });
+  await act(async () => fireEvent.click(codex()));
+  expect(core.of("change_setting")).toEqual([
+    { key: "agents", value: ["claude"] },
+  ]);
+  expect(codex()).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Claude Code" })).toBeDisabled();
+  core.refuse("change_setting", "The disk is full");
+  await act(async () => fireEvent.click(codex()));
+  expect(screen.getByText("The disk is full")).toBeInTheDocument();
+  expect(codex()).not.toBeChecked();
+});
+
+it("adds and removes orgs, or says why not", async () => {
+  const core = await open({ githubOrgs: ["acme"] });
+  const add = async (org: string) => {
+    fireEvent.change(screen.getByRole("textbox", { name: "GitHub org" }), {
+      target: { value: org },
+    });
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "Add" })),
+    );
+  };
+  await add("tide");
+  await act(async () =>
+    fireEvent.click(screen.getByRole("button", { name: "Remove acme" })),
+  );
+  expect(core.of("change_setting")).toEqual([
+    { key: "githubOrgs", value: ["acme", "tide"] },
+    { key: "githubOrgs", value: ["tide"] },
+  ]);
+  core.refuse("change_setting", "This can only have names");
+  await add("a b");
+  expect(screen.getByText("This can only have names")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Remove a b" })).toBeNull();
+});
+
 it("goes back when a choice was not saved", async () => {
   const core = await open();
   core.refuse("change_setting", "The disk is full");
@@ -65,70 +107,70 @@ it("goes back when a choice was not saved", async () => {
 
 it("saves text after a pause, not with each letter", async () => {
   const core = await open();
-  type(owner(), "a");
+  type(prompt(), "a");
   await act(() => vi.advanceTimersByTimeAsync(300));
-  type(owner(), "ab");
+  type(prompt(), "ab");
   await act(() => vi.advanceTimersByTimeAsync(600));
   expect(core.of("change_setting")).toEqual([]);
   await act(() => vi.advanceTimersByTimeAsync(300));
   expect(core.of("change_setting")).toEqual([
-    { key: "githubOwner", value: "ab" },
+    { key: "issuePrompt", value: "ab" },
   ]);
   // Leaving the field does not save it again.
-  await act(async () => fireEvent.blur(owner()));
+  await act(async () => fireEvent.blur(prompt()));
   expect(core.of("change_setting")).toHaveLength(1);
 });
 
 it("saves text at once when the field is left", async () => {
   const core = await open();
-  type(owner(), " acme ");
-  await act(async () => fireEvent.blur(owner()));
+  type(prompt(), "acme");
+  await act(async () => fireEvent.blur(prompt()));
   expect(core.of("change_setting")).toEqual([
-    { key: "githubOwner", value: "acme" },
+    { key: "issuePrompt", value: "acme" },
   ]);
-  expect(owner()).toHaveValue("acme");
+  expect(prompt()).toHaveValue("acme");
 });
 
 it("keeps what cannot be used in the field, with the reason", async () => {
   const core = await open();
   core.refuse("change_setting", "This is no name");
-  type(owner(), "wrong");
-  await act(async () => fireEvent.blur(owner()));
+  type(prompt(), "wrong");
+  await act(async () => fireEvent.blur(prompt()));
   expect(screen.getByText("This is no name")).toBeInTheDocument();
-  expect(owner()).toHaveValue("wrong");
-  expect(owner()).toBeInvalid();
+  expect(prompt()).toHaveValue("wrong");
+  expect(prompt()).toBeInvalid();
 
   core.refuse("change_setting", null);
-  type(owner(), "x");
-  await act(async () => fireEvent.blur(owner()));
-  expect(owner()).toBeValid();
-  expect(owner()).toHaveValue("x");
+  type(prompt(), "x");
+  await act(async () => fireEvent.blur(prompt()));
+  expect(prompt()).toBeValid();
+  expect(prompt()).toHaveValue("x");
   // It follows the file again.
-  act(() => core.edit({ githubOwner: "y" }));
-  expect(owner()).toHaveValue("y");
+  act(() => core.edit({ issuePrompt: "y" }));
+  expect(prompt()).toHaveValue("y");
 });
 
 it("shows what is changed by hand, but not over what is being typed", async () => {
   const core = await open();
-  act(() => core.edit({ columns: 2, githubOwner: "hand" }));
+  act(() => core.edit({ columns: 2, issuePrompt: "hand" }));
   expect(screen.getByRole("radio", { name: "2" })).toBeChecked();
-  expect(owner()).toHaveValue("hand");
-  type(owner(), "mine");
-  act(() => core.edit({ githubOwner: "again" }));
-  expect(owner()).toHaveValue("mine");
+  expect(prompt()).toHaveValue("hand");
+  type(prompt(), "mine");
+  act(() => core.edit({ issuePrompt: "again" }));
+  expect(prompt()).toHaveValue("mine");
 });
 
 it("changes nothing while the file has a mistake", async () => {
   const core = await open();
   act(() => core.edit({}, "settings.json has a mistake in line 3, column 1"));
   expect(screen.getByRole("alert")).toHaveTextContent("line 3, column 1");
-  expect(owner()).toBeDisabled();
+  expect(prompt()).toBeDisabled();
   expect(screen.getByRole("radio", { name: "Dark" })).toBeDisabled();
   expect(
     screen.getByRole("button", { name: "Open the settings file" }),
   ).toBeEnabled();
   act(() => core.edit({}));
-  expect(owner()).toBeEnabled();
+  expect(prompt()).toBeEnabled();
 });
 
 it("adds and removes folders", async () => {

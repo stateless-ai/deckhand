@@ -12,8 +12,8 @@ const PREFIXES: [&str; 6] = [
 ];
 
 /// Parse what the user typed into an owner/name GitHub repo.
-/// `owner` is used when only a name was typed.
-pub fn repo_typed(text: &str, owner: Option<&str>) -> Option<Repo> {
+/// None when only a name was typed.
+pub fn repo_typed(text: &str) -> Option<Repo> {
     let text = text.trim();
 
     let (had_prefix, rest) = match PREFIXES.iter().find_map(|p| text.strip_prefix(*p)) {
@@ -33,25 +33,14 @@ pub fn repo_typed(text: &str, owner: Option<&str>) -> Option<Repo> {
         .unwrap_or(rest)
         .trim_end_matches('/');
 
-    let (owner_part, name_part) = if had_prefix {
-        let mut it = cut.split('/');
-        let o = it.next()?;
-        let n = it.next()?;
-        (Some(o), n)
-    } else {
-        let mut it = cut.split('/');
-        match (it.next(), it.next()) {
-            (Some(n), None) => (None, n),
-            (Some(o), Some(n)) if it.next().is_none() => (Some(o), n),
-            _ => return None,
-        }
-    };
+    let mut parts = cut.split('/');
+    let (owner, name_part) = (parts.next()?, parts.next()?);
+    // An address may go on, such as to a pull request.
+    if !had_prefix && parts.next().is_some() {
+        return None;
+    }
 
     let name = name_part.strip_suffix(".git").unwrap_or(name_part);
-    let owner = match owner_part {
-        Some(o) => o,
-        None => owner?,
-    };
 
     if owner.is_empty() || name.is_empty() {
         return None;
@@ -83,7 +72,7 @@ mod tests {
     #[test]
     fn table() {
         let cases: [(&str, Option<Repo>); 16] = [
-            ("shop", Some(repo("me", "shop"))),
+            ("shop", None),
             (" acme/shop ", Some(repo("acme", "shop"))),
             ("https://github.com/acme/shop", Some(repo("acme", "shop"))),
             (
@@ -107,8 +96,7 @@ mod tests {
             ("", None),
         ];
         for (text, want) in cases {
-            assert_eq!(repo_typed(text, Some("me")), want, "{text}");
+            assert_eq!(repo_typed(text), want, "{text}");
         }
-        assert_eq!(repo_typed("shop", None), None);
     }
 }

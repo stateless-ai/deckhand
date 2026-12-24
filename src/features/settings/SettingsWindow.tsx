@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { Segmented } from "../../components/Segmented";
 import { problemFrom } from "../../lib/agents";
+import type { Tool } from "../../lib/session";
 import {
   openSettingsFile,
   type Settings,
@@ -8,13 +9,14 @@ import {
   type Theme,
 } from "../../lib/settings";
 import { columnOptions } from "../deck/Header";
+import { AgentList } from "./AgentList";
 import { button } from "./look";
+import { OrgList } from "./OrgList";
 import { RepoFolders } from "./RepoFolders";
 import { TerminalChoice } from "./TerminalChoice";
 import { TextSetting } from "./TextSetting";
 import { useSaving } from "./use-saving";
 import { type Change, useSettings } from "./use-settings";
-import { orNull } from "./values";
 
 const themes: readonly { value: Theme; label: string }[] = [
   { value: "system", label: "System" },
@@ -127,6 +129,62 @@ function Choice<T extends string | number>({
   );
 }
 
+function AgentsInUse({
+  chosen,
+  onSave,
+}: {
+  chosen: readonly Tool[];
+  onSave: (agents: Tool[]) => Promise<void>;
+}) {
+  const [isBusy, setIsBusy] = useState(false);
+  const { save, said } = useSaving();
+  return (
+    <div className="flex flex-col gap-1">
+      <AgentList
+        chosen={chosen}
+        isBusy={isBusy}
+        onChange={async (agents) => {
+          setIsBusy(true);
+          await save(() => onSave(agents));
+          setIsBusy(false);
+        }}
+      />
+      {said}
+    </div>
+  );
+}
+
+function GitHubOrgs({
+  orgs,
+  onSave,
+}: {
+  orgs: readonly string[];
+  onSave: (orgs: string[]) => Promise<void>;
+}) {
+  const [isBusy, setIsBusy] = useState(false);
+  const { save, said } = useSaving();
+  async function change(next: string[]) {
+    setIsBusy(true);
+    await save(() => onSave(next));
+    setIsBusy(false);
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <OrgList
+        orgs={orgs}
+        isBusy={isBusy}
+        onAdd={(org) => change([...orgs, org])}
+        onRemove={(org) => change(orgs.filter((one) => one !== org))}
+      />
+      <p className="text-ink-soft text-small">
+        Where a repo is looked for when you type only its name, from top to
+        bottom. Your own account comes last.
+      </p>
+      {said}
+    </div>
+  );
+}
+
 function Sections({
   settings,
   change,
@@ -140,14 +198,21 @@ function Sections({
         <TerminalChoice settings={settings} change={change} />
       </Section>
 
+      <Section title="Agents you use">
+        <AgentsInUse
+          chosen={settings.agents}
+          onSave={(agents) => change("agents", agents)}
+        />
+      </Section>
+
       <Section title="Repo folders">
         <RepoFolders folders={settings.repoFolders} />
-        <TextSetting
-          label="GitHub org"
-          value={settings.githubOwner ?? ""}
-          placeholder="Your own account"
-          hint="Whose repo is meant when you type only its name"
-          onSave={(text) => change("githubOwner", orNull(text))}
+      </Section>
+
+      <Section title="GitHub orgs">
+        <GitHubOrgs
+          orgs={settings.githubOrgs}
+          onSave={(orgs) => change("githubOrgs", orgs)}
         />
       </Section>
 

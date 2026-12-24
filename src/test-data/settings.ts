@@ -4,8 +4,9 @@ export function settings(over: Partial<Settings> = {}): Settings {
   return {
     theme: "system",
     columns: 4,
+    agents: ["claude", "codex"],
     repoFolders: [],
-    githubOwner: null,
+    githubOrgs: [],
     issuePrompt: "Implement {url}",
     pullRequestPrompt: "Continue {url}",
     terminal: null,

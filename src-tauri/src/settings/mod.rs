@@ -8,11 +8,13 @@ use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
+use deckhand_protocol::Tool;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::connect::file;
 use crate::connect::problem::Problem;
+use crate::git::is_name;
 use crate::places::custom;
 use crate::places::terminals::Choice;
 
@@ -34,10 +36,13 @@ pub struct Settings {
     pub theme: Look,
     /// How many cards are beside each other.
     pub columns: u8,
+    /// The agents the user has. Only these are offered for a new one.
+    pub agents: Vec<Tool>,
     /// Folders that hold repos, or are one. `~` works.
     pub repo_folders: Vec<String>,
-    /// Whose repo is meant when only its name is typed. Otherwise the user's.
-    pub github_owner: Option<String>,
+    /// Where a repo is looked for when only its name is typed. The user's own
+    /// account comes after them.
+    pub github_orgs: Vec<String>,
     pub issue_prompt: String,
     pub pull_request_prompt: String,
     /// Where agents open outside Deckhand. None until the user chose.
@@ -54,8 +59,9 @@ impl Default for Settings {
         Self {
             theme: Look::System,
             columns: 4,
+            agents: vec![Tool::Claude, Tool::Codex],
             repo_folders: Vec::new(),
-            github_owner: None,
+            github_orgs: Vec::new(),
             issue_prompt: "Implement this GitHub issue: {url}".to_owned(),
             pull_request_prompt: "Continue the work on this pull request: {url}".to_owned(),
             terminal: None,
@@ -83,7 +89,13 @@ pub fn read(folder: &Path) -> Result<Settings, String> {
     let raw: Value = serde_json::from_str(&text).map_err(mistake)?;
     let in_file = |(key, why): Mistake| format!("{key} in {FILE} {why}");
     check_words(&raw).map_err(in_file)?;
-    let settings: Settings = serde_json::from_str(&text).map_err(mistake)?;
+    let mut settings: Settings = serde_json::from_str(&text).map_err(mistake)?;
+    // Before there was a list, there was one owner.
+    if raw.get("githubOrgs").is_none()
+        && let Some(owner) = raw.get("githubOwner").and_then(Value::as_str)
+    {
+        settings.github_orgs.push(owner.to_owned());
+    }
     check(&settings).map_err(in_file)?;
     Ok(settings)
 }
@@ -113,6 +125,13 @@ fn check(settings: &Settings) -> Result<(), Mistake> {
             return Err(("terminalCommand", why.into()));
         }
         None => {}
+    }
+    if settings.github_orgs.iter().any(|org| !is_name(org)) {
+        let why = "can only have names as GitHub writes them, such as some-org";
+        return Err(("githubOrgs", why.into()));
+    }
+    if settings.agents.is_empty() {
+        return Err(("agents", "needs at least one".into()));
     }
     if !(2..=4).contains(&settings.columns) {
         return Err(("columns", "has to be 2, 3 or 4".into()));
@@ -265,6 +284,18 @@ mod tests {
     }
 
     #[test]
+    fn the_one_owner_from_before_is_the_first_org() {
+        let orgs = |text: &str| from(text).expect("valid").github_orgs;
+        assert_eq!(orgs(r#"{ "githubOwner": "acme" }"#), ["acme"]);
+        assert_eq!(orgs(r#"{ "githubOwner": null }"#), [""; 0]);
+        // Once there is a list, only the list counts, also an empty one.
+        let both = r#"{ "githubOwner": "acme", "githubOrgs": ["tide"] }"#;
+        assert_eq!(orgs(both), ["tide"]);
+        let none = r#"{ "githubOwner": "acme", "githubOrgs": [] }"#;
+        assert_eq!(orgs(none), [""; 0]);
+    }
+
+    #[test]
     fn a_mistake_is_named_with_its_line() {
         let problem = from("{\n  \"repoFolders\": [,]\n}").expect_err("broken");
         assert!(problem.contains("line 2"), "{problem}");
@@ -348,15 +379,20 @@ mod tests {
 
         assert_eq!(set("columns", 3.into()), Ok(()));
         assert_eq!(set("theme", "dark".into()), Ok(()));
+        assert_eq!(set("agents", vec!["codex"].into()), Ok(()));
         assert_eq!(set("terminalCommand", "kitty {command}".into()), Ok(()));
         assert_eq!(set("terminal", "custom".into()), Ok(()));
         let saved = read(&folder).expect("valid");
         assert_eq!((saved.columns, saved.theme), (3, Look::Dark));
+        assert_eq!(saved.agents, [Tool::Codex]);
         assert!(text().contains("\"later\": 1"));
 
         let before = text();
         for (key, value, why) in [
             ("columns", 9.into(), "This has to be 2, 3 or 4"),
+            ("githubOrgs", vec!["a b"].into(), "This can only have names"),
+            ("agents", Value::Array(vec![]), "This needs at least one"),
+            ("agents", vec!["cursor"].into(), "cannot be used"),
             ("columns", "x".into(), "cannot be used"),
             ("theme", "pink".into(), "This has to be system"),
             ("terminalCommand", "kitty".into(), "This cannot be used"),

@@ -84,7 +84,9 @@ impl Decks {
             terminal: self.settings.terminal.map(|one| self.settings.name_of(one)),
             columns: self.settings.columns,
             needs_setup: self.needs_setup,
-            waits_for_codex: self.waits_for_codex && self.demo.is_none(),
+            waits_for_codex: self.waits_for_codex
+                && self.demo.is_none()
+                && self.settings.agents.contains(&Tool::Codex),
         }
     }
 }
