@@ -280,3 +280,13 @@ Started 2026-12-24.
 
 - It wrote nearly everything itself, also what belongs to Qwen: the titles, the options for `codex resume`, the choice of the desktop app, the line for a step and the window tests. The owner noticed.
 - The cleaned recordings gave a request another number than its call, because Codex adds a second field to requests that was not left out.
+
+## Slice 14b: Codex's OK as a step of the setup
+
+Started 2026-12-24. Claude wrote the step's place in the setup and the line at the top.
+
+**Qwen**
+
+| Task                                | Result                |
+| ----------------------------------- | --------------------- |
+| 28: the content of the step, tested | Right, used as it was |

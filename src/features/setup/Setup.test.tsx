@@ -20,25 +20,27 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function open(cards: string[] = []) {
+function open(cards: string[] = [], waitsForCodex = false) {
   const core = fakeSettings();
   mockIPC(core.answer);
   const onFinish = vi.fn();
   const onTryDemo = vi.fn();
-  const setup = (ids: string[]) => (
+  const setup = (ids: string[], waits: boolean) => (
     <Setup
       cards={ids}
+      waitsForCodex={waits}
       onTryDemo={onTryDemo}
       onStarted={() => {}}
       onFinish={onFinish}
     />
   );
-  const { rerender } = render(setup(cards));
+  const { rerender } = render(setup(cards, waitsForCodex));
   return {
     core,
     onFinish,
     onTryDemo,
-    show: (ids: string[]) => rerender(setup(ids)),
+    show: (ids: string[]) => rerender(setup(ids, waitsForCodex)),
+    codexWaits: (waits: boolean) => rerender(setup(cards, waits)),
   };
 }
 
@@ -76,6 +78,34 @@ it("leads through five pages and back", async () => {
   expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
   await click("Back");
   expect(title()).toBe("Your terminal");
+});
+
+it("has a step for Codex, which stays after Codex was allowed", async () => {
+  const { codexWaits } = open([], true);
+  await click("Next");
+  await click("Next");
+  expect(title()).toBe("Allow Codex");
+  expect(screen.getByText("Step 3 of 6")).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("Waiting for Codex…");
+  codexWaits(false);
+  expect(title()).toBe("Allow Codex");
+  expect(screen.getByRole("status")).toHaveTextContent("Codex is connected");
+  await click("Next");
+  expect(title()).toBe("Your repos");
+  await click("Back");
+  expect(title()).toBe("Allow Codex");
+});
+
+it("stays on its page when the step for Codex comes later", async () => {
+  const { codexWaits } = open();
+  await click("Next");
+  await click("Next");
+  expect(screen.getByText("Step 3 of 5")).toBeInTheDocument();
+  codexWaits(true);
+  expect(title()).toBe("Your repos");
+  expect(screen.getByText("Step 4 of 6")).toBeInTheDocument();
+  await click("Back");
+  expect(title()).toBe("Allow Codex");
 });
 
 it("can be skipped on every page", async () => {
