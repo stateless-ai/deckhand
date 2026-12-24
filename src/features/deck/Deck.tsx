@@ -33,12 +33,17 @@ function shownColumns(list: HTMLElement): number {
 export function Deck({
   sessions,
   isDemo,
+  wanted = null,
+  onShown,
   onClose,
   onTryDemo,
   onLeaveDemo,
 }: {
   sessions: readonly Session[];
   isDemo: boolean;
+  /** The session whose card to go to, as soon as it is there. */
+  wanted?: string | null;
+  onShown?: () => void;
   onClose: (id: string) => void;
   onTryDemo: () => void;
   onLeaveDemo: () => void;
@@ -102,6 +107,13 @@ export function Deck({
     card.scrollIntoView({ block: "nearest" });
     card.focus({ preventScroll: true });
   }
+
+  useEffect(() => {
+    if (wanted === null || isDemo) return;
+    setWorkOpen(false);
+    goToCard(wanted);
+    onShown?.();
+  });
 
   // Exactly one card is in the Tab order. Arrow keys move between them.
   const currentIndex = Math.max(

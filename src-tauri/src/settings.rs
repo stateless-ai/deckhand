@@ -20,6 +20,8 @@ pub struct Settings {
     pub issue_branch: String,
     /// Owners, or repos as `owner/name`, that My work leaves out.
     pub hide: Vec<String>,
+    /// How long an agent works before its end is worth an alert. 0 is never.
+    pub long_work_minutes: u32,
 }
 
 impl Default for Settings {
@@ -28,6 +30,7 @@ impl Default for Settings {
             review_bots: Vec::new(),
             issue_branch: format!("issue-{NUMBER}"),
             hide: Vec::new(),
+            long_work_minutes: 10,
         }
     }
 }
@@ -106,6 +109,9 @@ mod tests {
         let some = from(r#"{ "hide": ["acme"], "later": { "x": 1 } }"#).expect("valid");
         assert_eq!(some.hide, ["acme"]);
         assert_eq!(some.issue_branch, "issue-<number>");
+        assert_eq!(some.long_work_minutes, 10);
+        let never = from(r#"{ "longWorkMinutes": 0 }"#).expect("valid");
+        assert_eq!(never.long_work_minutes, 0);
     }
 
     #[test]

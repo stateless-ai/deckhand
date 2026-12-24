@@ -19,6 +19,7 @@ pub fn event_from(message: Message) -> Option<Event> {
         model: message.model.map(|model| model_name(&model)),
         turn: message.turn,
         process: message.process,
+        is_desktop: message.desktop,
         agent: message.agent_id.map(|id| Agent {
             id,
             kind: message.agent_type,
@@ -116,6 +117,7 @@ mod tests {
             message: None,
             background: false,
             scripted: false,
+            desktop: false,
         }
     }
 

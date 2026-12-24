@@ -5,6 +5,7 @@ mod pace;
 
 use std::io;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread::{self, Thread};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -14,23 +15,30 @@ use deckhand_protocol::socket_path;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::alerts::{Alerts, mac};
 use crate::connect;
 use crate::demo::script::script;
 use crate::ingest::{listener, mapping};
 use crate::sessions::card::Card;
 use crate::sessions::deck::Deck;
 use crate::sessions::event::Nanos;
+use crate::settings::Settings;
 use crate::store::{Saver, Store, missed};
 use facts::Facts;
 
 /// Sent to the window with the whole deck, whenever it changes.
 const DECK_CHANGED: &str = "deck-changed";
 
+/// Sent to the window with the session whose alert was clicked.
+const SHOW_CARD: &str = "show-card";
+
 /// How often to look whether an approved command started. Only while one waits.
 const LOOK: Duration = Duration::from_millis(500);
 
 /// How often time limits are checked, such as cards going quiet.
 const TICK: Duration = Duration::from_secs(5);
+
+const MINUTE: Nanos = 60 * 1_000_000_000;
 
 #[derive(Default)]
 struct Decks {
@@ -43,6 +51,9 @@ struct Decks {
     problems: Vec<String>,
     /// Goes away when the user corrects the file.
     settings_problem: Option<String>,
+    /// The last ones that could be read.
+    settings: Settings,
+    alerts: Alerts,
     /// None until the saved sessions are loaded, and when they cannot be saved.
     saver: Option<Saver>,
 }
@@ -62,13 +73,21 @@ impl Decks {
 }
 
 #[derive(Default)]
-pub struct LiveDeck(Mutex<Decks>);
+pub struct LiveDeck {
+    decks: Mutex<Decks>,
+    /// Whether the window is the one the user works in.
+    is_in_front: AtomicBool,
+}
 
 impl LiveDeck {
     /// The deck stays usable if a thread panicked while holding it: events are
     /// applied one at a time, so it is at worst one event behind.
     fn lock(&self) -> MutexGuard<'_, Decks> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.decks.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn set_in_front(&self, is_in_front: bool) {
+        self.is_in_front.store(is_in_front, Ordering::Relaxed);
     }
 }
 
@@ -90,6 +109,11 @@ fn change<T>(app: &AppHandle, edit: impl FnOnce(&mut Decks) -> T) -> tauri::Resu
     if let Some(saver) = &decks.saver {
         saver.save(decks.real.to_save());
     }
+    let long = Nanos::from(decks.settings.long_work_minutes) * MINUTE;
+    let standing = decks.real.standing((long > 0).then_some(long));
+    let is_in_front = live.is_in_front.load(Ordering::Relaxed);
+    // Carried out while locked too, so an alert is not taken back before it is sent.
+    mac::carry_out(&decks.alerts.update(&standing, now(), is_in_front));
     let after = decks.snapshot();
     if after != before {
         app.emit(DECK_CHANGED, after)?;
@@ -132,6 +156,29 @@ pub fn leave_demo(app: AppHandle) -> Result<(), String> {
     change(&app, |decks| decks.demo = None).map_err(|error| error.to_string())
 }
 
+/// Gets alerts ready, and opens the card of one when the user clicks it.
+pub fn start_alerts(app: &AppHandle) {
+    let app = app.clone();
+    mac::start(move |alert| log_failure(show_card(&app, alert)));
+}
+
+fn show_card(app: &AppHandle, alert: &str) -> tauri::Result<()> {
+    let session = change(app, |decks| {
+        // Alerts are about real sessions.
+        decks.demo = None;
+        decks.alerts.session_of(alert).map(str::to_owned)
+    })?;
+    if let Some(window) = app.get_webview_window("main") {
+        window.unminimize()?;
+        window.show()?;
+        window.set_focus()?;
+    }
+    if let Some(session) = session {
+        app.emit(SHOW_CARD, session)?;
+    }
+    Ok(())
+}
+
 fn now() -> Nanos {
     let since_epoch = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -161,6 +208,7 @@ pub fn follow_sessions(app: &AppHandle) -> bool {
             return false;
         }
     };
+    app.state::<LiveDeck>().lock().alerts = Alerts::starting(now());
     let app = app.clone();
     thread::spawn(move || {
         let folder = path.parent().unwrap_or(&path);

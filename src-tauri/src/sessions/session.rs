@@ -107,6 +107,11 @@ pub struct Session {
     /// When all subagents were last cleared.
     pub subagents_from: Nanos,
     pub hidden: Option<Hidden>,
+    #[serde(default)]
+    pub is_desktop: bool,
+    /// Since when it has worked without the user: their last prompt or answer.
+    #[serde(default)]
+    pub alone_since: Option<Nanos>,
     /// Set after a restart, while nobody knows whether this is still true.
     pub reconnecting: Option<Reconnecting>,
 }
@@ -138,6 +143,8 @@ impl Session {
             stopped: Vec::new(),
             subagents_from: 0,
             hidden: None,
+            is_desktop: event.is_desktop,
+            alone_since: Some(event.at),
             reconnecting: None,
         }
     }
@@ -205,14 +212,19 @@ impl Session {
         }
     }
 
+    /// The project's folder, without the path to it.
+    pub fn folder(&self) -> &str {
+        // A worktree made by Claude Code is named after its task, not the project.
+        let project = self.cwd.split("/.claude/worktrees/").next();
+        let folder = project.and_then(|path| path.rsplit('/').find(|part| !part.is_empty()));
+        folder.unwrap_or(&self.cwd)
+    }
+
     /// The card as the window shows it, or None while it is hidden.
     pub fn card(&self, details: &Details) -> Option<Card> {
         if self.hidden.is_some() {
             return None;
         }
-        // A worktree made by Claude Code is named after its task, not the project.
-        let project = self.cwd.split("/.claude/worktrees/").next();
-        let folder = project.and_then(|path| path.rsplit('/').find(|part| !part.is_empty()));
         Some(Card {
             id: self.id.clone(),
             tool: self.tool,
@@ -220,7 +232,7 @@ impl Session {
             title: details
                 .title
                 .clone()
-                .unwrap_or_else(|| folder.unwrap_or(&self.cwd).to_owned()),
+                .unwrap_or_else(|| self.folder().to_owned()),
             path: self.cwd.clone(),
             branch: details.branch.clone(),
             status: self.status(),

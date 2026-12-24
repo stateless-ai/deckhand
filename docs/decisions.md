@@ -33,7 +33,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Only the finished app changes the real settings. Debug builds and copies with `DECKHAND_SOCKET` set leave them alone.
 - Entries taken out through Deckhand stay out. Entries deleted by hand come back at the next start.
 - Settings files with comments or broken JSON: stop and change nothing.
-- Codex's `config.toml` is edited only to remove its own notifications, after showing the change and making a backup.
+- Codex's `config.toml` is never edited.
 - Respect `CODEX_HOME`.
 
 ## Terminals
@@ -60,7 +60,10 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 
 ## Notifications
 
-- Tauri's plugin documents click actions as mobile only. Choose in slice 8 between no click action and a small native macOS module.
+- Deckhand never changes or offers to change the notifications of other apps. Whoever gets two alerts switches one off in that app or in System Settings. This replaces "detect the user's own notification settings and offer to remove them", for Claude Code and Codex.
+- Deckhand's own alerts are simply on. macOS asks once, when the app first opens. No button, line or switch for them in the app.
+- Alerts are sent at once, without waiting whether the user answers by themselves.
+- A small native macOS module instead of Tauri's plugin, which uses an interface that Apple has replaced, always says that alerts are allowed, and cannot take one back. It needs `objc2-user-notifications`.
 
 ## Look
 

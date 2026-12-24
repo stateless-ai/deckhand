@@ -132,3 +132,21 @@ Started 2026-12-23. Claude wrote everything that starts `git` or `gh`, the share
 - The first plan let GitHub leave out the hidden owners. That also drops private repos that have nothing to do with them, which showed when counting real results.
 - Claude asked the owner to unlock a Mac that was not locked. Its monitor was off.
 - Claude reported that the My work panel closes by itself. It does not. The tool Claude clicks with sends a second click to a point outside the window, about 0.4 seconds after the first. A copy of the app that printed every event showed it.
+
+## Slice 8: Mac notifications
+
+Started 2026-12-24. Claude wrote what decides about alerts, everything that talks to macOS and the reporter's part.
+
+**Qwen**
+
+| Task                     | Result                                                      |
+| ------------------------ | ----------------------------------------------------------- |
+| 14: the text of an alert | Passed, about 3 min, right in every case and kept unchanged |
+
+**What Claude got wrong**
+
+- It proposed a delay of 5 seconds before an alert, and switching off the alerts of other apps. The owner wanted neither: alerts come at once, and other apps are left alone.
+- It built a line with a button "Turn on alerts" above the cards. The owner wanted alerts to be simply there, as in any Mac app, so it was removed.
+- The first test app was refused by macOS. It ran from a temporary folder and had only the signature the linker adds. Both matter.
+
+**Not tried yet:** a real alert and a click on one. Only the owner can click "Allow" when macOS asks.

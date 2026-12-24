@@ -17,6 +17,7 @@ fn event(at: Nanos, kind: EventKind) -> Event {
         model: None,
         turn: Some("t1".into()),
         process: Some(PROCESS),
+        is_desktop: false,
         agent: None,
         kind,
     }

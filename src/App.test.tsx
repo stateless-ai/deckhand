@@ -92,3 +92,18 @@ it("leaves demo mode", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Leave demo" }));
   expect(commands).toHaveBeenCalledWith("leave_demo", expect.anything());
 });
+
+it("goes to the card of a clicked alert", async () => {
+  Element.prototype.scrollIntoView = vi.fn();
+  fakeCore({ ...demo, isDemo: false });
+  render(<App />);
+  const cards = await screen.findAllByRole("listitem");
+  const card = cards.find((item) => item.dataset.id === "demo-3");
+  fireEvent.click(screen.getByRole("button", { name: "My work" }));
+  await act(() => emit("show-card", "demo-3"));
+  expect(card).toHaveFocus();
+  expect(screen.getByRole("button", { name: "My work" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+});
