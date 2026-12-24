@@ -18,7 +18,7 @@ The first time, the panel asks for the folder that holds the repos. There can be
 
 **The card** appears at once, with the live terminal where the last message is on other cards. Typing, answering permission requests, colors, links, copy and paste work as in any terminal. "Expand" shows it large. Everything else on the card stays as it is.
 
-All cards keep the size they have today, so many sessions still fit on the screen. That leaves about 50 by 11 characters for the terminal. Tried with the real Claude Code: enough to follow it and type, but its start screen is cut off, and long questions may be too. "Expand" is for those.
+All cards are the same size, with or without a terminal, and fill the window together: few sessions give large cards, many give smaller ones. The number of columns in the header stays the most that is used. The deck only scrolls when the cards would get too small to read. "Expand" is for when a terminal needs more room than its card has.
 
 **The x** on such a card asks first: "Quit this agent? Its work stops. You can resume the conversation later." On other cards it works as before.
 
@@ -48,7 +48,7 @@ All cards keep the size they have today, so many sessions still fit on the scree
 
 ## How it works
 
-- Each agent runs in tmux, on a server that belongs to Deckhand, with its own configuration. The user's tmux is never touched. Without tmux, New agent says so and shows `brew install tmux`
+- Each agent runs in tmux, on a server that belongs to Deckhand, with its own configuration. The user's tmux is never touched. tmux is installed once, by `./setup.sh` with everything else Deckhand needs (slice 13). Starting an agent never installs anything. If tmux was removed later, New agent says so
 - It starts through the user's own login shell, zsh, bash or fish, so aliases and PATH apply. The script is fixed, `claude "$@"`, and the prompt is a separate argument. Tried with zsh and bash: an alias with options, quotes, `$(…)`, new lines, emoji, a leading dash and 4,000 characters all arrive unchanged
 - tmux drops a `;` at the end of an argument, seen in the same test. Deckhand escapes it
 - Agents get a clean environment, not the one Deckhand happened to be started with
@@ -102,6 +102,7 @@ Claude does it.
     src-tauri/src/agents/     tmux, starting, quitting, conversations, repos
     src-tauri/src/terminal/   between tmux and the window
     src-tauri/src/sessions/   an agent's card
+    src/features/deck/        cards that fill the window
     src/features/start/       the panel and the form in My work
     src/features/terminal/    the terminal in the card
     crates/                   the reporter sends `DECKHAND_ID`
