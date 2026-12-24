@@ -68,7 +68,7 @@ await Promise.all([
 await Promise.all([
   run(
     "cargo",
-    `llvm-cov --workspace --locked --lcov --output-path ${folder}/rust.info --ignore-filename-regex (^|/)(tests|recordings)\\.rs$`,
+    `llvm-cov --workspace --locked --lcov --output-path ${folder}/rust.info --ignore-filename-regex (^|/)(tests|recordings|decisions)\\.rs$`,
   ),
   run(
     "pnpm",

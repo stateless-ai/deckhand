@@ -143,14 +143,8 @@ fn arrive(
                     Some(tty) => terminals::focus(known, tty),
                     None => Ok(false),
                 };
-                let why = match result {
-                    Ok(true) => return Ok(Went::There),
-                    Ok(false) => "Its tab was not found.".to_owned(),
-                    Err(Failure::Denied) => format!("{} Until then:", denied(name)),
-                    Err(Failure::Other(problem)) => {
-                        eprintln!("{name} did not choose a tab: {problem}");
-                        format!("This {name} cannot choose a tab for Deckhand.")
-                    }
+                let Some(why) = why_not_there(name, result) else {
+                    return Ok(Went::There);
                 };
                 bring_forward(&bundle)?;
                 near(format!("{why} {}", clue.look_for()))
@@ -176,6 +170,19 @@ fn arrive(
                 near(clue.look_for())
             }
         },
+    }
+}
+
+/// None when the tab was chosen.
+fn why_not_there(name: &str, result: Result<bool, Failure>) -> Option<String> {
+    match result {
+        Ok(true) => None,
+        Ok(false) => Some("Its tab was not found.".to_owned()),
+        Err(Failure::Denied) => Some(format!("{} Until then:", denied(name))),
+        Err(Failure::Other(problem)) => {
+            eprintln!("{name} did not choose a tab: {problem}");
+            Some(format!("This {name} cannot choose a tab for Deckhand."))
+        }
     }
 }
 
@@ -225,24 +232,11 @@ pub fn pop_out(
         return go_to_session(app, crate::sessions::agents::card_id(&id), may_ask);
     }
     let settings = settings(&app)?;
-    let terminals = choices(&settings);
-    let only = match terminals.as_slice() {
-        [only] => Some(only.id),
-        _ => None,
-    };
-    let Some(wanted) = terminal.or(settings.terminal).or(only) else {
-        return Ok(Went::Choose {
-            terminals,
-            problem: None,
-        });
+    let wanted = match pick(terminal, &settings, choices(&settings)) {
+        Ok(wanted) => wanted,
+        Err(choose) => return Ok(choose),
     };
     let name = settings.name_of(wanted);
-    if !terminals.iter().any(|terminal| terminal.id == wanted) {
-        return Ok(Went::Choose {
-            terminals,
-            problem: Some(format!("{name} is not on this Mac any more")),
-        });
-    }
     if !may_ask && may_come(wanted) {
         return Ok(Went::Explain { app: name });
     }
@@ -260,6 +254,29 @@ pub fn pop_out(
         ));
     }
     Ok(Went::There)
+}
+
+/// The terminal to open: the one just chosen, the usual one, or the only one.
+/// Otherwise what to ask the user.
+fn pick(
+    chosen: Option<Choice>,
+    settings: &Settings,
+    terminals: Vec<Terminal>,
+) -> Result<Choice, Went> {
+    let only = match terminals.as_slice() {
+        [only] => Some(only.id),
+        _ => None,
+    };
+    let wanted = chosen.or(settings.terminal).or(only);
+    let is_here = |wanted: Choice| terminals.iter().any(|terminal| terminal.id == wanted);
+    match wanted {
+        Some(wanted) if is_here(wanted) => Ok(wanted),
+        _ => Err(Went::Choose {
+            problem: wanted
+                .map(|gone| format!("{} is not on this Mac any more", settings.name_of(gone))),
+            terminals,
+        }),
+    }
 }
 
 /// The terminals an agent was opened in since Deckhand started.
@@ -312,6 +329,9 @@ fn remember_terminal(app: &AppHandle, wanted: Choice) -> Result<(), String> {
     // So the button names it at once.
     settings(app).map(|_| ())
 }
+
+#[cfg(test)]
+mod decisions;
 
 #[cfg(test)]
 mod tests {

@@ -201,6 +201,20 @@ mod tests {
     }
 
     #[test]
+    fn an_app_without_tabs_is_never_told_anything() {
+        for app in [Known::VsCode, Known::Claude, Known::Codex, Known::Other] {
+            let tab = Failure::Other("it cannot choose a tab".to_owned());
+            assert_eq!(focus(app, "/dev/ttys000"), Err(tab));
+            let window = Failure::Other("it cannot open a window".to_owned());
+            assert_eq!(open(app, Path::new("/x"), "abc"), Err(window));
+        }
+        // Refused before any terminal hears of it.
+        let problem = open(Known::Terminal, Path::new("/x"), "a;b");
+        let expected = Failure::Other("that is not a plain word".to_owned());
+        assert_eq!(problem, Err(expected));
+    }
+
+    #[test]
     fn choices_are_written_as_they_are_read() {
         for choice in Choice::ALL {
             assert_eq!(Choice::read(choice.key()), Some(choice));

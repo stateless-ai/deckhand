@@ -341,3 +341,21 @@ Started 2026-12-24. Claude wrote the settings in Rust, what can be started where
 **What Claude got wrong**
 
 - It put the terminal version and the desktop app behind one checkmark, and said so nowhere. The owner had to ask, and then found the same on the cards.
+
+## Slice 17: tests for what was only tried by hand
+
+Started 2026-12-24, after the first report of which lines the tests reach. Four parts, a pull request each: moving a session in, uninstalling, starting agents, going to a terminal. Claude separated the decisions from what acts on the Mac, and wrote the tests that start real processes.
+
+**Found while writing the tests:** when uninstalling stopped at the settings of Codex, it said that nothing was removed, though those of Claude Code were done.
+
+**Qwen**
+
+| Task                                      | Result                                                                             |
+| ----------------------------------------- | ---------------------------------------------------------------------------------- |
+| 34: which sessions can be moved, 17 tests | Right, used as it was, 4 min 6 s                                                   |
+| 35: what can be started                   | Stopped after 5 minutes without a file, thinking about lint rules. Claude wrote it |
+| 36: which terminal opens                  | Stopped after 5 minutes without a file. Claude wrote it                            |
+
+**What Claude got wrong**
+
+- It committed to the local `main`, because it did not look at the branch before. Nothing was pushed. The commit moved to its own branch.
