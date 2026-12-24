@@ -73,6 +73,7 @@ pub fn run() {
             settings::commands::add_repo_folder,
             settings::commands::remove_repo_folder,
             settings::commands::get_tools,
+            settings::commands::get_file_apps,
             settings::commands::open_settings_file,
             settings::commands::show_setup,
             settings::commands::finish_setup,

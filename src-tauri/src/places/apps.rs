@@ -1,5 +1,6 @@
 //! The apps Deckhand knows, and opening them.
 
+use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -7,7 +8,8 @@ use std::time::Duration;
 
 use objc2::rc::Retained;
 use objc2::{class, msg_send};
-use objc2_foundation::{NSBundle, NSString, NSURL};
+use objc2_foundation::{NSArray, NSBundle, NSString, NSURL};
+use serde::Serialize;
 
 use crate::tools::{Late, run};
 
@@ -112,10 +114,59 @@ pub fn open_link(known: Known, link: &str) -> Result<(), String> {
     open(command)
 }
 
-/// Opens a file in the Mac's own choice for text.
-pub fn open_text(file: &Path) -> Result<(), String> {
+/// An app that can open a file.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct FileApp {
+    /// How macOS names it.
+    pub id: String,
+    pub name: String,
+}
+
+/// The apps on this Mac that can open this file, by name.
+pub fn that_open(file: &Path) -> Vec<FileApp> {
+    let Some(path) = file.to_str() else {
+        return Vec::new();
+    };
+    // SAFETY: NSWorkspace is in AppKit, which every Tauri app loads. The method
+    // exists since macOS 12 with these types, and may be called from any thread.
+    let found: Retained<NSArray<NSURL>> = unsafe {
+        let url = NSURL::fileURLWithPath(&NSString::from_str(path));
+        let workspace: Retained<objc2::runtime::AnyObject> =
+            msg_send![class!(NSWorkspace), sharedWorkspace];
+        msg_send![&workspace, URLsForApplicationsToOpenURL: &*url]
+    };
+    let paths = found.iter().filter_map(|url| url.path());
+    let mut apps: Vec<FileApp> = paths
+        .filter_map(|path| {
+            let id = NSBundle::bundleWithPath(&path)?.bundleIdentifier()?;
+            let path = PathBuf::from(path.to_string());
+            Some(FileApp {
+                id: id.to_string(),
+                name: path.file_stem()?.to_str()?.to_owned(),
+            })
+        })
+        .collect();
+    // An app can be there twice, such as in a folder with older versions.
+    let mut seen = HashSet::new();
+    apps.retain(|app| seen.insert(app.id.clone()));
+    apps.sort_by_key(|app| app.name.to_lowercase());
+    apps
+}
+
+/// Whether this can be the name macOS has for an app.
+pub fn is_app_id(text: &str) -> bool {
+    let allowed = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.');
+    !text.is_empty() && !text.starts_with('-') && text.bytes().all(allowed)
+}
+
+/// Opens a file in this app, or in the Mac's own choice for text.
+pub fn open_file(file: &Path, app: Option<&str>) -> Result<(), String> {
     let mut command = Command::new("/usr/bin/open");
-    command.arg("-t").arg(file);
+    match app {
+        Some(id) => command.args(["-b", id]),
+        None => command.arg("-t"),
+    };
+    command.arg(file);
     open(command)
 }
 
@@ -127,4 +178,39 @@ fn open(command: Command) -> Result<(), String> {
     let reason = String::from_utf8_lossy(&answer.stderr);
     let line = reason.lines().next().unwrap_or("macOS gave no reason");
     Err(line.chars().take(200).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_lists_the_apps_for_a_file_once_each() {
+        let file = std::env::temp_dir().join(format!("dapps-{}.json", std::process::id()));
+        std::fs::write(&file, "{}").expect("a file");
+        let apps = that_open(&file);
+        std::fs::remove_file(&file).expect("removed");
+        // It is part of macOS.
+        let text_edit = apps.iter().filter(|app| app.id == "com.apple.TextEdit");
+        assert_eq!(text_edit.count(), 1, "{apps:?}");
+        for app in &apps {
+            assert!(is_app_id(&app.id) && !app.name.is_empty(), "{app:?}");
+            let same = apps.iter().filter(|other| other.id == app.id);
+            assert_eq!(same.count(), 1, "{app:?}");
+        }
+    }
+
+    #[test]
+    fn an_app_id_is_never_an_option() {
+        for (text, is_one) in [
+            ("com.apple.TextEdit", true),
+            ("dev.zed.Zed-Preview", true),
+            ("-a", false),
+            ("a b", false),
+            ("/Applications/X.app", false),
+            ("", false),
+        ] {
+            assert_eq!(is_app_id(text), is_one, "{text}");
+        }
+    }
 }

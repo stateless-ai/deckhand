@@ -3,6 +3,8 @@ import { Segmented } from "../../components/Segmented";
 import { problemFrom } from "../../lib/agents";
 import type { Tool } from "../../lib/session";
 import {
+  type FileApp,
+  loadFileApps,
   openSettingsFile,
   type Settings,
   showSetup,
@@ -10,6 +12,7 @@ import {
 } from "../../lib/settings";
 import { columnOptions } from "../deck/Header";
 import { AgentList } from "./AgentList";
+import { EditorSelect } from "./EditorSelect";
 import { button } from "./look";
 import { OrgList } from "./OrgList";
 import { RepoFolders } from "./RepoFolders";
@@ -185,6 +188,56 @@ function GitHubOrgs({
   );
 }
 
+/** Which app opens files, such as the settings file. */
+function FilesOpenWith({
+  chosen,
+  onSave,
+}: {
+  chosen: string | null;
+  onSave: (app: string | null) => Promise<void>;
+}) {
+  const [apps, setApps] = useState<FileApp[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const { save, said } = useSaving();
+  useEffect(() => {
+    let isGone = false;
+    loadFileApps().then(
+      (found) => {
+        if (!isGone) setApps(found);
+      },
+      (error: unknown) => {
+        if (!isGone) setProblem(problemFrom(error));
+      },
+    );
+    return () => {
+      isGone = true;
+    };
+  }, []);
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span aria-hidden="true" className="text-body">
+          Open files with
+        </span>
+        {said}
+      </div>
+      <EditorSelect
+        apps={apps}
+        value={chosen}
+        onChange={(app) => void save(() => onSave(app))}
+      />
+      <p className="text-ink-soft text-small">
+        For files Deckhand opens, such as its settings file
+      </p>
+      {problem !== null && (
+        <p role="alert" className="text-error text-small">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Sections({
   settings,
   change,
@@ -230,6 +283,13 @@ function Sections({
           rows={3}
           hint="{url}, {number}, {title} and {branch} are filled in"
           onSave={(text) => change("pullRequestPrompt", text)}
+        />
+      </Section>
+
+      <Section title="Files">
+        <FilesOpenWith
+          chosen={settings.openFilesWith}
+          onSave={(app) => change("openFilesWith", app)}
         />
       </Section>
 

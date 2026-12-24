@@ -290,3 +290,20 @@ Started 2026-12-24. Claude wrote the step's place in the setup and the line at t
 | Task                                | Result                |
 | ----------------------------------- | --------------------- |
 | 28: the content of the step, tested | Right, used as it was |
+
+## Slices 15 and 16: one kind of alert, and Settings in the owner's order
+
+Started 2026-12-24. Claude wrote the settings in Rust, the search for a repo on GitHub and the list of apps from macOS.
+
+**Qwen**
+
+| Task                                          | Result                                               |
+| --------------------------------------------- | ---------------------------------------------------- |
+| 29: checkmarks for the agents, tested         | Right. Claude corrected the types in its tests       |
+| 30: the list of GitHub orgs, tested           | Right. Claude shortened one test                     |
+| 31: the dropdown for the app that opens files | Right. Claude moved its type to where the others are |
+
+**What Claude got wrong**
+
+- It put the owner's list for Settings on hold and offered to work on Codex instead. The owner had to ask why.
+- It wrote the tests of the alert texts itself, which belong to Qwen.
