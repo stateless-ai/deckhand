@@ -50,7 +50,9 @@ impl Host {
         let (kind, app) = match self {
             Self::Tmux(_) => (Kind::Terminal, "tmux"),
             Self::App { known, bundle } => match known {
-                Known::Ghostty | Known::Terminal => (Kind::Terminal, known.name(bundle)),
+                Known::Ghostty | Known::Terminal | Known::Iterm => {
+                    (Kind::Terminal, known.name(bundle))
+                }
                 Known::VsCode => (Kind::Editor, known.name(bundle)),
                 Known::Claude => (Kind::Claude, known.name(bundle)),
                 Known::Other => (Kind::App, known.name(bundle)),
@@ -76,6 +78,14 @@ pub fn host(above: &[Above], identify: impl Fn(&Path) -> Option<Known>) -> Optio
         if process.path.file_name() == Some(OsStr::new("tmux")) {
             return Some(Host::Tmux(process.pid));
         }
+        if is_iterm_server(&process.path) {
+            return Some(Host::App {
+                known: Known::Iterm,
+                bundle: Known::Iterm
+                    .find()
+                    .unwrap_or_else(|| "/Applications/iTerm.app".into()),
+            });
+        }
         let Some(bundle) = bundle_of(&process.path) else {
             continue;
         };
@@ -94,6 +104,13 @@ pub fn host(above: &[Above], identify: impl Fn(&Path) -> Option<Known>) -> Optio
         known: Known::Other,
         bundle: bundle.to_owned(),
     })
+}
+
+/// iTerm runs its shells in a helper outside the app, so that they go on when
+/// it quits.
+fn is_iterm_server(program: &Path) -> bool {
+    let name = program.file_name().and_then(OsStr::to_str);
+    name.is_some_and(|name| name.starts_with("iTermServer"))
 }
 
 fn denied(name: &str) -> String {

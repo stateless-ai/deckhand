@@ -17,7 +17,7 @@ pub fn text(alerts: &[Alert]) -> Text {
             body: String::new(),
         },
         Some(single) if alerts.len() == 1 => Text {
-            title: format!("{}{}", tool_name(single.tool), kind_suffix(single.kind)),
+            title: format!("{}{}", tool_name(single.tool), kind_suffix(single)),
             body: single_body(single),
         },
         Some(_) => Text {
@@ -34,8 +34,9 @@ fn tool_name(tool: Tool) -> &'static str {
     }
 }
 
-fn kind_suffix(kind: Kind) -> &'static str {
-    match kind {
+fn kind_suffix(alert: &Alert) -> &'static str {
+    match alert.kind {
+        Kind::NeedsYou if alert.is_reminder => " still needs you",
         Kind::NeedsYou => " needs you",
         Kind::Finished => " is done",
         Kind::Failed => " stopped",
@@ -105,6 +106,7 @@ mod tests {
             session: String::new(),
             since: 0,
             kind,
+            is_reminder: false,
             tool,
             folder: folder.to_string(),
             branch: branch.map(str::to_string),

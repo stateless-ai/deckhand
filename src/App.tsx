@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Deck } from "./features/deck/Deck";
+import { Setup } from "./features/setup/Setup";
+import { cardOf, problemFrom } from "./lib/agents";
 import { watchClickedAlerts } from "./lib/alerts";
 import {
   closeSession,
@@ -8,6 +10,13 @@ import {
   startDemo,
   watchDeck,
 } from "./lib/deck-bridge";
+import {
+  type ColumnCount,
+  changeSetting,
+  finishSetup,
+  openSettings,
+  takeOverTheme,
+} from "./lib/settings";
 
 export function App() {
   const [deck, setDeck] = useState<DeckState>({
@@ -15,9 +24,31 @@ export function App() {
     sessions: [],
     problems: [],
     terminal: null,
+    columns: 4,
+    needsSetup: false,
   });
   const [failed, setFailed] = useState(false);
   const [wanted, setWanted] = useState<string | null>(null);
+  /** What the user asked for and did not get. */
+  const [problem, setProblem] = useState<string | null>(null);
+  /** Shown at once, before it is saved. */
+  const [chosen, setChosen] = useState<ColumnCount | null>(null);
+
+  async function attempt(work: Promise<void>) {
+    setProblem(null);
+    try {
+      await work;
+    } catch (error) {
+      setProblem(problemFrom(error));
+    }
+  }
+
+  async function changeColumns(columns: ColumnCount) {
+    setChosen(columns);
+    await attempt(changeSetting("columns", columns));
+    // Unless the user has chosen again meanwhile.
+    setChosen((now) => (now === columns ? null : now));
+  }
 
   function fail(error: unknown) {
     console.error("The deck could not be updated", error);
@@ -39,6 +70,13 @@ export function App() {
     [],
   );
 
+  useEffect(() => {
+    takeOverTheme().catch((error: unknown) => {
+      // It is tried again at the next start.
+      console.error("The earlier look was not taken over", error);
+    });
+  }, []);
+
   useEffect(
     () =>
       watchClickedAlerts(setWanted, (error) => {
@@ -55,31 +93,47 @@ export function App() {
           app usually helps.
         </p>
       )}
-      {deck.problems.map((problem) => (
-        <p
-          key={problem}
-          role="alert"
-          className="bg-card p-2 text-body text-error"
-        >
-          {problem}
-        </p>
-      ))}
-      <Deck
-        sessions={deck.sessions}
-        isDemo={deck.isDemo}
-        terminal={deck.terminal}
-        wanted={wanted}
-        onShown={() => setWanted(null)}
-        onClose={(id) => {
-          closeSession(id).catch(fail);
-        }}
-        onTryDemo={() => {
-          startDemo().catch(fail);
-        }}
-        onLeaveDemo={() => {
-          leaveDemo().catch(fail);
-        }}
-      />
+      {[...deck.problems, ...(problem === null ? [] : [problem])].map(
+        (text) => (
+          <p
+            key={text}
+            role="alert"
+            className="bg-card p-2 text-body text-error"
+          >
+            {text}
+          </p>
+        ),
+      )}
+      {deck.needsSetup && !deck.isDemo ? (
+        <Setup
+          cards={deck.sessions.map(({ id }) => id)}
+          onTryDemo={() => {
+            startDemo().catch(fail);
+          }}
+          onStarted={(agent) => setWanted(cardOf(agent))}
+          onFinish={() => attempt(finishSetup())}
+        />
+      ) : (
+        <Deck
+          sessions={deck.sessions}
+          isDemo={deck.isDemo}
+          terminal={deck.terminal}
+          columns={chosen ?? deck.columns}
+          onColumnsChange={changeColumns}
+          onSettings={() => attempt(openSettings())}
+          wanted={wanted}
+          onShown={() => setWanted(null)}
+          onClose={(id) => {
+            closeSession(id).catch(fail);
+          }}
+          onTryDemo={() => {
+            startDemo().catch(fail);
+          }}
+          onLeaveDemo={() => {
+            leaveDemo().catch(fail);
+          }}
+        />
+      )}
     </>
   );
 }

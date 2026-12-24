@@ -2,27 +2,19 @@ import type { Ref } from "react";
 import { Segmented } from "../../components/Segmented";
 import { APP_NAME } from "../../lib/app";
 import type { Session } from "../../lib/session";
-import { ThemeSwitch } from "../theme/ThemeSwitch";
+import type { ColumnCount } from "../../lib/settings";
 
-export type ColumnCount = 2 | 3 | 4;
 export type Panel = "start" | "work";
 
 const notInDemo = "Not part of the demo";
 const button = "rounded-card border border-line px-2 py-1 text-small text-ink";
 
-const columnOptions = ([2, 3, 4] as const).map((value) => ({
+export const columnOptions = ([2, 3, 4] as const).map((value) => ({
   value,
   label: String(value),
 }));
-const comingSoon = "Coming in a later version";
 
-function Disabled({
-  label,
-  hint = comingSoon,
-}: {
-  label: string;
-  hint?: string;
-}) {
+function Disabled({ label, hint }: { label: string; hint: string }) {
   return (
     <button
       type="button"
@@ -44,11 +36,12 @@ export function Header(props: {
   /** Which panel is open below the header. */
   panel: Panel | null;
   onToggle: (panel: Panel) => void;
+  onSettings: () => void;
   startButton: Ref<HTMLButtonElement>;
   workButton: Ref<HTMLButtonElement>;
 }) {
   const { sessions, isDemo, onLeaveDemo, columns, onColumnsChange } = props;
-  const { panel, onToggle, startButton, workButton } = props;
+  const { panel, onToggle, onSettings, startButton, workButton } = props;
   const working = sessions.filter(
     (session) => session.status === "working",
   ).length;
@@ -93,7 +86,6 @@ export function Header(props: {
           value={columns}
           onChange={onColumnsChange}
         />
-        <ThemeSwitch />
       </div>
 
       {isDemo ? (
@@ -124,7 +116,9 @@ export function Header(props: {
           </button>
         </>
       )}
-      <Disabled label="Settings" />
+      <button type="button" onClick={onSettings} className={button}>
+        Settings
+      </button>
     </header>
   );
 }

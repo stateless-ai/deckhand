@@ -18,6 +18,7 @@ use crate::github::my_work::{self, Group, Work};
 use crate::github::pulls::{self, Found, Place, repo_named};
 use crate::places::claude::{self, Listed};
 use crate::sessions::card::{Details, Millis, PullRequest, PullRequestState, Status, millis};
+use crate::settings::commands::show_look;
 use crate::settings::{self, Settings};
 use crate::tools::{self, Tools};
 
@@ -66,6 +67,13 @@ impl Facts {
     fn tools(&self) -> Tools {
         let mut tools = self.tools.lock().unwrap_or_else(PoisonError::into_inner);
         tools.get_or_insert_with(tools::find).clone()
+    }
+
+    /// Looks again, because the user may have installed something.
+    pub fn look_for_tools(&self) -> Tools {
+        let found = tools::find();
+        let mut tools = self.tools.lock().unwrap_or_else(PoisonError::into_inner);
+        tools.insert(found).clone()
     }
 
     /// Looks again when what is needed was missing: the user may have installed
@@ -287,12 +295,16 @@ pub fn settings(app: &AppHandle) -> Result<Settings, String> {
         .as_ref()
         .err()
         .map(|problem| format!("Your settings are not used, because {problem}."));
-    log_failure(change(app, |decks| {
+    let look = change(app, |decks| {
         decks.settings_problem = problem;
-        if let Ok(settings) = &read {
-            decks.settings = settings.clone();
-        }
-    }));
+        let settings = read.as_ref().ok()?;
+        let before = std::mem::replace(&mut decks.settings, settings.clone());
+        (before.theme != settings.theme).then_some(settings.theme)
+    });
+    match look {
+        Ok(Some(look)) => show_look(app, look),
+        result => log_failure(result),
+    }
     read
 }
 

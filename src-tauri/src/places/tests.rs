@@ -15,6 +15,7 @@ fn found(paths: &[&str]) -> Option<Host> {
             "claude.app" => None,
             "Ghostty.app" => Some(Known::Ghostty),
             "Terminal.app" => Some(Known::Terminal),
+            "iTerm.app" => Some(Known::Iterm),
             "Visual Studio Code.app" => Some(Known::VsCode),
             "Claude.app" => Some(Known::Claude),
             _ => Some(Known::Other),
@@ -66,7 +67,7 @@ fn it_finds_the_app_around_a_session() {
                 LOGIN,
                 "/Applications/iTerm.app/Contents/MacOS/iTerm2",
             ],
-            Kind::App,
+            Kind::Terminal,
             "iTerm",
         ),
     ] {
@@ -121,4 +122,11 @@ fn a_terminal_that_deckhand_opened_is_not_deckhand() {
 fn some_run_in_no_app() {
     assert_eq!(found(&["/bin/zsh", "/usr/sbin/sshd"]), None);
     assert_eq!(found(&[]), None);
+}
+
+#[test]
+fn iterm_is_found_by_the_helper_it_runs_shells_in() {
+    let server = "/Users/me/Library/Application Support/iTerm2/iTermServer-3.7.10";
+    let expected = Some((Kind::Terminal, "iTerm".to_owned()));
+    assert_eq!(place(&["/bin/zsh", LOGIN, server]), expected);
 }

@@ -92,10 +92,20 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Windows have only the rights they need: the details window may read its own conversation and open links, nothing else.
 - Closing the deck closes these windows and quits.
 
+## Settings and first start (slice 12)
+
+- Settings have a window of their own. Each change is saved at once, and what cannot be used is not saved and says why. There is no Save button.
+- The file stays `settings.json`, for people who like to edit it. It gets no backup at each change, because only Deckhand and the user write it. The settings of Claude Code still do.
+- The look belongs to the whole app: Rust sets it before the first page is drawn, and all windows follow it like they follow the Mac.
+- The terminal is a dropdown with Ghostty, Terminal, iTerm and a custom command. iTerm is fully supported since 2026-12-24.
+- One reminder each time an agent waits, off at first. The owner did not want quiet hours.
+- The first steps are only for someone without a settings file and without cards. They end with the first card. macOS asks about alerts on their last page, or when they are skipped.
+- Deckhand looks for tools and shows the command that installs one. It never runs it.
+
 ## Look
 
 - Compact design in warm charcoal, or warm off-white in light mode. Plain card backgrounds and edges; the status pill shows the status. Tool names keep their own colors. Titles 15 px, body 14 px, nothing below 12 px.
-- Dark or light follows the Mac from slice 1. A System, Light and Dark switch sits in the header and moves to Settings in slice 12.
+- Dark or light follows the Mac from slice 1. The System, Light and Dark switch is in Settings since slice 12.
 - Pills have filled, colored backgrounds, not outlines. Text on them has a contrast of at least 4.5 to 1 in light and dark. Statuses worth noticing are solid, idle ones are grey.
 - The pull request is a purple pill and the branch a green one. The issue is a plain link and the Git reminder quiet grey text.
 - Cards and My work use the same pills, from one shared component: same look, same hover details, same click. In My work the details are on "PR #12" or "Issue #12", not on the title. The title still opens GitHub.

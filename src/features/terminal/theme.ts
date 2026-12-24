@@ -43,16 +43,9 @@ export function terminalTheme(element: HTMLElement): ITheme {
   return theme;
 }
 
-/** Calls back when light or dark changes, by the Mac or by the switch. */
+/** Calls back when light or dark changes, by the Mac or in the settings. */
 export function watchTheme(onChange: () => void): () => void {
   const dark = window.matchMedia?.("(prefers-color-scheme: dark)");
   dark?.addEventListener("change", onChange);
-  const observer = new MutationObserver(onChange);
-  observer.observe(document.documentElement, {
-    attributeFilter: ["data-theme"],
-  });
-  return () => {
-    dark?.removeEventListener("change", onChange);
-    observer.disconnect();
-  };
+  return () => dark?.removeEventListener("change", onChange);
 }

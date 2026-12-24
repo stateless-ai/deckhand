@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "settings",
+  "description": "The Settings window. It cannot see or start sessions.",
+  "windows": ["settings"],
+  "permissions": ["choices", "settings"]
+}

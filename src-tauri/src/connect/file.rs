@@ -29,6 +29,22 @@ struct Original {
 /// counts as `{}`.
 pub fn change(
     path: &Path,
+    edit: impl FnMut(&Value) -> Result<Option<Value>, Problem>,
+) -> Result<(), Problem> {
+    change_with(path, true, edit)
+}
+
+/// The same for a file of Deckhand's own, without a backup each time.
+pub fn change_own(
+    path: &Path,
+    edit: impl FnMut(&Value) -> Result<Option<Value>, Problem>,
+) -> Result<(), Problem> {
+    change_with(path, false, edit)
+}
+
+fn change_with(
+    path: &Path,
+    keeps_old: bool,
     mut edit: impl FnMut(&Value) -> Result<Option<Value>, Problem>,
 ) -> Result<(), Problem> {
     for _ in 0..ATTEMPTS {
@@ -37,7 +53,7 @@ pub fn change(
         let Some(edited) = edit(&parse(contents.unwrap_or_default())?)? else {
             return Ok(());
         };
-        if replace(path, original.as_ref(), &edited).map_err(Problem::Settings)? {
+        if replace(path, original.as_ref(), &edited, keeps_old).map_err(Problem::Settings)? {
             return Ok(());
         }
     }
@@ -78,7 +94,12 @@ fn parse(contents: &[u8]) -> Result<Value, Problem> {
 
 /// False when the file is no longer the one that was read. Nothing is written
 /// then.
-fn replace(path: &Path, original: Option<&Original>, edited: &Value) -> io::Result<bool> {
+fn replace(
+    path: &Path,
+    original: Option<&Original>,
+    edited: &Value,
+    keeps_old: bool,
+) -> io::Result<bool> {
     let target = original.map_or(path, |file| file.target.as_path());
     if original.is_some() {
         // Swapping a file in works even when the old one is read-only. Whoever
@@ -107,7 +128,9 @@ fn replace(path: &Path, original: Option<&Original>, edited: &Value) -> io::Resu
     }
     // Beside the link, not beside the file it leads to: that is often in a
     // repository, where a copy could be published by accident.
-    back_up(path, original)?;
+    if keeps_old {
+        back_up(path, original)?;
+    }
     if fs::read(target)? != original.contents {
         return Ok(false);
     }

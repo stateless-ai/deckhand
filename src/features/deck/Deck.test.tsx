@@ -29,6 +29,9 @@ const noop = () => {};
 function deck(sessions: Session[], onClose: (id: string) => void = noop) {
   return (
     <Deck
+      columns={4}
+      onColumnsChange={() => {}}
+      onSettings={() => {}}
       sessions={sessions}
       isDemo
       onClose={onClose}
@@ -54,6 +57,9 @@ it("offers demo mode when there are no sessions", () => {
   const onTryDemo = vi.fn();
   render(
     <Deck
+      columns={4}
+      onColumnsChange={() => {}}
+      onSettings={() => {}}
       sessions={[]}
       isDemo={false}
       onClose={noop}
@@ -160,6 +166,9 @@ it("opens a conversation from its title and with Enter", async () => {
   if (!claude || !codex) throw new Error("No sessions");
   const real = (
     <Deck
+      columns={4}
+      onColumnsChange={() => {}}
+      onSettings={() => {}}
       sessions={[claude, codex]}
       isDemo={false}
       onClose={noop}

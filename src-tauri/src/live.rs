@@ -24,7 +24,7 @@ use crate::places::{apps, host};
 use crate::sessions::card::Card;
 use crate::sessions::deck::Deck;
 use crate::sessions::event::{EventKind, Nanos};
-use crate::settings::Settings;
+use crate::settings::{self, Settings};
 use crate::store::{Saver, Store, missed};
 use facts::Facts;
 
@@ -46,7 +46,7 @@ const MINUTE: Nanos = 60 * 1_000_000_000;
 pub struct Decks {
     pub real: Deck,
     /// Shown instead of the real one while demo mode is on.
-    demo: Option<Deck>,
+    pub demo: Option<Deck>,
     /// Counts demos, so one that was left stops playing.
     demo_run: u64,
     /// What the user should know, in whole sentences.
@@ -54,7 +54,9 @@ pub struct Decks {
     /// Goes away when the user corrects the file.
     settings_problem: Option<String>,
     /// The last ones that could be read.
-    settings: Settings,
+    pub settings: Settings,
+    /// The first steps are shown instead of the cards.
+    pub needs_setup: bool,
     alerts: Alerts,
     /// None until the saved sessions are loaded, and when they cannot be saved.
     saver: Option<Saver>,
@@ -75,6 +77,8 @@ impl Decks {
             sessions: self.demo.as_ref().unwrap_or(&self.real).cards(),
             problems: [&self.problems[..], self.settings_problem.as_slice()].concat(),
             terminal: self.settings.terminal.map(|one| self.settings.name_of(one)),
+            columns: self.settings.columns,
+            needs_setup: self.needs_setup,
         }
     }
 }
@@ -106,6 +110,8 @@ pub struct Snapshot {
     problems: Vec<String>,
     /// The app agents open in outside Deckhand. None until the user chose one.
     terminal: Option<String>,
+    columns: u8,
+    needs_setup: bool,
 }
 
 /// Changes the decks, and tells the window when that changed what it shows.
@@ -120,9 +126,11 @@ pub fn change<T>(app: &AppHandle, edit: impl FnOnce(&mut Decks) -> T) -> tauri::
     }
     let long = Nanos::from(decks.settings.long_work_minutes) * MINUTE;
     let standing = decks.real.standing((long > 0).then_some(long));
+    let remind = Nanos::from(decks.settings.reminder_minutes) * MINUTE;
+    let remind = (remind > 0).then_some(remind);
     let is_in_front = live.is_in_front.load(Ordering::Relaxed);
     // Carried out while locked too, so an alert is not taken back before it is sent.
-    mac::carry_out(&decks.alerts.update(&standing, now(), is_in_front));
+    mac::carry_out(&decks.alerts.update(&standing, now(), is_in_front, remind));
     let after = decks.snapshot();
     if after != before {
         app.emit(DECK_CHANGED, after)?;
@@ -278,7 +286,9 @@ fn restore(app: &AppHandle, folder: &Path) {
     if let Err(error) = missed::invite(folder) {
         eprintln!("Nothing will be written down while the app is closed: {error}");
     }
-    let mut deck = Deck::from_saved(saved.unwrap_or_default());
+    let saved = saved.unwrap_or_default();
+    let needs_setup = settings::needs_setup(folder, !saved.is_empty());
+    let mut deck = Deck::from_saved(saved);
     let is_complete = catch_up(folder, &mut deck);
     deck.settle(now(), is_complete, is_running);
     let saver = store.map(|store| {
@@ -288,7 +298,11 @@ fn restore(app: &AppHandle, folder: &Path) {
     log_failure(change(app, |decks| {
         decks.real = deck;
         decks.saver = saver;
+        decks.needs_setup = needs_setup;
     }));
+    if !needs_setup {
+        mac::ask();
+    }
     locate(app);
     forget_missed(folder);
     app.state::<Facts>().look();

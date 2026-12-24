@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
-/* Components use these names and never raw colors. Light or dark follows the Mac. */
+/* Components use these names and never raw colors. Light or dark follows the
+   window, which Rust sets to the choice in the settings. */
 :root {
   color-scheme: dark light;
 
@@ -89,14 +90,6 @@
   --text-small: var(--text-small);
   --radius-card: var(--card-radius);
   --radius-session: var(--session-radius);
-}
-
-:root[data-theme="light"] {
-  color-scheme: light;
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
 }
 
 body {

@@ -48,6 +48,7 @@ it("shows the counts for a mixed list", () => {
       onLeaveDemo={noop}
       panel={null}
       onToggle={noop}
+      onSettings={noop}
       startButton={null}
       workButton={null}
     />,
@@ -67,6 +68,7 @@ it("says “1 needs you” for exactly one, with zero for the rest", () => {
       onLeaveDemo={noop}
       panel={null}
       onToggle={noop}
+      onSettings={noop}
       startButton={null}
       workButton={null}
     />,
@@ -86,6 +88,7 @@ it("shows zero counts for an empty list", () => {
       onLeaveDemo={noop}
       panel={null}
       onToggle={noop}
+      onSettings={noop}
       startButton={null}
       workButton={null}
     />,
@@ -105,6 +108,7 @@ it("labels the data as demo only when it is demo mode", () => {
       onLeaveDemo={noop}
       panel={null}
       onToggle={noop}
+      onSettings={noop}
       startButton={null}
       workButton={null}
     />,
@@ -119,6 +123,7 @@ it("labels the data as demo only when it is demo mode", () => {
       onLeaveDemo={noop}
       panel={null}
       onToggle={noop}
+      onSettings={noop}
       startButton={null}
       workButton={null}
     />,
@@ -137,6 +142,7 @@ it("checks the current column count and reports a new choice", () => {
       onLeaveDemo={noop}
       panel={null}
       onToggle={noop}
+      onSettings={noop}
       startButton={null}
       workButton={null}
     />,
@@ -146,23 +152,24 @@ it("checks the current column count and reports a new choice", () => {
   expect(onColumnsChange).toHaveBeenCalledWith(4);
 });
 
-it("Settings is aria-disabled with a hint", () => {
+it("opens Settings, also in the demo", () => {
+  const onSettings = vi.fn();
   render(
     <Header
       sessions={[]}
-      isDemo={false}
+      isDemo
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={noop}
       panel={null}
       onToggle={noop}
+      onSettings={onSettings}
       startButton={null}
       workButton={null}
     />,
   );
-  const button = screen.getByRole("button", { name: "Settings" });
-  expect(button).toHaveAttribute("aria-disabled", "true");
-  expect(button).toHaveAttribute("title", "Coming in a later version");
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  expect(onSettings).toHaveBeenCalledOnce();
 });
 
 it("opens New agent, but not in the demo", () => {
@@ -176,6 +183,7 @@ it("opens New agent, but not in the demo", () => {
       onLeaveDemo={noop}
       panel="start"
       onToggle={onToggle}
+      onSettings={noop}
       startButton={null}
       workButton={null}
     />
@@ -219,6 +227,7 @@ it("offers to leave demo mode, only while it is on", () => {
       onLeaveDemo={onLeaveDemo}
       panel={null}
       onToggle={noop}
+      onSettings={noop}
       startButton={null}
       workButton={null}
     />
@@ -241,6 +250,7 @@ it("opens My work, but not in the demo", () => {
       onLeaveDemo={noop}
       panel={null}
       onToggle={onToggleWork}
+      onSettings={noop}
       startButton={null}
       workButton={null}
     />

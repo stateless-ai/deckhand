@@ -1,0 +1,235 @@
+//! What Deckhand works with, whether it is there, and what to type when it is
+//! not. Deckhand never installs anything by itself.
+
+use std::process::Command;
+
+use serde::Serialize;
+
+use super::{Late, SHELL_LIMIT, Tools, run, user_shell};
+use crate::github::ask::Trouble;
+
+/// Older ones do not know one of the events Deckhand asks for, and say so each
+/// time a session starts.
+const CLAUDE: [u32; 3] = [2, 1, 335];
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Installed {
+    id: &'static str,
+    is_found: bool,
+    about: Option<String>,
+    note: Option<String>,
+    command: Option<&'static str>,
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Versions {
+    claude: Option<String>,
+    codex: Option<String>,
+}
+
+/// Asks the agents in the user's shell, because they can be aliases there.
+pub fn versions(tools: &Tools) -> Versions {
+    if !tools.has_claude && !tools.has_codex {
+        return Versions::default();
+    }
+    let mut command = Command::new(user_shell());
+    command.args([
+        "-ilc",
+        "echo; echo \"deckhand:claude=$(claude --version </dev/null 2>/dev/null)\"; \
+         echo \"deckhand:codex=$(codex --version </dev/null 2>/dev/null)\"",
+    ]);
+    match run(command, &[], SHELL_LIMIT, Late::Stop) {
+        Ok(answer) => read_versions(&String::from_utf8_lossy(&answer.stdout)),
+        Err(error) => {
+            eprintln!("The agents did not say their versions: {error}");
+            Versions::default()
+        }
+    }
+}
+
+fn read_versions(answer: &str) -> Versions {
+    let of = |mark: &str| {
+        let said = answer.lines().find_map(|line| line.strip_prefix(mark))?;
+        let is_version = |word: &&str| numbers(word).is_some();
+        said.split_whitespace().find(is_version).map(str::to_owned)
+    };
+    Versions {
+        claude: of("deckhand:claude="),
+        codex: of("deckhand:codex="),
+    }
+}
+
+fn numbers(version: &str) -> Option<[u32; 3]> {
+    let mut parts = version.split('.').map(|part| {
+        let digits = part.split(|letter: char| !letter.is_ascii_digit()).next();
+        digits.and_then(|digits| digits.parse().ok())
+    });
+    Some([parts.next()??, parts.next()??, parts.next()??])
+}
+
+/// `account` is None without `gh`.
+pub fn list(
+    tools: &Tools,
+    versions: &Versions,
+    account: Option<Result<String, Trouble>>,
+) -> Vec<Installed> {
+    let version = |version: &Option<String>| version.as_ref().map(|it| format!("Version {it}"));
+    // The usual way to install the others.
+    let brewed = |note: &str| {
+        Some(if tools.has_brew {
+            note.to_owned()
+        } else {
+            format!("{note}. The command needs Homebrew, from brew.sh")
+        })
+    };
+    let path = |path: &Option<std::path::PathBuf>| {
+        path.as_ref()
+            .map(|path| path.to_string_lossy().into_owned())
+    };
+
+    let is_old = versions
+        .claude
+        .as_deref()
+        .and_then(numbers)
+        .is_some_and(|version| version < CLAUDE);
+    let (note, command) = match (tools.has_claude, is_old) {
+        (false, _) => (
+            Some("Without it there are no sessions to show"),
+            Some("curl -fsSL https://claude.ai/install.sh | bash"),
+        ),
+        (true, true) => (
+            Some("This version warns about Deckhand when a session starts. A newer one does not"),
+            Some("claude update"),
+        ),
+        (true, false) => (None, None),
+    };
+    let claude = Installed {
+        id: "claude",
+        is_found: tools.has_claude,
+        about: version(&versions.claude),
+        note: note.map(str::to_owned),
+        command,
+    };
+
+    let no_tmux = tools.tmux.is_none();
+    let tmux = Installed {
+        id: "tmux",
+        is_found: !no_tmux,
+        about: path(&tools.tmux),
+        note: brewed("Without it no agent can start in Deckhand").filter(|_| no_tmux),
+        command: no_tmux.then_some("brew install tmux"),
+    };
+
+    let no_git = tools.git.is_none();
+    let git = Installed {
+        id: "git",
+        is_found: !no_git,
+        about: path(&tools.git),
+        note: no_git.then(|| "Without it cards show no branch and no unsaved work".to_owned()),
+        command: no_git.then_some("xcode-select --install"),
+    };
+
+    let (about, note, command) = match account {
+        None => (
+            None,
+            brewed("Without it there are no pull requests and issues, and My work is empty"),
+            Some("brew install gh"),
+        ),
+        Some(Ok(account)) => (Some(format!("Signed in as {account}")), None, None),
+        Some(Err(Trouble::SignedOut)) => (
+            path(&tools.gh),
+            Some("Nobody is signed in yet".to_owned()),
+            Some("gh auth login"),
+        ),
+        Some(Err(_)) => (
+            path(&tools.gh),
+            Some("GitHub does not answer right now".to_owned()),
+            None,
+        ),
+    };
+    let gh = Installed {
+        id: "gh",
+        is_found: tools.gh.is_some(),
+        about,
+        note,
+        command,
+    };
+
+    let no_codex = !tools.has_codex;
+    let codex = Installed {
+        id: "codex",
+        is_found: !no_codex,
+        about: version(&versions.codex),
+        note: brewed("You only need it if you use Codex").filter(|_| no_codex),
+        command: no_codex.then_some("brew install --cask codex"),
+    };
+    vec![claude, tmux, git, gh, codex]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn versions(claude: &str) -> Versions {
+        read_versions(&format!(
+            "Welcome!\n\ndeckhand:claude={claude}\ndeckhand:codex=codex-cli 0.150.0-beta.1\n"
+        ))
+    }
+
+    fn all() -> Tools {
+        Tools {
+            git: Some("/usr/bin/git".into()),
+            gh: Some("/b/gh".into()),
+            tmux: Some("/b/tmux".into()),
+            has_claude: true,
+            has_codex: true,
+            has_brew: true,
+            path: None,
+        }
+    }
+
+    #[test]
+    fn it_reads_versions_among_other_words() {
+        let found = versions("2.1.358 (Claude Code)");
+        assert_eq!(found.claude.as_deref(), Some("2.1.358"));
+        assert_eq!(found.codex.as_deref(), Some("0.150.0-beta.1"));
+        assert_eq!(versions("").claude, None);
+        assert_eq!(read_versions("nothing"), Versions::default());
+    }
+
+    #[test]
+    fn all_is_well_when_everything_is_there() {
+        let list = list(&all(), &versions("2.1.335"), Some(Ok("sam".into())));
+        assert_eq!(list.len(), 5);
+        for tool in &list {
+            assert!(tool.is_found && tool.note.is_none() && tool.command.is_none());
+            assert!(tool.about.is_some(), "{tool:?}");
+        }
+        assert_eq!(list[3].about.as_deref(), Some("Signed in as sam"));
+    }
+
+    #[test]
+    fn it_says_what_is_missing_and_what_to_type() {
+        let none = list(&Tools::default(), &Versions::default(), None);
+        for tool in &none {
+            assert!(!tool.is_found && tool.about.is_none());
+            assert!(tool.note.is_some() && tool.command.is_some(), "{tool:?}");
+        }
+        let needs_brew = |tool: &Installed| tool.note.as_ref().unwrap().contains("brew.sh");
+        assert_eq!(
+            none.iter().map(needs_brew).collect::<Vec<_>>(),
+            [false, true, false, true, true]
+        );
+
+        let old = list(&all(), &versions("2.1.99"), Some(Err(Trouble::SignedOut)));
+        assert_eq!(old[0].command, Some("claude update"));
+        assert_eq!(old[3].command, Some("gh auth login"));
+        let offline = list(&all(), &versions("3.0.0"), Some(Err(Trouble::Offline)));
+        assert_eq!(offline[0].note, None);
+        assert_eq!(
+            (offline[3].command, offline[3].note.is_some()),
+            (None, true)
+        );
+    }
+}

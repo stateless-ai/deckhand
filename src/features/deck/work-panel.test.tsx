@@ -45,6 +45,9 @@ afterEach(cleanup);
 function open() {
   render(
     <Deck
+      columns={4}
+      onColumnsChange={() => {}}
+      onSettings={() => {}}
       sessions={sessions}
       isDemo={false}
       onClose={noop}

@@ -27,6 +27,13 @@ pub fn run() {
         .manage(live::LiveDeck::default())
         .manage(terminal::Terminals::default())
         .manage(details::Details::default())
+        .manage(settings::commands::Watch::default())
+        .menu(menu)
+        .on_menu_event(|app, event| {
+            if event.id() == settings::commands::LABEL {
+                live::log_failure(settings::commands::show(app));
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             live::get_deck,
             live::start_demo,
@@ -40,7 +47,6 @@ pub fn run() {
             details::get_step,
             agents::commands::get_start_options,
             agents::commands::choose_folder,
-            agents::commands::add_repo_folder,
             agents::commands::clone_repo,
             agents::commands::start_agent,
             agents::commands::get_start_form,
@@ -51,6 +57,18 @@ pub fn run() {
             agents::bring_in::get_bring_in,
             agents::bring_in::bring_in,
             agents::bring_in::show_in_old_tab,
+            settings::commands::open_settings,
+            settings::commands::watch_settings,
+            settings::commands::change_setting,
+            settings::commands::adopt_theme,
+            settings::commands::get_repo_folders,
+            settings::commands::add_repo_folder,
+            settings::commands::remove_repo_folder,
+            settings::commands::get_tools,
+            settings::commands::open_settings_file,
+            settings::commands::show_setup,
+            settings::commands::finish_setup,
+            settings::commands::ask_for_alerts,
             places::commands::go_to_session,
             places::commands::get_terminals,
             places::commands::pop_out,
@@ -65,6 +83,10 @@ pub fn run() {
                 .get_webview_window(DECK)
                 .ok_or("tauri.conf.json defines no main window")?;
             window.set_title(&app.package_info().name)?;
+            // Before the page is drawn, so it never flashes the wrong colors.
+            if let Err(problem) = live::facts::settings(app.handle()) {
+                eprintln!("The settings are not used: {problem}");
+            }
             live::start_alerts(app.handle());
             live::facts::start(app.handle());
             agents::start(app.handle());
@@ -87,6 +109,9 @@ pub fn run() {
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {
                 window.state::<details::Details>().forget(window.label());
+                window
+                    .state::<settings::commands::Watch>()
+                    .stop(window.label());
                 // The other windows belong to the deck.
                 if window.label() == DECK {
                     window.app_handle().exit(0);
@@ -111,6 +136,22 @@ pub fn run() {
                 live::finish(app);
             }
         });
+}
+
+/// The usual menu, with Settings where Mac apps have it.
+fn menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+    let menu = Menu::default(app)?;
+    let items = menu.items()?;
+    if let Some(own) = items.first().and_then(|item| item.as_submenu()) {
+        let keys = Some("CmdOrCtrl+,");
+        let id = settings::commands::LABEL;
+        let item = MenuItem::with_id(app, id, "Settings…", true, keys)?;
+        // After "About" and its line.
+        own.insert(&item, 2)?;
+        own.insert(&PredefinedMenuItem::separator(app)?, 3)?;
+    }
+    Ok(menu)
 }
 
 #[cfg(test)]

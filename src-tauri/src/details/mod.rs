@@ -233,7 +233,7 @@ pub fn open_details(app: AppHandle, card: String) -> Result<(), String> {
     Ok(())
 }
 
-fn is_own_page(url: &Url) -> bool {
+pub fn is_own_page(url: &Url) -> bool {
     url.scheme() == "tauri" || (cfg!(dev) && url.host_str() == Some("localhost"))
 }
 

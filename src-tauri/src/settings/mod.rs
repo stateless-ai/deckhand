@@ -1,12 +1,15 @@
-//! The user's `settings.json` in the data folder. The Settings window comes in
-//! slice 12. Until then only the repos folders are written.
+//! The user's `settings.json` in the data folder. It is changed by the Settings
+//! window and by hand.
 
-use std::fs;
-use std::io::ErrorKind;
-use std::path::Path;
+pub mod commands;
 
-use serde::Deserialize;
-use serde_json::Value;
+use std::fs::{self, OpenOptions};
+use std::io::{ErrorKind, Write};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 use crate::connect::file;
 use crate::connect::problem::Problem;
@@ -16,9 +19,22 @@ use crate::places::terminals::Choice;
 const FILE: &str = "settings.json";
 const NUMBER: &str = "<number>";
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Look {
+    /// As the Mac.
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
+    pub theme: Look,
+    /// How many cards are beside each other.
+    pub columns: u8,
     /// Accounts whose reviews do not count as a person's. Accounts that GitHub
     /// itself calls bots never count.
     pub review_bots: Vec<String>,
@@ -28,6 +44,8 @@ pub struct Settings {
     pub hide: Vec<String>,
     /// How long an agent works before its end is worth an alert. 0 is never.
     pub long_work_minutes: u32,
+    /// After how long an agent that waits is worth another alert. 0 is never.
+    pub reminder_minutes: u32,
     /// Folders that hold repos, or are one. `~` works.
     pub repo_folders: Vec<String>,
     /// Whose repo is meant when only its name is typed. Otherwise the user's.
@@ -38,30 +56,34 @@ pub struct Settings {
     pub terminal: Option<Choice>,
     /// For `custom`: any program, with `{command}` where the agent goes.
     pub terminal_command: Option<String>,
+    /// False while the first steps are not finished. Missing in files from
+    /// before there were any.
+    pub setup_done: Option<bool>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            theme: Look::System,
+            columns: 4,
             review_bots: Vec::new(),
             issue_branch: format!("issue-{NUMBER}"),
             hide: Vec::new(),
             long_work_minutes: 10,
+            reminder_minutes: 0,
             repo_folders: Vec::new(),
             github_owner: None,
             issue_prompt: "Implement this GitHub issue: {url}".to_owned(),
             pull_request_prompt: "Continue the work on this pull request: {url}".to_owned(),
             terminal: None,
             terminal_command: None,
+            setup_done: None,
         }
     }
 }
 
-/// Only what is checked by hand.
-#[derive(Deserialize)]
-struct Named {
-    terminal: Option<String>,
-}
+/// A field that cannot be used, and why, to go on after its name.
+type Mistake = (&'static str, String);
 
 /// The settings, or why they cannot be used, to end a sentence with.
 pub fn read(folder: &Path) -> Result<Settings, String> {
@@ -75,62 +97,139 @@ pub fn read(folder: &Path) -> Result<Settings, String> {
         format!("{FILE} has a mistake in line {line}, column {column}")
     };
     // First, because a list of what is possible helps more than a line.
-    let named: Named = serde_json::from_str(&text).map_err(mistake)?;
-    let is_known = |name: &str| Choice::read(name).is_some();
-    if named.terminal.is_some_and(|name| !is_known(&name)) {
-        let text = "has to be ghostty, terminal or custom";
-        return Err(format!("terminal in {FILE} {text}"));
-    }
+    let raw: Value = serde_json::from_str(&text).map_err(mistake)?;
+    let in_file = |(key, why): Mistake| format!("{key} in {FILE} {why}");
+    check_words(&raw).map_err(in_file)?;
     let settings: Settings = serde_json::from_str(&text).map_err(mistake)?;
+    check(&settings).map_err(in_file)?;
+    Ok(settings)
+}
+
+/// Fields where only some words are possible.
+fn check_words(settings: &Value) -> Result<(), Mistake> {
+    let word = |key: &str| settings.get(key).and_then(Value::as_str);
+    if word("terminal").is_some_and(|name| Choice::read(name).is_none()) {
+        return Err((
+            "terminal",
+            "has to be ghostty, terminal, iterm or custom".into(),
+        ));
+    }
+    if word("theme").is_some_and(|name| !["system", "light", "dark"].contains(&name)) {
+        return Err(("theme", "has to be system, light or dark".into()));
+    }
+    Ok(())
+}
+
+fn check(settings: &Settings) -> Result<(), Mistake> {
     match &settings.terminal_command {
         Some(command) => custom::words(command)
             .map(|_| ())
-            .map_err(|why| format!("terminalCommand in {FILE} cannot be used: {why}"))?,
+            .map_err(|why| ("terminalCommand", format!("cannot be used: {why}")))?,
         None if settings.terminal == Some(Choice::Custom) => {
-            return Err(format!(
-                "terminal in {FILE} is custom, and terminalCommand is missing"
-            ));
+            let why = "is missing, and it is the terminal that was chosen";
+            return Err(("terminalCommand", why.into()));
         }
         None => {}
     }
     if !settings.issue_branch.contains(NUMBER) {
-        return Err(format!("issueBranch in {FILE} needs {NUMBER} in it"));
+        return Err(("issueBranch", format!("needs {NUMBER} in it")));
     }
-    Ok(settings)
+    if !(2..=4).contains(&settings.columns) {
+        return Err(("columns", "has to be 2, 3 or 4".into()));
+    }
+    Ok(())
 }
 
-/// Adds a folder that holds repos. Everything else in the file is kept, and a
-/// file with a mistake in it is not touched.
-pub fn add_repo_folder(folder: &Path, added: &str) -> Result<(), String> {
-    const KEY: &str = "repoFolders";
-    file::change(&folder.join(FILE), |settings| {
-        let mut settings = settings.clone();
-        let entries = settings.as_object_mut().ok_or(Problem::OddSettings)?;
-        let folders = entries
-            .entry(KEY)
-            .or_insert_with(|| Value::Array(Vec::new()));
-        let folders = folders.as_array_mut().ok_or(Problem::OddSettings)?;
-        if folders.iter().any(|known| known.as_str() == Some(added)) {
-            return Ok(None);
+/// Saves one field, or takes it out with null. Everything else in the file is
+/// kept. The error says why nothing was saved.
+pub fn save(folder: &Path, key: &str, value: &Value) -> Result<(), String> {
+    edit(folder, |entries| {
+        if value.is_null() {
+            entries.remove(key);
+        } else {
+            entries.insert(key.to_owned(), value.clone());
         }
-        folders.push(added.into());
-        Ok(Some(settings))
-    })
-    .map_err(|problem| match problem {
-        Problem::OddSettings => format!("{KEY} in {FILE} is not a list"),
-        problem => problem.text(FILE),
+        let edited = Value::Object(entries.clone());
+        let named = |(wrong, why): Mistake| {
+            Problem::Unusable(if wrong == key {
+                format!("This {why}")
+            } else {
+                format!("{wrong} in {FILE} {why}")
+            })
+        };
+        check_words(&edited).map_err(named)?;
+        let settings: Settings = serde_json::from_value(edited)
+            .map_err(|error| Problem::Unusable(format!("{FILE} cannot be used: {error}")))?;
+        check(&settings).map_err(named)
     })
 }
 
-/// Makes this the terminal agents open in. Everything else in the file is kept.
-pub fn set_terminal(folder: &Path, terminal: Choice) -> Result<(), String> {
-    file::change(&folder.join(FILE), |settings| {
-        let mut settings = settings.clone();
-        let entries = settings.as_object_mut().ok_or(Problem::OddSettings)?;
-        entries.insert("terminal".to_owned(), terminal.key().into());
-        Ok(Some(settings))
+/// Adds a folder that holds repos.
+pub fn add_repo_folder(folder: &Path, added: &str) -> Result<(), String> {
+    edit(folder, |entries| {
+        let folders = repo_folders(entries)?;
+        if !folders.iter().any(|known| known.as_str() == Some(added)) {
+            folders.push(added.into());
+        }
+        Ok(())
+    })
+}
+
+/// Takes one out again. The folder itself stays.
+pub fn remove_repo_folder(folder: &Path, removed: &str) -> Result<(), String> {
+    edit(folder, |entries| {
+        repo_folders(entries)?.retain(|known| known.as_str() != Some(removed));
+        Ok(())
+    })
+}
+
+fn repo_folders(entries: &mut Map<String, Value>) -> Result<&mut Vec<Value>, Problem> {
+    const KEY: &str = "repoFolders";
+    let folders = entries
+        .entry(KEY)
+        .or_insert_with(|| Value::Array(Vec::new()));
+    let no_list = || Problem::Unusable(format!("{KEY} in {FILE} is not a list"));
+    folders.as_array_mut().ok_or_else(no_list)
+}
+
+/// Changes the file, one change at a time. A file with a mistake in it is not
+/// touched.
+fn edit(
+    folder: &Path,
+    mut edit: impl FnMut(&mut Map<String, Value>) -> Result<(), Problem>,
+) -> Result<(), String> {
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let _guard = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+    file::change_own(&folder.join(FILE), |settings| {
+        let mut entries = settings.as_object().cloned().ok_or_else(|| {
+            Problem::Unusable(format!("{FILE} has to begin with {{ and end with }}"))
+        })?;
+        edit(&mut entries)?;
+        let edited = Value::Object(entries);
+        Ok((edited != *settings).then_some(edited))
     })
     .map_err(|problem| problem.text(FILE))
+}
+
+/// Whether the first steps should be shown. Nobody who used Deckhand before
+/// sees them.
+pub fn needs_setup(folder: &Path, has_cards: bool) -> bool {
+    if !folder.join(FILE).exists() {
+        return !has_cards;
+    }
+    read(folder).is_ok_and(|settings| settings.setup_done == Some(false))
+}
+
+/// The settings file. There is one afterwards, so that it can be opened.
+pub fn file(folder: &Path) -> Result<PathBuf, String> {
+    let path = folder.join(FILE);
+    match OpenOptions::new().write(true).create_new(true).open(&path) {
+        Ok(mut file) => file.write_all(b"{\n}\n"),
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(()),
+        Err(error) => Err(error),
+    }
+    .map_err(|error| format!("{FILE} could not be created ({error})"))?;
+    Ok(path)
 }
 
 impl Settings {
@@ -257,8 +356,14 @@ mod tests {
         let some = from(text).expect("valid");
         assert_eq!(some.name_of(Choice::Custom), "kitty");
         for (text, part) in [
-            (r#"{ "terminal": "iterm" }"#, "ghostty, terminal or custom"),
-            (r#"{ "terminal": "custom" }"#, "terminalCommand is missing"),
+            (
+                r#"{ "terminal": "kitty" }"#,
+                "ghostty, terminal, iterm or custom",
+            ),
+            (
+                r#"{ "terminal": "custom" }"#,
+                "terminalCommand in settings.json is missing",
+            ),
             (
                 r#"{ "terminalCommand": "kitty" }"#,
                 "{command} exactly once",
@@ -275,11 +380,98 @@ mod tests {
         fs::create_dir_all(&folder).expect("a folder");
         let file = folder.join(FILE);
         fs::write(&file, r#"{ "later": 1, "terminal": "ghostty" }"#).expect("written");
-        assert_eq!(set_terminal(&folder, Choice::Terminal), Ok(()));
+        assert_eq!(save(&folder, "terminal", &"terminal".into()), Ok(()));
         let text = fs::read_to_string(&file).expect("readable");
         assert!(text.contains("\"later\": 1"), "{text}");
         let read = read(&folder).expect("valid");
         assert_eq!(read.terminal, Some(Choice::Terminal));
+        fs::remove_dir_all(folder).expect("removed");
+    }
+
+    #[test]
+    fn a_change_is_only_saved_when_it_can_be_used() {
+        let folder = std::env::temp_dir().join(format!("dset-save-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("a folder");
+        let file = folder.join(FILE);
+        let text = || fs::read_to_string(&file).expect("readable");
+        fs::write(&file, r#"{ "later": 1 }"#).expect("written");
+        let set = |key: &str, value: Value| save(&folder, key, &value);
+
+        assert_eq!(set("columns", 3.into()), Ok(()));
+        assert_eq!(set("theme", "dark".into()), Ok(()));
+        assert_eq!(set("terminalCommand", "kitty {command}".into()), Ok(()));
+        assert_eq!(set("terminal", "custom".into()), Ok(()));
+        let saved = read(&folder).expect("valid");
+        assert_eq!((saved.columns, saved.theme), (3, Look::Dark));
+        assert!(text().contains("\"later\": 1"));
+
+        let before = text();
+        for (key, value, why) in [
+            ("columns", 9.into(), "This has to be 2, 3 or 4"),
+            ("columns", "x".into(), "cannot be used"),
+            ("theme", "pink".into(), "This has to be system"),
+            ("issueBranch", "issue".into(), "This needs <number>"),
+            ("terminalCommand", "kitty".into(), "This cannot be used"),
+            ("terminalCommand", Value::Null, "This is missing"),
+            ("reminderMinutes", (-1).into(), "cannot be used"),
+        ] {
+            let problem = set(key, value).expect_err("not possible");
+            assert!(problem.contains(why), "{problem}");
+            assert_eq!(text(), before);
+        }
+
+        // Null takes a field out, and then the default counts.
+        assert_eq!(set("columns", Value::Null), Ok(()));
+        assert!(!text().contains("columns"));
+        // Deckhand's own file needs no backup for each letter typed.
+        assert_eq!(fs::read_dir(&folder).expect("a folder").count(), 1);
+
+        fs::write(&file, r#"{ "issueBranch": "x" }"#).expect("written");
+        let problem = set("columns", 2.into()).expect_err("another mistake");
+        assert!(problem.starts_with("issueBranch in"), "{problem}");
+        fs::remove_dir_all(folder).expect("removed");
+    }
+
+    #[test]
+    fn changes_at_the_same_time_are_all_kept() {
+        let folder = std::env::temp_dir().join(format!("dset-many-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("a folder");
+        std::thread::scope(|scope| {
+            for number in 0..12 {
+                let folder = &folder;
+                scope.spawn(move || {
+                    assert_eq!(add_repo_folder(folder, &format!("/{number}")), Ok(()));
+                    assert_eq!(save(folder, &format!("x{number}"), &number.into()), Ok(()));
+                });
+            }
+        });
+        assert_eq!(read(&folder).expect("valid").repo_folders.len(), 12);
+        assert_eq!(remove_repo_folder(&folder, "/3"), Ok(()));
+        assert_eq!(read(&folder).expect("valid").repo_folders.len(), 11);
+        let text = fs::read_to_string(folder.join(FILE)).expect("readable");
+        assert_eq!(text.matches("\"x").count(), 12);
+        fs::remove_dir_all(folder).expect("removed");
+    }
+
+    #[test]
+    fn the_first_steps_are_for_new_users_only() {
+        let folder = std::env::temp_dir().join(format!("dset-new-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("a folder");
+        assert!(needs_setup(&folder, false));
+        assert!(!needs_setup(&folder, true));
+        for (text, expected) in [
+            ("{}", false),
+            (r#"{ "setupDone": false }"#, true),
+            (r#"{ "setupDone": true }"#, false),
+            ("{ oops", false),
+        ] {
+            fs::write(folder.join(FILE), text).expect("written");
+            assert_eq!(needs_setup(&folder, false), expected, "{text}");
+        }
+        assert!(file(&folder).is_ok());
+        let text = fs::read_to_string(folder.join(FILE)).expect("readable");
+        assert_eq!(text, "{ oops");
         fs::remove_dir_all(folder).expect("removed");
     }
 
