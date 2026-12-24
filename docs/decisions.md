@@ -87,7 +87,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 
 ## Session details (slice 11)
 
-- A click on a card's title or Enter opens the conversation in a window of its own. It only reads. No extra icon on the card.
+- A click on a card's title or Enter opens the conversation in a window of its own. It only reads. A small arrow after the title shows that it can be clicked, since slice 13.
 - Prompts and replies in full, each step as one line that opens with a click.
 - Windows have only the rights they need: the details window may read its own conversation and open links, nothing else.
 - Closing the deck closes these windows and quits.
