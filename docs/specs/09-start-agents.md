@@ -1,6 +1,6 @@
 # Slice 9: start agents, work with them in the card, resume
 
-Status: waiting for approval
+Status: approved 2026-12-24, with changes by the owner: all cards are the same size and fill the window, and tmux comes with the setup script
 
 So far Deckhand only watches. After this slice it starts agents too. They run inside their card, in a real terminal, and go on when Deckhand is closed.
 

@@ -80,20 +80,31 @@ export function Card(props: {
         </span>
       </div>
 
-      <h2 className="mt-2 truncate font-semibold text-title" title={path}>
+      <h2
+        className="mt-2 shrink-0 truncate font-semibold text-title"
+        title={path}
+      >
         {title}
       </h2>
-      <div className="truncate text-small text-ink-soft">{folder}</div>
+      {/* The path is on the title, so small cards can do without this line. */}
+      <div className="shrink-0 truncate text-small text-ink-soft [@container(max-height:13rem)]:hidden">
+        {folder}
+      </div>
 
       {reason !== null && (
-        <p className={`mt-1 truncate text-body ${reasonColor}`}>{reason}</p>
+        <p className={`mt-1 shrink-0 truncate text-body ${reasonColor}`}>
+          {reason}
+        </p>
       )}
 
       <div
         className={`mt-2 min-h-0 flex-1 overflow-hidden ${dimmed ? "opacity-75" : ""}`}
       >
         {message !== null ? (
-          <div dir="auto" className={`${clamp} break-words text-body`}>
+          <div
+            dir="auto"
+            className={`${clamp} max-h-[round(down,100%,1lh)] break-words text-body`}
+          >
             {message}
           </div>
         ) : (
@@ -104,12 +115,12 @@ export function Card(props: {
       </div>
 
       {subagents.length > 0 && (
-        <div className="mt-2 max-h-1/2 shrink-0 overflow-y-auto">
+        <div className="mt-2 max-h-1/2 shrink-0 overflow-y-auto [@container(max-height:13rem)]:max-h-10">
           <SubagentList subagents={subagents} />
         </div>
       )}
 
-      <div className="mt-2 flex min-w-0 items-center gap-2">
+      <div className="mt-2 flex min-w-0 shrink-0 items-center gap-2">
         <Chips
           pullRequest={pullRequest}
           branch={branch}

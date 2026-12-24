@@ -10,25 +10,13 @@ import { DetailsContext } from "../../components/HoverLink";
 import type { Session } from "../../lib/session";
 import { MyWork } from "../my-work/MyWork";
 import { Card } from "./card/Card";
+import { gridStyle, useCardGrid } from "./card-grid";
 import { EmptyState } from "./EmptyState";
 import { type ColumnCount, Header } from "./Header";
 import { isArrowKey, nextIndex } from "./navigation";
 import { useDeckOrder } from "./use-deck-order";
 import { usePointerHold } from "./use-pointer-hold";
 import { useSlide } from "./use-slide";
-
-// The chosen number is the most that is shown. Narrow windows get fewer. Four
-// must fit the size the window opens at, or the switch looks broken.
-const columnClasses: Record<ColumnCount, string> = {
-  2: "grid-cols-1 min-[600px]:grid-cols-2",
-  3: "grid-cols-1 min-[600px]:grid-cols-2 min-[860px]:grid-cols-3",
-  4: "grid-cols-1 min-[600px]:grid-cols-2 min-[860px]:grid-cols-3 min-[1120px]:grid-cols-4",
-};
-
-function shownColumns(list: HTMLElement): number {
-  const tracks = getComputedStyle(list).gridTemplateColumns;
-  return Math.max(1, tracks.split(" ").filter(Boolean).length);
-}
 
 export function Deck({
   sessions,
@@ -48,10 +36,11 @@ export function Deck({
   onTryDemo: () => void;
   onLeaveDemo: () => void;
 }) {
-  const [columns, setColumns] = useState<ColumnCount>(3);
+  const [mostColumns, setMostColumns] = useState<ColumnCount>(3);
   const pointer = usePointerHold();
   const [focusInside, setFocusInside] = useState(false);
   const [current, setCurrent] = useState<string | null>(null);
+  const room = useRef<HTMLElement>(null);
   const list = useRef<HTMLUListElement>(null);
 
   // Open details point at a card, so that card must not move away.
@@ -65,6 +54,7 @@ export function Deck({
     sessions,
     pointer.held || focusInside || openDetails > 0,
   );
+  const grid = useCardGrid(room, cards.length, mostColumns);
   useSlide(list, cards.map(({ id }) => id).join("\n"));
 
   const [isWorkOpen, setWorkOpen] = useState(false);
@@ -126,12 +116,7 @@ export function Deck({
     if (event.target !== event.currentTarget || !isArrowKey(event.key)) return;
     event.preventDefault();
     if (!list.current) return;
-    const next = nextIndex(
-      event.key,
-      index,
-      cards.length,
-      shownColumns(list.current),
-    );
+    const next = nextIndex(event.key, index, cards.length, grid.columns);
     const card = list.current.children[next];
     if (card instanceof HTMLElement) card.focus();
   }
@@ -157,8 +142,8 @@ export function Deck({
         sessions={sessions}
         isDemo={isDemo}
         onLeaveDemo={onLeaveDemo}
-        columns={columns}
-        onColumnsChange={setColumns}
+        columns={mostColumns}
+        onColumnsChange={setMostColumns}
         isWorkOpen={isWorkOpen}
         onToggleWork={() => setWorkOpen((open) => !open)}
         workButton={workButton}
@@ -182,6 +167,7 @@ export function Deck({
       {/* These sit on main, not the list, because the list goes away when the
           last card closes and would never report that the pointer left. */}
       <main
+        ref={room}
         className="min-h-0 flex-1 overflow-y-auto p-(--deck-gap)"
         onPointerMove={pointer.hold}
         onPointerLeave={pointer.release}
@@ -198,13 +184,15 @@ export function Deck({
             <ul
               ref={list}
               aria-label="Sessions"
-              className={`grid auto-rows-(--card-height) gap-(--deck-gap) ${columnClasses[columns]}`}
+              // All cards are the same size and fill the window together.
+              className="grid gap-(--deck-gap)"
+              style={gridStyle(grid)}
             >
               {cards.map((session, index) => (
                 <li
                   key={session.id}
                   data-id={session.id}
-                  className="min-w-0 rounded-session"
+                  className="min-w-0 rounded-session [container-type:size]"
                   tabIndex={index === currentIndex ? 0 : -1}
                   onFocus={() => setCurrent(session.id)}
                   onKeyDown={(event) => onKeyDown(event, index)}
