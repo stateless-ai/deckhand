@@ -76,3 +76,24 @@ New dependency: `objc2-user-notifications`. `objc2`, `objc2-foundation` and `blo
 
 - One alert each time an agent needs the user, also when it ends on a question. None when it does not, and never two from Deckhand for the same request
 - All tests and checks pass, and the owner has seen a real alert
+
+## Result, 2026-12-24
+
+Built, and all checks pass. **No real alert has been seen yet:** macOS only shows one after somebody clicks "Allow" on the Mac itself.
+
+- Every rule above has a test with made-up cards and times
+- The line above the cards was looked at in dark, light, narrow and without sessions, in the built page with made-up answers from the Rust side. It goes away once alerts are allowed, and says so when macOS refuses
+- In the same page, a clicked alert scrolled to a card that was out of sight
+- The finished app starts and is signed in the way macOS accepts
+- Claude desktop calls itself `claude-desktop` in `CLAUDE_CODE_ENTRYPOINT`
+
+Still to try, once alerts are allowed
+
+- A real alert for a permission request and for a question, the click, and the alert leaving Notification Center after the answer
+- Whether macOS asks again after a new build, because the signature changes each time
+
+Known limits
+
+- Closing the window quits Deckhand, and then there are no alerts. Read in the code, not tried. Hiding or minimising it is fine
+- "3 agents need you" keeps its text until all of them are answered
+- macOS refuses alerts from a copy of the app in a temporary folder
