@@ -1,0 +1,144 @@
+[
+  {
+    "ms": 0,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SessionStart",
+      "model": "claude-haiku-5-5",
+      "source": "startup",
+      "session_id": "session-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 1879,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 2776,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PreToolUse",
+      "model": "claude-sonnet-5-6",
+      "tool_name": "ToolSearch",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "tool_use_id": "tool_use-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-1"
+      }
+    }
+  },
+  {
+    "ms": 2799,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PostToolUse",
+      "model": "claude-sonnet-5-6",
+      "tool_name": "ToolSearch",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "tool_use_id": "tool_use-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-1"
+      }
+    }
+  },
+  {
+    "ms": 3566,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PreToolUse",
+      "model": "claude-sonnet-5-6",
+      "tool_name": "Write",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "tool_use_id": "tool_use-2",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-2",
+        "file_path": "/Users/demo/project/file-1.txt"
+      }
+    }
+  },
+  {
+    "ms": 3590,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PostToolUse",
+      "model": "claude-sonnet-5-6",
+      "tool_name": "Write",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "tool_use_id": "tool_use-2",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-2",
+        "file_path": "/Users/demo/project/file-1.txt"
+      }
+    }
+  },
+  {
+    "ms": 4217,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PreToolUse",
+      "model": "claude-sonnet-5-6",
+      "tool_name": "ExitPlanMode",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "tool_use_id": "tool_use-3",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-3"
+      }
+    }
+  },
+  {
+    "ms": 4251,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PermissionRequest",
+      "model": "claude-sonnet-5-6",
+      "tool_name": "ExitPlanMode",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-3"
+      }
+    }
+  },
+  {
+    "ms": 6743,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "Interrupt",
+      "model": "claude-sonnet-5-6",
+      "source": "user",
+      "reason": "permission_denied",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 8452,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SessionEnd",
+      "reason": "prompt_input_exit",
+      "session_id": "session-1",
+      "prompt_id": "prompt-2",
+      "cwd": "/Users/demo/project"
+    }
+  }
+]

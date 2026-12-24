@@ -1,0 +1,11 @@
+[package]
+name = "deckhand-process"
+version = "0.1.0"
+description = "Asks macOS about running processes"
+license = "MIT"
+edition = "2024"
+publish = false
+
+[dependencies]
+deckhand-protocol = { path = "../protocol" }
+libc = "0.2"

@@ -96,6 +96,35 @@ impl Deck {
             .any(|ended| ended.process == Some(process) && ended.had_card)
     }
 
+    /// Every session where one command waits for permission, with its process and
+    /// when it asked.
+    pub fn waiting_commands(&self) -> Vec<(String, Process, Nanos)> {
+        self.sessions
+            .values()
+            .filter_map(|session| {
+                Some((
+                    session.id.clone(),
+                    session.process?,
+                    session.waiting_command()?,
+                ))
+            })
+            .collect()
+    }
+
+    /// The command that asked at `asked` was seen starting at `started`.
+    pub fn approve(&mut self, id: &str, asked: Nanos, started: Nanos) {
+        let Some(session) = self.sessions.remove(id) else {
+            return;
+        };
+        // The answer may have arrived while the processes were looked at.
+        let session = if session.waiting_command() == Some(asked) {
+            machine::approve(session, started)
+        } else {
+            session
+        };
+        self.sessions.insert(id.to_owned(), session);
+    }
+
     pub fn tick(&mut self, now: Nanos) {
         self.sessions = std::mem::take(&mut self.sessions)
             .into_iter()

@@ -1,0 +1,94 @@
+[
+  {
+    "ms": 0,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SessionStart",
+      "model": "claude-haiku-5-5",
+      "source": "startup",
+      "session_id": "session-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 1910,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 2835,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PreToolUse",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "tool_use_id": "tool_use-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-1"
+      }
+    }
+  },
+  {
+    "ms": 2859,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PermissionRequest",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-1"
+      }
+    }
+  },
+  {
+    "ms": 16755,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PostToolUse",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "tool_use_id": "tool_use-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-1"
+      }
+    }
+  },
+  {
+    "ms": 17586,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "Stop",
+      "model": "claude-haiku-5-5",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project",
+      "last_assistant_message": "Done.",
+      "background_tasks": []
+    }
+  },
+  {
+    "ms": 19129,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SessionEnd",
+      "reason": "prompt_input_exit",
+      "session_id": "session-1",
+      "prompt_id": "prompt-2",
+      "cwd": "/Users/demo/project"
+    }
+  }
+]

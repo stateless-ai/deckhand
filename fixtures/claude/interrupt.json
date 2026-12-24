@@ -1,0 +1,47 @@
+[
+  {
+    "ms": 0,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SessionStart",
+      "model": "claude-haiku-5-5",
+      "source": "startup",
+      "session_id": "session-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 1876,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 5553,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "Interrupt",
+      "model": "claude-haiku-5-5",
+      "source": "user",
+      "reason": "stop",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 8288,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SessionEnd",
+      "reason": "prompt_input_exit",
+      "session_id": "session-1",
+      "prompt_id": "prompt-2",
+      "cwd": "/Users/demo/project"
+    }
+  }
+]

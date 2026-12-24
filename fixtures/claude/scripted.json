@@ -1,0 +1,46 @@
+[
+  {
+    "ms": 0,
+    "entrypoint": "sdk-cli",
+    "input": {
+      "hook_event_name": "SessionStart",
+      "source": "startup",
+      "session_id": "session-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 33,
+    "entrypoint": "sdk-cli",
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 983,
+    "entrypoint": "sdk-cli",
+    "input": {
+      "hook_event_name": "Stop",
+      "model": "claude-haiku-5-5",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project",
+      "last_assistant_message": "Done.",
+      "background_tasks": []
+    }
+  },
+  {
+    "ms": 1003,
+    "entrypoint": "sdk-cli",
+    "input": {
+      "hook_event_name": "SessionEnd",
+      "reason": "other",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project"
+    }
+  }
+]

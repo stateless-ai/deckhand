@@ -3,10 +3,6 @@
 //! The agent reads what hooks print and waits for them to end. So this never
 //! prints, always exits 0, and stops itself when it takes too long.
 
-mod activity;
-mod event;
-mod process;
-
 use std::io::{BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::panic;
@@ -14,7 +10,8 @@ use std::process::exit;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use deckhand_protocol::{MAX_LINE, Tool, socket_path};
+use deckhand_protocol::{MAX_LINE, Message, Tool, socket_path};
+use deckhand_report::event::{HookInput, is_scripted};
 
 const TIME_LIMIT: Duration = Duration::from_millis(250);
 
@@ -39,8 +36,13 @@ fn report(at: u64) -> Option<()> {
     // Connecting comes first: with Deckhand closed there is nothing else to do.
     let mut socket = UnixStream::connect(socket_path()?).ok()?;
     let input = BufReader::with_capacity(64 * 1024, std::io::stdin().lock());
-    let input: event::HookInput = serde_json::from_reader(input).ok()?;
-    let message = input.into_message(at, tool, process::agent());
+    let input: HookInput = serde_json::from_reader(input).ok()?;
+    let message = input.into_message(at, tool, deckhand_process::agent());
+    let entry = std::env::var("CLAUDE_CODE_ENTRYPOINT").unwrap_or_default();
+    let message = Message {
+        scripted: is_scripted(&entry),
+        ..message
+    };
     let mut line = serde_json::to_vec(&message).ok()?;
     line.push(b'\n');
     if line.len() > MAX_LINE {

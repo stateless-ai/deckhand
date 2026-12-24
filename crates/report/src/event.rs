@@ -84,12 +84,19 @@ impl HookInput {
             message: self
                 .last_assistant_message
                 .map(|text| cut_middle(text, MAX_MESSAGE)),
+            scripted: false,
             background: self
                 .background_tasks
                 .iter()
                 .any(|task| matches!(task.status.as_deref(), Some("running" | "pending"))),
         }
     }
+}
+
+/// Whether Claude Code was started by a script, with `claude -p`. This is what
+/// it calls itself in its hooks' environment. Recorded with version 2.1.357.
+pub fn is_scripted(entrypoint: &str) -> bool {
+    entrypoint == "sdk-cli"
 }
 
 /// The same input gives the same fingerprint. Object keys are already sorted.

@@ -17,7 +17,7 @@ Covers F2, and the rest of F41.
 
 ## Events
 
-Names checked against the Claude Code hooks page on 2026-12-23. Codex gets its own table in slice 4.
+Names checked against the Claude Code hooks page on 2026-12-23. Recorded with version 2.1.357 in slice 4, which changed the two places marked below. Codex gets its own table once it is signed in.
 
 | Event                                                                        | Result                                                                                                                     |
 | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -46,7 +46,7 @@ Names checked against the Claude Code hooks page on 2026-12-23. Codex gets its o
 
 1. An event older than the newest one applied to a session never changes its status. One exception, because tools run side by side and their events can overtake each other: a permission request and the end of the blocked tool still count when a newer event of another tool arrived first. Nothing from before the current turn counts.
 2. Events with an `agent_id` change that subagent's row, which keeps its own newest time. If a subagent needs permission, its session needs you too.
-3. An unknown session gets a card from any event except `SessionEnd` and a resumed `SessionStart`.
+3. An unknown session gets a card from any event except `SessionEnd` and a resumed `SessionStart`. Scripted `claude -p` runs never get one (slice 4). They call themselves `sdk-cli` in their hooks' environment. Sessions of the desktop app, VS Code and the SDKs use other names and keep their cards.
 4. `needs_you` ends when the thing that blocked it moves on, or on a new prompt, `Stop`, `Interrupt` or `StopFailure`. Another tool finishing beside it does not count. With two blocks, both must clear. The wait time counts from the oldest one still open. A blocked background subagent stays blocked when the main session gets a new prompt.
 5. After a turn ends, a late `PostToolUse` from that turn does not reopen it. A newer `PreToolUse` does, because a stop hook can tell Claude to carry on in the same turn.
 6. `/clear` and `/resume` inside a session replace its card. The old and new session are matched by process. After a session ends, its late events make no new card.
@@ -57,7 +57,8 @@ Names checked against the Claude Code hooks page on 2026-12-23. Codex gets its o
 ## Two gaps in what Claude Code reports
 
 - **Permission requests do not say which tool call they belong to.** The matching `PreToolUse` does. The reporter in slice 3 will add a short fingerprint of the tool's input to both, so they can be paired. Without one, the tool's name is used, and two calls of the same tool side by side can clear too early.
-- **Nothing is sent when you approve a request.** The card says "Needs you" until that tool finishes. Slice 4 tests whether watching for a new child process closes this gap.
+- **Nothing is sent when you approve a request.** Closed for commands in slice 4: Deckhand sees the new process an approved command starts, and the card says "Working" within half a second. Claude Code does not document how it starts commands. If that changes, the card waits for the end of the command, as before. It also waits when another command runs or asks at the same time, because then the new process could belong to either. Edits start no process, but end at once.
+- **Answering a question changes its input.** Found in slice 4. Its request and its answer cannot be paired by fingerprint, so a request that overtakes its own `PreToolUse` takes over that event's id.
 
 ## Demo mode
 

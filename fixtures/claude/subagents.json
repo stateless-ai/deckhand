@@ -1,0 +1,361 @@
+[
+  {
+    "ms": 0,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SessionStart",
+      "model": "claude-haiku-5-5",
+      "source": "startup",
+      "session_id": "session-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 2180,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 3749,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PreToolUse",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Agent",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "tool_use_id": "tool_use-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-1"
+      }
+    }
+  },
+  {
+    "ms": 3773,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SubagentStart",
+      "agent_type": "general-purpose",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "agent_id": "agent-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 3773,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PostToolUse",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Agent",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "tool_use_id": "tool_use-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-1"
+      }
+    }
+  },
+  {
+    "ms": 4091,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PreToolUse",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Agent",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "tool_use_id": "tool_use-2",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-2"
+      }
+    }
+  },
+  {
+    "ms": 4117,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SubagentStart",
+      "agent_type": "general-purpose",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "agent_id": "agent-2",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 4117,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PostToolUse",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Agent",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "tool_use_id": "tool_use-2",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-2"
+      }
+    }
+  },
+  {
+    "ms": 4584,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PreToolUse",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "agent_type": "general-purpose",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "agent_id": "agent-1",
+      "tool_use_id": "tool_use-3",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-3"
+      }
+    }
+  },
+  {
+    "ms": 4601,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PermissionRequest",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "agent_type": "general-purpose",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "agent_id": "agent-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-3"
+      }
+    }
+  },
+  {
+    "ms": 5033,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "Stop",
+      "model": "claude-haiku-5-5",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project",
+      "last_assistant_message": "Done.",
+      "background_tasks": [
+        {
+          "status": "running"
+        },
+        {
+          "status": "running"
+        }
+      ]
+    }
+  },
+  {
+    "ms": 5157,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PreToolUse",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "agent_type": "general-purpose",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "agent_id": "agent-2",
+      "tool_use_id": "tool_use-4",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-4"
+      }
+    }
+  },
+  {
+    "ms": 5183,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PermissionRequest",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "agent_type": "general-purpose",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "agent_id": "agent-2",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-4"
+      }
+    }
+  },
+  {
+    "ms": 6157,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SubagentStop",
+      "model": "claude-haiku-5-5",
+      "agent_type": "",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "agent_id": "agent-3",
+      "cwd": "/Users/demo/project",
+      "last_assistant_message": "Done.",
+      "background_tasks": [
+        {
+          "status": "running"
+        },
+        {
+          "status": "running"
+        }
+      ]
+    }
+  },
+  {
+    "ms": 9531,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PostToolUse",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "agent_type": "general-purpose",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "agent_id": "agent-1",
+      "tool_use_id": "tool_use-3",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-3"
+      }
+    }
+  },
+  {
+    "ms": 10876,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SubagentStop",
+      "model": "claude-haiku-5-5",
+      "agent_type": "general-purpose",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "agent_id": "agent-1",
+      "cwd": "/Users/demo/project",
+      "last_assistant_message": "Done.",
+      "background_tasks": [
+        {
+          "status": "running"
+        },
+        {
+          "status": "running"
+        }
+      ]
+    }
+  },
+  {
+    "ms": 10905,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "session_id": "session-1",
+      "prompt_id": "prompt-2",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 12514,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PostToolUse",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "agent_type": "general-purpose",
+      "session_id": "session-1",
+      "prompt_id": "prompt-2",
+      "agent_id": "agent-2",
+      "tool_use_id": "tool_use-4",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-4"
+      }
+    }
+  },
+  {
+    "ms": 12794,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "Stop",
+      "model": "claude-haiku-5-5",
+      "session_id": "session-1",
+      "prompt_id": "prompt-2",
+      "cwd": "/Users/demo/project",
+      "last_assistant_message": "Done.",
+      "background_tasks": [
+        {
+          "status": "running"
+        }
+      ]
+    }
+  },
+  {
+    "ms": 13737,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SubagentStop",
+      "model": "claude-haiku-5-5",
+      "agent_type": "general-purpose",
+      "session_id": "session-1",
+      "prompt_id": "prompt-2",
+      "agent_id": "agent-2",
+      "cwd": "/Users/demo/project",
+      "last_assistant_message": "Done.",
+      "background_tasks": [
+        {
+          "status": "running"
+        }
+      ]
+    }
+  },
+  {
+    "ms": 13770,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "session_id": "session-1",
+      "prompt_id": "prompt-3",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 15046,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "Stop",
+      "model": "claude-haiku-5-5",
+      "session_id": "session-1",
+      "prompt_id": "prompt-3",
+      "cwd": "/Users/demo/project",
+      "last_assistant_message": "Done.",
+      "background_tasks": []
+    }
+  },
+  {
+    "ms": 24177,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SessionEnd",
+      "reason": "prompt_input_exit",
+      "session_id": "session-1",
+      "prompt_id": "prompt-4",
+      "cwd": "/Users/demo/project"
+    }
+  }
+]

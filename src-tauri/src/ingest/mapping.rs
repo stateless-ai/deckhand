@@ -4,9 +4,10 @@ use deckhand_protocol::{Message, VERSION};
 
 use crate::sessions::event::{Agent, Event, EventKind, Notice, StartSource};
 
-/// None for a message from a different version of the reporter.
+/// None for a message from a different version of the reporter, and for scripted
+/// runs, which nobody watches.
 pub fn event_from(message: Message) -> Option<Event> {
-    if message.v != VERSION || message.session_id.is_empty() {
+    if message.v != VERSION || message.scripted || message.session_id.is_empty() {
         return None;
     }
     let kind = kind_of(&message);
@@ -114,6 +115,7 @@ mod tests {
             detail: None,
             message: None,
             background: false,
+            scripted: false,
         }
     }
 
@@ -256,6 +258,7 @@ mod tests {
     fn another_version_is_dropped() {
         assert!(event_from(with("Stop", |message| message.v = 2)).is_none());
         assert!(event_from(with("Stop", |message| message.session_id.clear())).is_none());
+        assert!(event_from(with("Stop", |message| message.scripted = true)).is_none());
     }
 
     #[test]

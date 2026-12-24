@@ -2,3 +2,6 @@
 
 pub mod listener;
 pub mod mapping;
+
+#[cfg(test)]
+mod recordings;

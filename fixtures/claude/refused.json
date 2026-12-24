@@ -1,0 +1,132 @@
+[
+  {
+    "ms": 0,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SessionStart",
+      "model": "claude-haiku-5-5",
+      "source": "startup",
+      "session_id": "session-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 2180,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 3725,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PreToolUse",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "tool_use_id": "tool_use-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-1"
+      }
+    }
+  },
+  {
+    "ms": 3756,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PermissionRequest",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-1"
+      }
+    }
+  },
+  {
+    "ms": 4542,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "Interrupt",
+      "model": "claude-haiku-5-5",
+      "source": "user",
+      "reason": "permission_denied",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 6268,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "session_id": "session-1",
+      "prompt_id": "prompt-2",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 8125,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PreToolUse",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "session_id": "session-1",
+      "prompt_id": "prompt-2",
+      "tool_use_id": "tool_use-2",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-2"
+      }
+    }
+  },
+  {
+    "ms": 8153,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PermissionRequest",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "session_id": "session-1",
+      "prompt_id": "prompt-2",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-2"
+      }
+    }
+  },
+  {
+    "ms": 8939,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "Interrupt",
+      "model": "claude-haiku-5-5",
+      "source": "user",
+      "reason": "permission_denied",
+      "session_id": "session-1",
+      "prompt_id": "prompt-2",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 16094,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SessionEnd",
+      "reason": "prompt_input_exit",
+      "session_id": "session-1",
+      "prompt_id": "prompt-3",
+      "cwd": "/Users/demo/project"
+    }
+  }
+]
