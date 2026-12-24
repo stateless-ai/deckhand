@@ -38,7 +38,9 @@ const tools: Record<string, string> = {
       printf '#!/bin/bash\\necho "app $*" >> "$CALLS"\\n' > "$app/MacOS/deckhand"
       chmod +x "$app/MacOS/deckhand" ;;
   esac`,
-  rustup: "",
+  rustup:
+    'case "$1 $2" in "toolchain list") echo "${TOOLCHAINS-stable-aarch64-apple-darwin (default)}" ;; esac',
+  cargo: "",
   rustc: 'echo "rustc 1.${RUST_MINOR:-100}.1 (abc 2026-11-25)"',
   tmux: "",
   gh: "",
@@ -52,7 +54,7 @@ const tools: Record<string, string> = {
       case "$name" in
         rustup)
           mkdir -p "$PLACE/prefix/opt/rustup/bin"
-          cp "$PLACE/spare/rustup" "$PLACE/spare/rustc" "$PLACE/prefix/opt/rustup/bin" ;;
+          cp "$PLACE/spare/rustup" "$PLACE/spare/rustc" "$PLACE/spare/cargo" "$PLACE/prefix/opt/rustup/bin" ;;
         claude-code) cp "$PLACE/spare/claude" "$PLACE/bin" ;;
         node)
           mkdir -p "$PLACE/prefix/opt/node/bin"
@@ -189,6 +191,26 @@ describe("setup.sh", () => {
     expect(result.code).toBe(1);
     expect(result.text).toContain("rustup update stable");
     expect(result.calls.join("\n")).not.toContain("rustup update");
+  });
+
+  it("finds the compiler that Homebrew keeps off the PATH", () => {
+    const { run, at } = mac(["rustc", "cargo"]);
+    const hidden = at("prefix/opt/rustup/bin");
+    mkdirSync(hidden, { recursive: true });
+    for (const name of ["rustup", "rustc", "cargo"]) {
+      copyFileSync(at("spare", name), join(hidden, name));
+    }
+    const result = run();
+    expect(result.code).toBe(0);
+    expect(result.installs).toEqual([]);
+    expect(result.calls.join("\n")).not.toContain("rustup toolchain install");
+  });
+
+  it("installs a compiler only when there is none", () => {
+    const { run } = mac();
+    const command = "rustup toolchain install stable --profile minimal";
+    expect(run().calls).not.toContain(command);
+    expect(run([], { TOOLCHAINS: "" }).calls).toContain(command);
   });
 
   it("finds a Claude Code that is not on the PATH", () => {

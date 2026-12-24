@@ -261,3 +261,5 @@ Started 2026-12-24. Claude wrote the setup script, taking Deckhand out, the chec
 - It asked the owner about "GitHub's checks" as if they were something other than our own. The owner had to ask three times what was meant.
 - Two messages in the log could have quoted the title of an issue. Found while writing the security page.
 - The first recording of the demo showed only the menu bar.
+- `setup.sh` passed its tests with stand-ins, but the first real run found no compiler, updated Rust and stopped: Homebrew puts `rustup` on the PATH, but not `rustc`. The tests have that case now.
+- Running the checks at the same time made two unsteady tests visible. One was a stand-in in the details window's test, and is fixed. The other was one of the Rust tests. It failed once and not in 14 further runs, and its name was cut off. `pnpm check` keeps the whole output of a failure since then.

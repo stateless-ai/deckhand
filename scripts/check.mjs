@@ -2,7 +2,7 @@
 // the same time. Prints the output of a check only when it fails.
 
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { delimiter } from "node:path";
 import { styleText } from "node:util";
 
@@ -36,6 +36,16 @@ const groups = [
   [["The app opens and shows its cards", "bash", ["scripts/self-test.sh"]]],
 ];
 
+// The reason is at the end, after hundreds of lines about what went well.
+function end(output) {
+  const lines = output
+    .split("\n")
+    .filter(
+      (line) => !/^\s+(Compiling|Checking|Downloaded) |^test .* ok$/.test(line),
+    );
+  return lines.slice(-120).join("\n");
+}
+
 function run([name, program, args, more = {}]) {
   const began = Date.now();
   return new Promise((resolve) => {
@@ -51,7 +61,13 @@ function run([name, program, args, more = {}]) {
         ? styleText("green", "ok")
         : styleText("red", "FAILED");
       console.log(`${sign}  ${name} (${seconds} s)`);
-      if (!isGood) console.log(Buffer.concat(parts).toString());
+      if (!isGood) {
+        const output = Buffer.concat(parts).toString();
+        const file = `target/failed-${name.toLowerCase().replaceAll(" ", "-")}.log`;
+        mkdirSync("target", { recursive: true });
+        writeFileSync(file, output);
+        console.log(`${end(output)}\nAll of it is in ${file}`);
+      }
       resolve(isGood);
     });
   });

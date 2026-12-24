@@ -42,11 +42,12 @@ find_brew() {
   return 1
 }
 
+# Homebrew puts only rustup itself on the PATH, without the compiler.
 find_rustup() {
-  has rustup && return
+  has rustup && has rustc && has cargo && return
   local place
   for place in "$HOME/.cargo/bin" "$(has brew && brew --prefix || true)/opt/rustup/bin"; do
-    if [ -x "$place/rustup" ]; then
+    if [ -x "$place/rustup" ] && [ -x "$place/rustc" ]; then
       use "$place"
       return
     fi
@@ -153,7 +154,8 @@ get_build_tools() {
     install Rust rustup
     find_rustup || stop "Rust is installed, but was not found." "Open a new terminal and run ./setup.sh again."
   fi
-  if ! rustc --version >/dev/null 2>&1; then
+  # Installing one that is there would update it.
+  if ! rustup toolchain list 2>/dev/null | grep -q '^stable'; then
     if [ "$installs" = no ]; then stop "Rust has no compiler yet." "Run: rustup toolchain install stable"; fi
     say "Installing the Rust compiler"
     rustup toolchain install stable --profile minimal || stop "The Rust compiler could not be installed."
