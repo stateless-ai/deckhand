@@ -15,6 +15,7 @@ use super::words::{self, Work};
 use super::{Agents, address, codex, launch, quit, skills};
 use crate::connect;
 use crate::git::Repo;
+use crate::github::owners;
 use crate::github::pulls::repo_named;
 use crate::live::LiveDeck;
 use crate::live::facts::{Facts, settings};
@@ -93,19 +94,32 @@ pub fn choose_folder(app: AppHandle) -> Result<Option<String>, String> {
     Ok(Some(path.to_owned()))
 }
 
+/// Finds out whose repo is meant.
+fn repo_called(name: &str, orgs: &[String], gh: Option<&Path>) -> Result<Repo, String> {
+    match (owners::find(gh, orgs, name), orgs) {
+        (Ok(Some(repo)), _) => Ok(repo),
+        (Ok(None), _) => Err(owners::nowhere(orgs, name)),
+        // Without `gh` a public repo can still be cloned, if it is clear whose.
+        (Err(_), [only]) => Ok(Repo {
+            owner: only.trim().to_owned(),
+            name: name.to_owned(),
+        }),
+        (Err(_), _) => Err(format!(
+            "GitHub did not say whose {name} is meant. Type it as owner/name"
+        )),
+    }
+}
+
 /// Clones what the user typed. Returns the folder it is in.
 #[tauri::command(async)]
 pub fn clone_repo(app: AppHandle, typed: String) -> Result<String, String> {
     let settings = settings(&app)?;
     let tools = app.state::<Facts>().tools_with(|tools| tools.gh.is_some());
-    let owner = match settings.github_owner {
-        Some(owner) => Some(owner),
-        // Only a name was typed, so it is one of the user's own.
-        None if !typed.contains('/') => crate::github::my_work::login(tools.gh.as_deref()).ok(),
-        None => None,
+    let repo = match owners::only_name(&typed) {
+        Some(name) => repo_called(name, &settings.github_orgs, tools.gh.as_deref())?,
+        None => address::repo_typed(&typed)
+            .ok_or("Type a repo as owner/name, or its address on GitHub")?,
     };
-    let repo = address::repo_typed(&typed, owner.as_deref())
-        .ok_or("Type a repo as owner/name, or its address on GitHub")?;
     let path = repos::clone(&tools, &settings.repo_folders, &repo)?;
     let path = path
         .to_str()

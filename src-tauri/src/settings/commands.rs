@@ -33,7 +33,7 @@ const KEYS: [&str; 8] = [
     "theme",
     "columns",
     "agents",
-    "githubOwner",
+    "githubOrgs",
     "issuePrompt",
     "pullRequestPrompt",
     "terminal",

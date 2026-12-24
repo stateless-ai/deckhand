@@ -18,7 +18,8 @@ const settingsSchema = z.object({
   /** The agents the user has. Only these are offered for a new one. */
   agents: z.array(toolNameSchema),
   repoFolders: z.array(z.string()),
-  githubOwner: z.string().nullable(),
+  /** Where a repo is looked for when only its name is typed. */
+  githubOrgs: z.array(z.string()),
   issuePrompt: z.string(),
   pullRequestPrompt: z.string(),
   terminal: z.enum(["ghostty", "terminal", "iterm", "custom"]).nullable(),

@@ -99,6 +99,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Settings have a window of their own. Each change is saved at once, and what cannot be used is not saved and says why. There is no Save button.
 - Since slice 16 the terminal comes first and the look last. What is installed is only shown in the first steps.
 - "Agents you use" decides which agents New agent and My work offer, and whether Deckhand says that Codex waits for an OK. A session of an unchecked agent still gets its card, because showing all sessions is what Deckhand is for. One always stays checked.
+- A repo that is typed without its owner is looked for in each GitHub org of the list, from top to bottom, and then in the user's own account. The one `githubOwner` of older settings files is the first org until the list is changed.
 - The file stays `settings.json`, for people who like to edit it. It gets no backup at each change, because only Deckhand and the user write it. The settings of Claude Code still do.
 - The look belongs to the whole app: Rust sets it before the first page is drawn, and all windows follow it like they follow the Mac.
 - The terminal is a dropdown with Ghostty, Terminal, iTerm and a custom command. iTerm is fully supported since 2026-12-24.
