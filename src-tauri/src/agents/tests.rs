@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
+
 use super::ask_to_exit;
 use super::commands::MAX_PROMPT;
 use super::id::AgentId;
@@ -212,4 +214,84 @@ fn it_is_asked_to_exit_and_made_to_when_it_does_not() {
     assert_eq!(quit(&stubborn), Some(PaneState::Running));
     assert_eq!(place.tmux.end(&stubborn), Ok(()));
     assert_eq!(place.state(&stubborn), None);
+}
+
+/// A terminal of this size that runs a program until it is dropped.
+struct Window {
+    pty: Box<dyn MasterPty + Send>,
+    client: Box<dyn Child + Send + Sync>,
+}
+
+impl Window {
+    fn open(program: OsString, arguments: Vec<OsString>, columns: u16, rows: u16) -> Self {
+        let size = PtySize {
+            cols: columns,
+            rows,
+            ..PtySize::default()
+        };
+        let pair = native_pty_system().openpty(size).expect("a terminal");
+        let mut command = CommandBuilder::new(program);
+        command.args(arguments);
+        command.env("TERM", "xterm-256color");
+        // As if it were opened inside the user's own tmux.
+        command.env("TMUX", "/tmp/nowhere,1,0");
+        let client = pair.slave.spawn_command(command).expect("it starts");
+        let mut screen = pair.master.try_clone_reader().expect("a screen");
+        // A terminal nobody reads from stops its program.
+        thread::spawn(move || std::io::copy(&mut screen, &mut std::io::sink()));
+        Self {
+            pty: pair.master,
+            client,
+        }
+    }
+}
+
+impl Drop for Window {
+    fn drop(&mut self) {
+        let _ = self.client.kill();
+        let _ = self.client.wait();
+    }
+}
+
+#[test]
+fn a_window_outside_sets_the_size_and_leaves_the_agent_alone() {
+    let place = Place::new("outside");
+    let id = place.run(&["waits"]);
+    let size = || {
+        let clients = place.tmux.clients().expect("a list");
+        let first = clients.first()?;
+        Some((clients.len(), first.columns, first.rows))
+    };
+    assert_eq!(size(), None);
+
+    let (program, arguments) = place.tmux.attach(&id);
+    let _card = Window::open(program, arguments, 60, 20);
+    wait(|| size() == Some((1, 60, 20)));
+
+    let script = place.tmux.script().as_os_str().to_owned();
+    let outside = Window::open(script, vec![id.to_string().into()], 120, 40);
+    wait(|| size() == Some((2, 120, 40)));
+    let bigger = PtySize {
+        cols: 130,
+        rows: 45,
+        ..PtySize::default()
+    };
+    outside.pty.resize(bigger).expect("it takes the size");
+    wait(|| size() == Some((2, 130, 45)));
+
+    drop(outside);
+    wait(|| size() == Some((1, 60, 20)));
+    assert_eq!(place.state(&id), Some(PaneState::Running));
+}
+
+#[test]
+fn the_script_only_takes_an_agents_id() {
+    let place = Place::new("script");
+    for wrong in ["", "a;b", "../x", "A", "$(id)"] {
+        let answer = std::process::Command::new(place.tmux.script())
+            .arg(wrong)
+            .output()
+            .expect("it runs");
+        assert_eq!(answer.status.code(), Some(2), "{wrong}");
+    }
 }

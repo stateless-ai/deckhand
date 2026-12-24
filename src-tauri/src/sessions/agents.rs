@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use super::card::{AgentView, Card, Details, Status, millis};
+use super::card::{AgentView, Card, Details, Outside, Status, millis};
 use super::event::{Event, Nanos, Process, Tool};
 use super::session::{Session, folder_name};
 use crate::agents::id::AgentId;
@@ -19,6 +19,7 @@ pub struct Agent {
     /// The process of its session. Others that carry its id run inside it.
     process: Option<Process>,
     pub state: PaneState,
+    pub outside: Option<Outside>,
     /// False until tmux has listed it.
     is_listed: bool,
 }
@@ -34,6 +35,7 @@ impl Agents {
             started_at: now,
             process: None,
             state: PaneState::Running,
+            outside: None,
             is_listed: false,
         };
         self.0.insert(id, agent);
@@ -57,12 +59,19 @@ impl Agents {
 
     /// Takes over what tmux lists. `process_of` finds the session that was
     /// saved with an agent, for those that ran before Deckhand did.
-    pub fn update(&mut self, panes: Vec<Pane>, process_of: impl Fn(&AgentId) -> Option<Process>) {
+    pub fn update(
+        &mut self,
+        panes: Vec<Pane>,
+        windows: &BTreeMap<AgentId, Outside>,
+        process_of: impl Fn(&AgentId) -> Option<Process>,
+    ) {
         self.0
             .retain(|id, agent| !agent.is_listed || panes.iter().any(|pane| pane.id == *id));
         for pane in panes {
+            let outside = windows.get(&pane.id).cloned();
             if let Some(agent) = self.0.get_mut(&pane.id) {
                 agent.state = pane.state;
+                agent.outside = outside;
                 agent.is_listed = true;
                 continue;
             }
@@ -72,6 +81,7 @@ impl Agents {
                 started_at: pane.created.saturating_mul(SECOND),
                 process: process_of(&pane.id),
                 state: pane.state,
+                outside,
                 is_listed: true,
             };
             self.0.insert(pane.id, agent);
@@ -104,6 +114,7 @@ pub fn view(id: &AgentId, agent: &Agent) -> AgentView {
     AgentView {
         id: id.clone(),
         has_ended: agent.state != PaneState::Running,
+        outside: agent.outside.clone(),
     }
 }
 
@@ -138,6 +149,7 @@ pub fn card(id: &AgentId, agent: &Agent, details: &Details) -> Card {
         needs_you_since: None,
         message: None,
         agent: Some(view(id, agent)),
+        place: None,
         subagents: Vec::new(),
         pull_request: details.pull_request.clone(),
         issue: details.issue.clone(),

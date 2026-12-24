@@ -16,6 +16,7 @@ use crate::git::{self, Folder};
 use crate::github::ask::Trouble;
 use crate::github::my_work::{self, Group, Work};
 use crate::github::pulls::{self, Found, Place, repo_named};
+use crate::places::claude::{self, Listed};
 use crate::sessions::card::{Details, Millis, PullRequest, PullRequestState, Status, millis};
 use crate::settings::{self, Settings};
 use crate::tools::{self, Tools};
@@ -42,6 +43,8 @@ struct Known {
     /// When GitHub last answered.
     answered: Option<Millis>,
     is_stale: bool,
+    /// What Claude desktop calls its sessions.
+    listed: HashMap<String, Listed>,
 }
 
 impl Facts {
@@ -161,12 +164,22 @@ fn publish(app: &AppHandle) {
         // Taken while the deck is locked, so an older state never comes last.
         let known = facts.known();
         for (id, folder, _) in decks.real.folders() {
-            decks.real.set_details(&id, known.details(&folder));
+            let mut details = known.details(&folder);
+            let listed = known.listed.get(&id);
+            details.title = listed.and_then(|listed| listed.title.clone());
+            decks.real.set_details(&id, details);
+            if listed.is_some_and(|listed| listed.is_archived) {
+                decks.real.close(&id);
+            }
         }
     }));
 }
 
 fn watch_folders(app: &AppHandle, looks: &Receiver<Look>, github: &Sender<Hurry>) {
+    // The cards name the terminal the user chose.
+    if let Err(problem) = settings(app) {
+        eprintln!("The settings are not used: {problem}");
+    }
     let facts = app.state::<Facts>();
     let Some(git) = facts.tools().git else {
         eprintln!("Branches are not shown, because git was not found");
@@ -210,12 +223,30 @@ fn watch_folders(app: &AppHandle, looks: &Receiver<Look>, github: &Sender<Hurry>
             }
         }
         seen = folders;
-        if has_looked {
+        let has_new_titles = look_at_claude(app);
+        if has_looked || has_new_titles {
             publish(app);
             // Only fails when the app is quitting.
             let _ = github.send(Hurry::Soon);
         }
     }
+}
+
+/// Reads the titles in Claude desktop. Returns whether any of them changed.
+fn look_at_claude(app: &AppHandle) -> bool {
+    let shown = app.state::<LiveDeck>().lock().real.in_claude_desktop();
+    let mut listed = HashMap::new();
+    if !shown.is_empty()
+        && let Some(home) = std::env::home_dir()
+    {
+        listed = claude::listed(&home);
+        listed.retain(|id, _| shown.contains(id));
+    }
+    let facts = app.state::<Facts>();
+    let mut known = facts.known();
+    let is_new = known.listed != listed;
+    known.listed = listed;
+    is_new
 }
 
 fn watch_github(app: &AppHandle, hurries: &Receiver<Hurry>) {

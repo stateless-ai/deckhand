@@ -31,6 +31,7 @@
     "category": "DeveloperTool",
     "macOS": {
       "signingIdentity": "-",
+      "entitlements": "entitlements.plist",
       "files": {
         "MacOS/deckhand-report": "../target/release/deckhand-report"
       }

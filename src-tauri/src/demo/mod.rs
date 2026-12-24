@@ -2,6 +2,7 @@
 
 pub mod script;
 
+use crate::places::{Kind, Place};
 use crate::sessions::card::Details;
 use crate::sessions::deck::Deck;
 use crate::sessions::event::{Agent, Event, EventKind, Nanos, Process, Tool};
@@ -100,6 +101,22 @@ impl Script {
         for actor in &self.actors {
             deck.set_details(actor.id, actor.details.clone());
         }
+        for process in deck.unplaced() {
+            deck.set_place(process, Some(place(process)));
+        }
+    }
+}
+
+/// A bit of everything, by the actor's number.
+fn place(process: Process) -> Place {
+    let (kind, app) = match process.pid {
+        3 => (Kind::Editor, "VS Code"),
+        4 => (Kind::Claude, "Claude"),
+        _ => (Kind::Terminal, "Ghostty"),
+    };
+    Place {
+        kind,
+        app: app.to_owned(),
     }
 }
 
@@ -124,7 +141,8 @@ mod tests {
     #[test]
     fn the_window_is_tested_with_what_this_sends() {
         let deck = script().deck_at(1_800_000_000_000_000_000, 0);
-        let sent = json!({ "isDemo": true, "sessions": deck.cards(), "problems": [] });
+        let sent =
+            json!({ "isDemo": true, "sessions": deck.cards(), "problems": [], "terminal": null });
         if std::env::var_os("UPDATE_FIXTURES").is_some() {
             let text = serde_json::to_string_pretty(&sent).expect("cards are plain data");
             std::fs::write(FIXTURE, text + "\n").expect("fixtures/ can be written");

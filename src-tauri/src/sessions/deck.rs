@@ -4,13 +4,14 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use super::agents::{self, Agents, agent_of, card_id};
-use super::card::{Card, Details, Status};
+use super::card::{Card, Details, Outside, Status};
 use super::event::{Event, EventKind, Nanos, Process, StartSource, Tool};
 use super::machine;
 use super::session::{Phase, Session, WORKTREES};
 use crate::agents::id::AgentId;
 use crate::agents::tmux::{Pane, PaneState};
 use crate::alerts::{self, Standing};
+use crate::places::{Kind, Place};
 
 /// How long an ended session is remembered, so its late events make no card.
 const REMEMBER_ENDED: Nanos = 60 * 60 * 1_000_000_000;
@@ -27,6 +28,19 @@ pub struct Deck {
     details: HashMap<String, Details>,
     ended: HashMap<String, Ended>,
     agents: Agents,
+    /// Where each process runs, or None when that cannot be told.
+    places: Vec<(Process, Option<Place>)>,
+}
+
+/// What is needed to go to a session.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Whereabouts {
+    pub session: String,
+    pub process: Option<Process>,
+    pub folder: String,
+    pub branch: Option<String>,
+    /// Set when it runs in Deckhand.
+    pub agent: Option<AgentId>,
 }
 
 impl Deck {
@@ -160,15 +174,81 @@ impl Deck {
         !self.agents.is_empty()
     }
 
+    /// Whether any agent is open in a window outside Deckhand.
+    pub fn has_outside(&self) -> bool {
+        self.agents.iter().any(|(_, agent)| agent.outside.is_some())
+    }
+
+    /// The processes nobody has looked at yet.
+    pub fn unplaced(&self) -> Vec<Process> {
+        self.sessions
+            .values()
+            .filter(|session| !matches!(session.phase, Phase::Lost { .. }))
+            .filter_map(|session| session.process)
+            .filter(|process| !self.places.iter().any(|(known, _)| known == process))
+            .collect()
+    }
+
+    /// The sessions with a card that run in the Claude desktop app.
+    pub fn in_claude_desktop(&self) -> Vec<String> {
+        self.sessions
+            .values()
+            .filter(|session| session.hidden.is_none())
+            .filter(|session| {
+                self.place_of(session)
+                    .is_some_and(|place| place.kind == Kind::Claude)
+            })
+            .map(|session| session.id.clone())
+            .collect()
+    }
+
+    pub fn set_place(&mut self, process: Process, place: Option<Place>) {
+        self.places.retain(|(known, _)| *known != process);
+        self.places.push((process, place));
+    }
+
+    fn place_of(&self, session: &Session) -> Option<&Place> {
+        if matches!(session.phase, Phase::Lost { .. }) {
+            return None;
+        }
+        let mut places = self.places.iter();
+        let (_, place) = places.find(|(known, _)| Some(*known) == session.process)?;
+        place.as_ref()
+    }
+
+    /// The session or the agent on this card.
+    pub fn whereabouts(&self, card: &str) -> Option<Whereabouts> {
+        let of_agent = self.agents.iter().find(|(id, _)| card_id(id) == card);
+        let session = match of_agent {
+            Some((id, _)) => self
+                .sessions
+                .values()
+                .find(|session| session.agent.as_ref() == Some(id)),
+            None => Some(self.sessions.get(card)?),
+        };
+        let id = session.map_or(card, |session| &session.id);
+        Some(Whereabouts {
+            session: id.to_owned(),
+            process: session.and_then(|session| session.process),
+            folder: match (session, of_agent) {
+                (Some(session), _) => session.cwd.clone(),
+                (None, Some((_, agent))) => agent.folder.clone(),
+                (None, None) => return None,
+            },
+            branch: self.details.get(id).and_then(|known| known.branch.clone()),
+            agent: of_agent.map(|(id, _)| id.clone()),
+        })
+    }
+
     /// The state of an agent, or None when there is no such agent any more.
     pub fn agent_state(&self, id: &AgentId) -> Option<PaneState> {
         self.agents.get(id).map(|agent| agent.state)
     }
 
     /// Takes over which agents tmux lists.
-    pub fn update_agents(&mut self, panes: Vec<Pane>) {
+    pub fn update_agents(&mut self, panes: Vec<Pane>, windows: &BTreeMap<AgentId, Outside>) {
         let sessions = &self.sessions;
-        self.agents.update(panes, |id| {
+        self.agents.update(panes, windows, |id| {
             let of_agent = sessions
                 .values()
                 .filter(|session| session.agent.as_ref() == Some(id));
@@ -307,6 +387,11 @@ impl Deck {
         let alone: HashSet<String> = self.agents_alone().map(|(id, _)| card_id(id)).collect();
         self.details
             .retain(|id, _| self.sessions.contains_key(id) || alone.contains(id));
+        let sessions = &self.sessions;
+        self.places.retain(|(process, _)| {
+            let mut known = sessions.values();
+            known.any(|session| session.process == Some(*process))
+        });
         self.ended
             .retain(|_, ended| now.saturating_sub(ended.at) < REMEMBER_ENDED);
     }
@@ -363,6 +448,8 @@ impl Deck {
                     // terminal in the card stays open.
                     card.id = card_id(id);
                     card.agent = Some(agents::view(id, agent));
+                } else {
+                    card.place = self.place_of(session).cloned();
                 }
                 Some(card)
             })

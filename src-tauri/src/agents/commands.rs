@@ -19,6 +19,8 @@ use crate::git::Repo;
 use crate::github::pulls::repo_named;
 use crate::live::LiveDeck;
 use crate::live::facts::{Facts, settings};
+use crate::places::apps::{Known, open_link};
+use crate::places::claude;
 use crate::sessions::event::Tool;
 use crate::settings;
 use crate::tools::Tools;
@@ -33,6 +35,8 @@ pub struct Options {
     tools: Vec<Tool>,
     /// Why nothing can be started.
     problem: Option<String>,
+    /// Whether a session can start in the Claude desktop app instead.
+    has_claude_desktop: bool,
     places: Vec<Place>,
 }
 
@@ -57,6 +61,7 @@ pub fn get_start_options(app: AppHandle) -> Result<Options, String> {
     Ok(Options {
         tools: known,
         problem,
+        has_claude_desktop: Known::Claude.find().is_some(),
         places: repos::list(&settings.repo_folders),
     })
 }
@@ -140,6 +145,7 @@ pub struct Item {
 pub struct Form {
     tools: Vec<Tool>,
     problem: Option<String>,
+    has_claude_desktop: bool,
     /// None when the repo is not on this Mac.
     folder: Option<String>,
     has_repo_folder: bool,
@@ -188,6 +194,7 @@ pub fn get_start_form(app: AppHandle, item: Item) -> Result<Form, String> {
     Ok(Form {
         tools: options.tools,
         problem: options.problem,
+        has_claude_desktop: options.has_claude_desktop,
         folder,
         has_repo_folder: !settings.repo_folders.is_empty(),
         branch,
@@ -206,12 +213,67 @@ pub fn start_on_item(
     prompt: String,
     conversation: Option<String>,
 ) -> Result<AgentId, String> {
-    let settings = settings(&app)?;
-    let repo = repo_of(&item)?;
-    let (folder, remote) = local(&app, &settings.repo_folders, &repo)?
+    let (folder, remote) = checkout(&app, &item)?;
+    let begin = begin(tool, &folder, prompt, conversation)?;
+    prepare(&app, &item, &branch, &folder, &remote)?;
+    launch(&app, tool, &folder, &begin)
+}
+
+/// Opens a new session in the Claude desktop app, with the prompt filled in.
+#[tauri::command(async)]
+pub fn start_in_claude(folder: String, prompt: String) -> Result<(), String> {
+    let folder = PathBuf::from(folder);
+    if !folder.is_absolute() || !folder.is_dir() {
+        return Err("This folder does not exist any more".to_owned());
+    }
+    open_in_claude(&folder, &prompt)
+}
+
+/// The same for a pull request or an issue, on its branch.
+#[tauri::command(async)]
+pub fn start_item_in_claude(
+    app: AppHandle,
+    item: Item,
+    branch: String,
+    prompt: String,
+) -> Result<(), String> {
+    let (folder, remote) = checkout(&app, &item)?;
+    // Before the branch changes.
+    claude_link(&folder, &prompt)?;
+    prepare(&app, &item, &branch, &folder, &remote)?;
+    open_in_claude(&folder, &prompt)
+}
+
+fn claude_link(folder: &Path, prompt: &str) -> Result<String, String> {
+    let folder = folder
+        .to_str()
+        .ok_or("The folder's name is not readable text")?;
+    claude::new_link(folder, prompt)
+}
+
+fn open_in_claude(folder: &Path, prompt: &str) -> Result<(), String> {
+    open_link(Known::Claude, &claude_link(folder, prompt)?)
+        .map_err(|problem| format!("Claude did not open: {problem}"))
+}
+
+/// Where the item's repo is on this Mac, and which remote is GitHub.
+fn checkout(app: &AppHandle, item: &Item) -> Result<(PathBuf, String), String> {
+    let settings = settings(app)?;
+    let (folder, remote) = local(app, &settings.repo_folders, &repo_of(item)?)?
         .ok_or_else(|| format!("{} is not on this Mac any more", item.repo))?;
     let folder = folder.canonicalize().map_err(|error| error.to_string())?;
-    let begin = begin(tool, &folder, prompt, conversation)?;
+    Ok((folder, remote))
+}
+
+/// Switches to the item's branch, or makes it.
+fn prepare(
+    app: &AppHandle,
+    item: &Item,
+    branch: &str,
+    folder: &Path,
+    remote: &str,
+) -> Result<(), String> {
+    let repo = repo_of(item)?;
     let target = match &item.branch {
         Some(branch) => Target::Pull {
             repo: &repo,
@@ -219,14 +281,13 @@ pub fn start_on_item(
             branch,
         },
         None => Target::New {
-            remote: &remote,
+            remote,
             branch: branch.trim(),
         },
     };
-    let is_busy = app.state::<LiveDeck>().lock().real.is_busy(&folder);
+    let is_busy = app.state::<LiveDeck>().lock().real.is_busy(folder);
     let tools = app.state::<Facts>().tools_with(|tools| tools.git.is_some());
-    branches::prepare(&tools, &folder, is_busy, &target)?;
-    launch(&app, tool, &folder, &begin)
+    branches::prepare(&tools, folder, is_busy, &target)
 }
 
 #[tauri::command(async)]

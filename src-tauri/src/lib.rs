@@ -7,6 +7,7 @@ mod git;
 pub mod github;
 pub mod ingest;
 pub mod live;
+mod places;
 pub mod sessions;
 mod settings;
 pub mod store;
@@ -35,7 +36,12 @@ pub fn run() {
             agents::commands::start_agent,
             agents::commands::get_start_form,
             agents::commands::start_on_item,
+            agents::commands::start_in_claude,
+            agents::commands::start_item_in_claude,
             agents::commands::quit_agent,
+            places::commands::go_to_session,
+            places::commands::get_terminals,
+            places::commands::pop_out,
             terminal::open_terminal,
             terminal::write_terminal,
             terminal::resize_terminal,
