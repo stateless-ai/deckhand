@@ -117,3 +117,5 @@ Asked for by the owner. My work drew its own copies of the pills: "PR #12" was p
 - A pull request that is a draft says "PR #12 draft" in both places
 - The title still opens GitHub, without details of its own
 - The repo's name, an issue's labels and "Blocked" stay grey or red text, because cards have no pill for them
+
+Result: built, and all checks pass. Seen in the built page with made-up rows. The pills are in `src/components/Pills.tsx`.

@@ -1,12 +1,11 @@
 import { HoverLink } from "../../../components/HoverLink";
-import type { GitWarning, PullRequest, Session } from "../../../lib/session";
+import {
+  BranchPill,
+  IssueLink,
+  PullRequestPill,
+} from "../../../components/Pills";
+import type { GitWarning, Session } from "../../../lib/session";
 import { GitDetails, IssueDetails, PullRequestDetails } from "./details";
-
-const pill = "truncate rounded-full px-2 py-0.5 text-small";
-
-function pullRequestLabel({ number, state }: PullRequest): string {
-  return state === "open" ? `PR #${number}` : `PR #${number} ${state}`;
-}
 
 function gitLabel(git: GitWarning): string {
   const parts: string[] = [];
@@ -34,32 +33,23 @@ export function Chips({
     <ul className="flex min-w-0 items-center gap-2">
       {pullRequest && (
         <li className="flex shrink-0">
-          <HoverLink
-            href={pullRequest.url}
-            className={`${pill} bg-pr-fill text-pr hover:underline`}
+          <PullRequestPill
+            {...pullRequest}
             details={<PullRequestDetails pr={pullRequest} asOf={githubAsOf} />}
-          >
-            {pullRequestLabel(pullRequest)}
-          </HoverLink>
+          />
         </li>
       )}
       {branch && (
-        <li
-          className={`${pill} min-w-12 bg-branch-fill text-branch`}
-          title={branch}
-        >
-          {branch}
+        <li className="flex min-w-12">
+          <BranchPill branch={branch} />
         </li>
       )}
       {issue && (
         <li className="flex shrink-0">
-          <HoverLink
-            href={issue.url}
-            className="text-small text-ink-soft hover:underline"
+          <IssueLink
+            {...issue}
             details={<IssueDetails issue={issue} asOf={githubAsOf} />}
-          >
-            Issue #{issue.number}
-          </HoverLink>
+          />
         </li>
       )}
       {git && gitText && (

@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { HoverLink } from "../../components/HoverLink";
+import { BranchPill, IssueLink, PullRequestPill } from "../../components/Pills";
 import {
   loadPullRequest,
   troubleFrom,
@@ -96,13 +97,6 @@ export function WorkRow({
         <HoverLink
           href={row.url}
           className="min-w-0 truncate text-body text-ink hover:underline"
-          details={
-            branch === null ? (
-              <IssueSummary row={row} />
-            ) : (
-              <LazyDetails repo={row.repo} number={row.number} />
-            )
-          }
         >
           {row.title}
         </HoverLink>
@@ -130,23 +124,24 @@ export function WorkRow({
       <div className="flex min-w-0 items-center gap-2 text-small text-ink-soft">
         {branch === null ? (
           <>
-            <span className="shrink-0">Issue #{row.number}</span>
+            <IssueLink
+              url={row.url}
+              number={row.number}
+              details={<IssueSummary row={row} />}
+            />
             {kind && <span className="min-w-0 truncate">{kind}</span>}
             {row.blocked && <span className="text-error">Blocked</span>}
           </>
         ) : (
           <>
-            <span className="shrink-0 rounded-full bg-pr-fill px-2 py-0.5 text-pr">
-              PR #{row.number}
-              {row.isDraft && " draft"}
-            </span>
+            <PullRequestPill
+              url={row.url}
+              number={row.number}
+              state={row.isDraft ? "draft" : "open"}
+              details={<LazyDetails repo={row.repo} number={row.number} />}
+            />
             <span className="min-w-0 truncate">{row.repo}</span>
-            <span
-              className="min-w-12 truncate rounded-full bg-branch-fill px-2 py-0.5 text-branch"
-              title={branch}
-            >
-              {branch}
-            </span>
+            <BranchPill branch={branch} />
           </>
         )}
       </div>

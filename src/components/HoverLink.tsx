@@ -24,7 +24,7 @@ export const DetailsContext = createContext<(change: 1 | -1) => void>(() => {});
 /**
  * A link that shows details on hover or keyboard focus. The details stay open
  * while the pointer is on them, and always fit inside the window. Without an
- * address it only shows them.
+ * address it only shows them, and without details it is just a link.
  */
 export function HoverLink({
   href,
@@ -34,11 +34,12 @@ export function HoverLink({
 }: {
   href: string | null;
   className: string;
-  details: ReactNode;
+  details?: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
+  const isShown = open && (failed || details !== undefined);
   const id = useId();
   const anchor = useRef<HTMLElement | null>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -58,7 +59,7 @@ export function HoverLink({
   useEffect(() => () => clearTimeout(timer.current), []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!isShown) return;
     countDetails(1);
     const close = () => setOpen(false);
     const onKeyDown = (event: KeyboardEvent) => {
@@ -73,12 +74,12 @@ export function HoverLink({
       window.removeEventListener("scroll", close, true);
       window.removeEventListener("resize", close);
     };
-  }, [open, countDetails]);
+  }, [isShown, countDetails]);
 
   useLayoutEffect(() => {
     const link = anchor.current;
     const box = panel.current;
-    if (!open || !link || !box) return;
+    if (!isShown || !link || !box) return;
     const place = () => {
       const from = link.getBoundingClientRect();
       const size = box.getBoundingClientRect();
@@ -94,7 +95,7 @@ export function HoverLink({
     const grows = new ResizeObserver(place);
     grows.observe(box);
     return () => grows.disconnect();
-  }, [open]);
+  }, [isShown]);
 
   function onClick(event: MouseEvent) {
     event.preventDefault();
@@ -115,7 +116,7 @@ export function HoverLink({
       anchor.current = element;
     },
     className,
-    "aria-describedby": open ? id : undefined,
+    "aria-describedby": isShown ? id : undefined,
     onClick,
     onPointerEnter: () => openSoon(OPEN_MS),
     onPointerLeave: closeSoon,
@@ -136,7 +137,7 @@ export function HoverLink({
           {children}
         </a>
       )}
-      {open &&
+      {isShown &&
         createPortal(
           <div
             ref={panel}
