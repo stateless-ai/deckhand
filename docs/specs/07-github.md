@@ -1,6 +1,6 @@
 # Slice 7: branches, pull requests and My work
 
-Status: waiting for approval
+Status: approved 2026-12-23
 
 Today a card says what an agent does, but not where its work ends up. After this slice, cards show the branch, its pull request and work that could be lost, and My work lists what waits for the user on GitHub.
 
