@@ -4,12 +4,20 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use deckhand_protocol::{MAX_LINE, MISSED, MISSED_IS_FULL, Message};
 
 /// The reporter's own limit is 250 ms. The rest is for starting it on a busy Mac.
 const LIMIT: Duration = Duration::from_millis(1_000);
+
+/// Some tests start many reporters at once. Beside them the others would run
+/// into the reporter's time limit, so each test has the Mac for itself.
+fn alone() -> MutexGuard<'static, ()> {
+    static TURN: Mutex<()> = Mutex::new(());
+    TURN.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 fn socket(name: &str) -> PathBuf {
     let path = std::env::temp_dir().join(format!("dh-{}-{name}", std::process::id()));
@@ -51,6 +59,7 @@ fn received(listener: &UnixListener) -> Message {
 
 #[test]
 fn it_sends_the_event() {
+    let _turn = alone();
     let path = socket("send");
     let listener = UnixListener::bind(&path).expect("a socket");
     run(CLAUDE, &path, EVENT);
@@ -66,6 +75,7 @@ fn it_sends_the_event() {
 
 #[test]
 fn large_tool_output_does_not_matter() {
+    let _turn = alone();
     let path = socket("large");
     let listener = UnixListener::bind(&path).expect("a socket");
     let output = "x".repeat(3_000_000);
@@ -78,6 +88,7 @@ fn large_tool_output_does_not_matter() {
 
 #[test]
 fn it_is_silent_when_nobody_listens() {
+    let _turn = alone();
     run(CLAUDE, &socket("missing"), EVENT);
     // The app crashed and left its socket behind.
     let path = socket("left");
@@ -87,6 +98,7 @@ fn it_is_silent_when_nobody_listens() {
 
 #[test]
 fn it_is_silent_about_anything_it_cannot_read() {
+    let _turn = alone();
     let path = socket("junk");
     let _listener = UnixListener::bind(&path).expect("a socket");
     for input in [
@@ -106,6 +118,7 @@ fn it_is_silent_about_anything_it_cannot_read() {
 
 #[test]
 fn it_gives_up_on_an_app_that_never_answers() {
+    let _turn = alone();
     let path = socket("stuck");
     let _listener = UnixListener::bind(&path).expect("a socket");
     // Nobody accepts. More of them than the queue holds.
@@ -122,6 +135,7 @@ fn it_gives_up_on_an_app_that_never_answers() {
 
 #[test]
 fn it_stops_when_its_input_never_ends() {
+    let _turn = alone();
     let path = socket("open");
     let _listener = UnixListener::bind(&path).expect("a socket");
     let start = Instant::now();
@@ -139,6 +153,7 @@ fn it_stops_when_its_input_never_ends() {
 
 #[test]
 fn it_tells_scripted_runs_and_the_desktop_app_apart() {
+    let _turn = alone();
     // What each kind of session calls itself, recorded with version 2.1.357.
     for (name, scripted) in [
         (Some("sdk-cli"), true),
@@ -180,6 +195,7 @@ fn closed_app(name: &str) -> PathBuf {
 
 #[test]
 fn it_notes_what_nobody_hears() {
+    let _turn = alone();
     let path = closed_app("notes");
     let missed = path.with_file_name(MISSED);
     run(CLAUDE, &path, EVENT);
@@ -209,6 +225,7 @@ fn it_notes_what_nobody_hears() {
 
 #[test]
 fn notes_stop_growing() {
+    let _turn = alone();
     let path = closed_app("full");
     let missed = path.with_file_name(MISSED);
     let file = std::fs::File::create(&missed).expect("a file");
