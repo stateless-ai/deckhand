@@ -191,3 +191,19 @@ Started 2026-12-24. Claude wrote everything that starts a program or a script, f
 - A script for Terminal waited two minutes for a question of macOS that nobody saw. Scripts have a time limit now.
 - Windows in Ghostty stayed open after their agent had ended.
 - Once the old copy of the app was tested instead of the new one, because it was opened before the build was done.
+
+## Slice 10b: bring a session in
+
+Started 2026-12-24. Claude wrote ending and starting, finding the shell and the tab, the one line that is typed, and the question.
+
+**Qwen**
+
+| Task                              | Result                                                                                       |
+| --------------------------------- | -------------------------------------------------------------------------------------------- |
+| 20: which options are taken along | Right in every case, about 5 min. One case in its test had lost an argument, Claude fixed it |
+
+**What Claude got wrong**
+
+- The first version showed a finished conversation as "Starting" after the move, because the agent's card began with nothing. The trial with the real Claude Code showed it.
+- It nearly kept saying that Deckhand never types in other windows, in the text before macOS asks for permission.
+- One test of the hover details could press Escape before the page listened for it, and failed once while Qwen kept the Mac busy. It waits now.

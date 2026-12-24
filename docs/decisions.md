@@ -78,6 +78,13 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Titles of sessions in Claude desktop, and whether they are archived, are read from the app's own files.
 - What was reached in each app is in `docs/terminals.md`.
 
+## Bringing a session in (slice 10b)
+
+- The old copy is asked to end with SIGTERM instead of typed keys, and never by force. The new one starts only when macOS says that the old one is gone.
+- The card stays while the session moves, and becomes the agent's card in one step. If the agent cannot start, it is back and shows the command to go on with.
+- Deckhand types into other apps in one place only, `places/tab.rs`: one fixed line, in the tab the session came from, once the shell where the command was typed is in front again.
+- Options are read from the process. Only those listed in the slice's plan are taken along, the others are named before anything ends. Its environment is never read, so variables that were set only for that command are not taken along.
+
 ## Look
 
 - Compact design in warm charcoal, or warm off-white in light mode. Plain card backgrounds and edges; the status pill shows the status. Tool names keep their own colors. Titles 15 px, body 14 px, nothing below 12 px.

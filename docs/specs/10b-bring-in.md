@@ -74,3 +74,19 @@ No new dependencies.
 - A session from Ghostty, Terminal, tmux and VS Code goes on in Deckhand with its whole conversation
 - No conversation is ever lost or open twice, also when a step fails
 - All tests and checks pass
+
+## Result
+
+Built on 2026-12-24. Tried in a separate copy of the app with the real Claude Code, in a tmux that stood for the user's own: a session that was done, one in the middle of a command, one that waited for permission, one without a prompt, and two at once. The agent's card was there after about 0.3 seconds, and the old tab showed the same screen.
+
+Different from the plan:
+
+- The card keeps its status, model and last message while the session moves. Work that was stopped shows as "Interrupted"
+- `--resume`, `--continue` and other options that only choose a conversation are left out without being named
+
+Good to know:
+
+- Variables that were set only for that command, as in `NAME=x claude`, are not taken along. Deckhand never reads a process's environment
+- Conversations are looked for in the folder of Claude Code that Deckhand is connected to
+
+Not tried yet, because macOS asks the owner first: the old tab in Ghostty from the finished app, and in Terminal. The script for Ghostty was tried on its own.
