@@ -42,7 +42,7 @@ export function Deck({
   onTryDemo: () => void;
   onLeaveDemo: () => void;
 }) {
-  const [mostColumns, setMostColumns] = useState<ColumnCount>(4);
+  const [columns, setColumns] = useState<ColumnCount>(4);
   const pointer = usePointerHold();
   const [focusInside, setFocusInside] = useState(false);
   const [current, setCurrent] = useState<string | null>(null);
@@ -60,7 +60,7 @@ export function Deck({
     sessions,
     pointer.held || focusInside || openDetails > 0,
   );
-  const grid = useCardGrid(room, cards.length, mostColumns);
+  const grid = useCardGrid(room, cards.length, columns);
   useSlide(list, cards.map(({ id }) => id).join("\n"));
 
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -198,8 +198,8 @@ export function Deck({
         sessions={sessions}
         isDemo={isDemo}
         onLeaveDemo={onLeaveDemo}
-        columns={mostColumns}
-        onColumnsChange={setMostColumns}
+        columns={columns}
+        onColumnsChange={setColumns}
         panel={panel}
         onToggle={(next) => setPanel((open) => (open === next ? null : next))}
         startButton={startButton}

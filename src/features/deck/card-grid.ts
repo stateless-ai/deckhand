@@ -12,42 +12,25 @@ const MIN_HEIGHT = 230;
 /** The same as `--deck-gap`. */
 const GAP = 10;
 
-/** Width by height. Wide enough for text, high enough for several lines. */
-const BEST_SHAPE = 1.4;
-
 export interface CardGrid {
   columns: number;
   /** Not all cards fit, even at their smallest. */
   scrolls: boolean;
 }
 
-/** The columns that let equal cards fill the space best. */
+/** As many columns as the user wants, as long as cards can be read. */
 export function cardGrid(space: {
   width: number;
   height: number;
   count: number;
-  /** The most columns the user wants. */
-  most: number;
+  wanted: number;
 }): CardGrid {
-  const { width, height, count, most } = space;
-  let widest = 1;
-  let best: { columns: number; empty: number; misshape: number } | null = null;
-  for (let columns = 1; columns <= Math.min(most, count); columns += 1) {
-    const cardWidth = (width - GAP * (columns - 1)) / columns;
-    if (columns > 1 && cardWidth < MIN_WIDTH) break;
-    widest = columns;
-    const rows = Math.ceil(count / columns);
-    const cardHeight = (height - GAP * (rows - 1)) / rows;
-    if (cardHeight < MIN_HEIGHT) continue;
-    const empty = 1 - count / (rows * columns);
-    const misshape = Math.abs(Math.log(cardWidth / cardHeight / BEST_SHAPE));
-    const isBetter =
-      best === null ||
-      empty < best.empty ||
-      (empty === best.empty && misshape < best.misshape);
-    if (isBetter) best = { columns, empty, misshape };
-  }
-  return { columns: best?.columns ?? widest, scrolls: best === null };
+  const { width, height, count, wanted } = space;
+  const readable = Math.floor((width + GAP) / (MIN_WIDTH + GAP));
+  const columns = Math.max(1, Math.min(wanted, count, readable));
+  const rows = Math.ceil(count / columns);
+  const cardHeight = (height - GAP * (rows - 1)) / rows;
+  return { columns, scrolls: cardHeight < MIN_HEIGHT };
 }
 
 /** Every card gets the same size, whatever is in it. */
@@ -64,7 +47,7 @@ export function gridStyle({ columns, scrolls }: CardGrid): CSSProperties {
 export function useCardGrid(
   room: RefObject<HTMLElement | null>,
   count: number,
-  most: number,
+  wanted: number,
 ): CardGrid {
   const [size, setSize] = useState({ width: 0, height: 0 });
 
@@ -89,5 +72,5 @@ export function useCardGrid(
     return () => observer.disconnect();
   }, [room]);
 
-  return cardGrid({ ...size, count, most });
+  return cardGrid({ ...size, count, wanted });
 }

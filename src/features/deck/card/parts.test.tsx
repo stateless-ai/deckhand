@@ -279,7 +279,8 @@ it("shows on hover what would be lost, without a link", async () => {
 });
 
 it("says how old the details are while GitHub does not answer", async () => {
-  const asOf = Date.now() - 12 * 60_000;
+  // Not on the edge of a minute, because the shared clock may be a bit behind.
+  const asOf = Date.now() - 12.5 * 60_000;
   render(
     <Chips
       branch={null}
