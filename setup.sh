@@ -93,6 +93,9 @@ install() {
 
 check_mac() {
   [ "$(uname -s)" = Darwin ] || stop "$NAME is a Mac app and needs macOS."
+  if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" != 1 ]; then
+    stop "$NAME needs a Mac with Apple silicon (M1 or newer)." "This Mac has an Intel processor."
+  fi
   local version
   version=$(sw_vers -productVersion)
   if [ "${version%%.*}" -lt "$OLDEST_MACOS" ]; then

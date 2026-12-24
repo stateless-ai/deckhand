@@ -20,13 +20,13 @@ Not there yet:
 
 ## Install
 
-Needs macOS 14 or newer. It was only tried on macOS 27 with Apple silicon so far.
+Needs a Mac with Apple silicon (M1 or newer) and macOS 14 or newer. It was only tried on macOS 27 so far.
 
 ### Download
 
 The first release is not out yet. Until then, [build it yourself](#build-it-yourself).
 
-1. Get `Deckhand-<version>.dmg` from [Releases](https://github.com/stateless-ai/deckhand/releases). It works on Apple silicon and Intel
+1. Get `Deckhand-<version>.dmg` from [Releases](https://github.com/stateless-ai/deckhand/releases)
 2. Open it and drag Deckhand into Applications
 3. Open Deckhand. macOS blocks it the first time, because it is not signed with a paid Apple account
 4. Go to System Settings, Privacy & Security, scroll down and choose "Open Anyway". This is needed only once for each version
@@ -92,7 +92,7 @@ If you only drag the app to the Trash, its hooks stay behind. They do no harm, b
 
     ./setup.sh --no-install   # says what is missing
     pnpm tauri dev            # leaves your real Claude Code settings alone
-    pnpm check                # every check, the same as on GitHub
+    pnpm check                # every check. GitHub runs those that need no Mac
 
 `pnpm check` also needs `brew install gitleaks cargo-audit`. Demo mode opens with the button in an empty deck, or with `--demo`.
 

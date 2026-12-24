@@ -1,7 +1,5 @@
-// Runs every check: `pnpm check`. On GitHub `--part=any` runs what works on
-// every system, and `--part=mac` the rest, because Macs are scarce there.
-// What does not depend on each other runs at
-// the same time. Prints the output of a check only when it fails.
+// Runs every check: `pnpm check`. GitHub runs only what needs no Mac,
+// with `--part=any`. What does not depend on each other runs at the same time. Prints the output of a check only when it fails.
 
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -80,14 +78,13 @@ function run([name, program, args, more = {}]) {
 }
 
 const part = process.argv.find((arg) => arg.startsWith("--part="))?.slice(7);
-const parts = { any: anywhere, mac };
-if (part !== undefined && !(part in parts)) {
-  console.log("Unknown part: use --part=any or --part=mac");
+if (part !== undefined && part !== "any") {
+  console.log("Unknown part: there is only --part=any");
   process.exit(1);
 }
 // Together, the first groups of both run at the same time.
 const groups = part
-  ? parts[part]
+  ? anywhere
   : [[...anywhere.flat(), ...mac[0]], ...mac.slice(1)];
 
 for (const group of groups) {

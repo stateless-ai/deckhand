@@ -30,7 +30,7 @@ Qwen has no shell and does not see this file, so each task file stands alone: go
 
 ## Checks
 
-    pnpm check        # everything, the same as on GitHub, before every push
+    pnpm check        # everything, before every push. GitHub runs only what needs no Mac
 
 It needs `gitleaks` and `cargo-audit` from Homebrew. The parts are listed in `scripts/check.mjs`. To run one alone:
 

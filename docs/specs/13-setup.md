@@ -15,7 +15,7 @@ Someone who finds the repo can install Deckhand with one command or one download
 
 ## Installing from a DMG
 
-- Each release on GitHub has one DMG for Apple silicon and Intel, and its checksum
+- The DMG on GitHub is for Apple silicon, with its checksum
 - It is not signed with an Apple account, so macOS blocks it the first time. The README and the release say how to allow it: System Settings, Privacy & Security, "Open Anyway"
 
 ## Taking Deckhand out again
@@ -33,15 +33,14 @@ Someone who finds the repo can install Deckhand with one command or one download
   - known problems in npm and Rust packages
   - secrets and personal paths, in the files and the whole history
   - the built app opens in demo mode and shows its cards, in a folder of its own
-- Our own workflow on GitHub Actions, `ci.yml`, runs the same checks for each pull request and each push to `main`: on Linux what works everywhere, and on a clean Mac the Rust tests, the setup script and the app. Macs are scarce there, and Docker cannot run macOS. It can only read the code and gets no secrets
-- They also run on this Mac before every push. Work does not wait for GitHub, except for a release
-- GitHub Actions is switched on again when the workflow is ready. If GitHub has no free Mac, that is told apart from a real failure
+- Our own workflow on GitHub Actions, `ci.yml`, runs what needs no Mac for each pull request and each push to `main`. It can only read the code and gets no secrets
+- Everything runs on the development Mac before every push
+- An Intel Mac is told by `./setup.sh` that Deckhand needs Apple silicon
 
 ## Releases
 
-- A second workflow of our own, `release.yml`. It starts only by hand, with a version the owner names, never on a push
-- It runs all checks on that exact commit of `main`, then builds the DMG. One failure stops it
-- It makes a draft on GitHub with the DMG, its checksum and notes from the merged pull requests. Only the owner publishes it
+- `scripts/dmg.sh` builds the DMG on the development Mac, opens the app on it and writes the checksum. All checks pass on that commit of `main` first
+- It is put on GitHub as a draft, with notes from the merged pull requests. Only the owner publishes it
 - The first version is 0.1.0. This slice makes no release by itself
 
 ## README and other pages
@@ -58,7 +57,7 @@ Scanned on 2026-12-24: every version of every file, all commit messages and pull
 
 ## Ways that were considered
 
-- **Checks and releases only on this Mac.** Nothing to wait for, but things can pass here only because they are already installed. Not chosen: our workflows run on GitHub
+- **Checks and releases only on this Mac.** Nothing to wait for, but things can pass here only because they are already installed. Chosen in the end for what needs a Mac, because GitHub's Macs were not dependable
 - **A signed app.** Opens without a detour, but costs 99 USD a year. Can be added later without changing the rest
 - **Taking out with a script only.** It would need a second version of the careful code that edits Claude Code's settings, and people with the DMG would not have it. Not chosen
 
@@ -75,7 +74,7 @@ Claude: the setup script, taking out, the workflows and the security pass. Qwen:
 - The setup script with stand-ins for Homebrew and each tool: nothing there, everything there, too old, one that fails, a path with spaces
 - For real on this Mac from a fresh clone, where the tools are already there
 - Taking out, with folders of its own: entries of others stay, broken settings, agents running, twice in a row. Never with the owner's settings
-- The DMG: built, opened, and the app started from it. On Intel only through Rosetta, if that is installed
+- The DMG: built, opened, and the app started from it
 
 Not tested: a Mac with nothing on it, and older versions of macOS. The README says which version it was tried on.
 
@@ -83,21 +82,17 @@ Not tested: a Mac with nothing on it, and older versions of macOS. The README sa
 
 - A fresh clone gets to an open app with one command
 - Nothing of Deckhand is left after taking it out
-- `pnpm check` passes here and on GitHub, and a broken test stops a release
+- `pnpm check` passes here, and its part without a Mac on GitHub
 - The owner has downloaded a draft release and opened it
 
 ## Result
 
-Built on 2026-12-24. Tried for real on the development Mac: `./setup.sh` from a fresh clone, 1 min 22 s until the app was open in Applications, with the tools already there. The DMG was built for both kinds of Mac, and the app on it opened and showed its cards on Apple silicon. Taking out was tried with that app in a made-up home folder: only Deckhand's own things were gone.
+Built on 2026-12-24. Tried for real on the development Mac: `./setup.sh` from a fresh clone, 1 min 22 s until the app was open in Applications, with the tools already there. The app on the DMG opened and showed its cards. Taking out was tried with that app in a made-up home folder: only Deckhand's own things were gone.
 
 Different from the plan:
 
-- The checks on GitHub have two parts. What works everywhere runs on Linux, because Macs are scarce there
-- On GitHub the Mac part runs on an Intel Mac, because those with Apple silicon often do not start there. It runs when a pull request is ready, on `main` and before a release, not for drafts or when only texts changed
-- tmux for that Mac is built by `scripts/tmux.sh` and kept, because Homebrew compiled everything around it too
+- Only Apple silicon, and no Mac on GitHub. The Intel Macs there were slow and failed three times for reasons of their own, such as programs without a signature and building tmux. Those with Apple silicon often do not start. The price: no clean, separate Mac tests the app
 - A card's title has a small arrow, so that it can be seen that it opens the conversation
 - If setup installs Homebrew itself, it adds it to the shell's profile. Otherwise new terminals would not find `claude`
 
-Found by GitHub's Intel Mac: only on Apple silicon does the compiler sign what it builds. On Intel the reporter had no signature, and the app could not be built, with `./setup.sh` neither. It is signed in its own step now.
-
-Not tried: a Mac without any of the tools, and macOS older than 27. The release workflow can only start once it is on `main`.
+Not tried: a Mac without any of the tools, and macOS older than 27.

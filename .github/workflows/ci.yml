@@ -1,26 +1,23 @@
+# What needs no Mac. The rest runs on the development Mac before each push, with
+# `pnpm check`: GitHub's Macs with Apple silicon often do not start.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  # The release runs the same checks first.
-  workflow_call:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  # What works on every system. GitHub has these machines at once.
   anywhere:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    concurrency:
-      group: anywhere-${{ github.workflow }}-${{ github.ref }}
-      cancel-in-progress: true
-    outputs:
-      needs-mac: ${{ steps.changes.outputs.needs-mac }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -39,64 +36,3 @@ jobs:
           echo /home/linuxbrew/.linuxbrew/bin >>"$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile
       - run: pnpm check --part=any
-      - name: Does this change more than texts
-        id: changes
-        env:
-          # Neither exists when a release calls this.
-          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          needs=true
-          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            git diff --name-only "$BEFORE...HEAD" >changed.txt
-            grep -qvE '^(docs/|LICENSE$|[^/]+\.md$|\.github/ISSUE_TEMPLATE/)' changed.txt || needs=false
-          fi
-          echo "needs-mac=$needs" | tee -a "$GITHUB_OUTPUT"
-
-  # Deckhand only builds and opens on a Mac. Drafts are checked before each push
-  # on the development Mac, so this waits until a pull request is ready.
-  mac:
-    needs: anywhere
-    if: needs.anywhere.outputs.needs-mac == 'true' && !github.event.pull_request.draft
-    # A run that is stopped halfway cannot store what it compiled.
-    concurrency:
-      group: mac-${{ github.workflow }}-${{ github.ref }}
-      cancel-in-progress: false
-    env:
-      # Smaller and faster to build. Nobody opens a debugger there.
-      CARGO_PROFILE_DEV_DEBUG: 0
-    # Intel, because GitHub is often out of Apple silicon. The development Mac
-    # has that, so both are tested.
-    runs-on: macos-26-intel
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-        with:
-          # Compiling takes most of the time, also for the next try.
-          cache-on-failure: true
-      - uses: actions/cache/restore@v6
-        id: tmux
-        with:
-          path: ~/tmux
-          key: tmux-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/tmux.sh') }}
-      - if: steps.tmux.outputs.cache-hit != 'true'
-        run: scripts/tmux.sh ~/tmux
-      # At once, so that it is kept when a check fails.
-      - if: steps.tmux.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: ~/tmux
-          key: ${{ steps.tmux.outputs.cache-primary-key }}
-      - run: sudo ln -sf ~/tmux/bin/tmux /usr/local/bin/tmux
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check --part=mac
-      - name: The lockfiles did not change
-        run: git diff --exit-code

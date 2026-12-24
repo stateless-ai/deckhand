@@ -70,6 +70,7 @@ const tools: Record<string, string> = {
 const system: Record<string, string> = {
   uname: 'echo "${SYSTEM:-Darwin}"',
   sw_vers: 'echo "${MACOS:-27.0}"',
+  sysctl: 'echo "${APPLE_SILICON-1}"',
   "xcode-select": 'if [ "$1" = -p ]; then exit "${NO_APPLE_TOOLS:-0}"; fi',
   curl: "exit 1",
   open: "",
@@ -226,6 +227,7 @@ describe("setup.sh", () => {
     [{ NO_APPLE_TOOLS: "2" }, [], "Command Line Tools are missing"],
     [{ MACOS: "13.7" }, [], "needs macOS 14"],
     [{ SYSTEM: "Linux" }, [], "is a Mac app"],
+    [{ APPLE_SILICON: "" }, [], "needs a Mac with Apple silicon"],
     [{ BUILD_FAILS: "1" }, [], "could not be built"],
     [{ PACKAGES_BLOCKED: "1" }, [], "use the DMG"],
     [{}, ["brew"], "Homebrew could not be downloaded"],

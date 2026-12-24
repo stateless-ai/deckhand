@@ -107,8 +107,8 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Two ways to install: `./setup.sh`, and a DMG that is not signed with an Apple account. Signing can be added later.
 - Setup never updates a tool that is there. If it installed Homebrew itself, it also adds Homebrew to the shell's profile, or new terminals would not find `claude`.
 - The app takes itself out with `--uninstall`, so that the code that edits Claude Code's settings exists once. There is no button for it.
-- Our own workflows run on GitHub Actions: the checks for each pull request and on `main`, and a release that starts by hand and ends as a draft. Only the owner publishes.
-- On GitHub the Mac part runs when a pull request is ready, on `main` and before a release, but not for drafts or when only texts changed. It runs on Intel Macs, because those with Apple silicon often do not start there. GitHub ends Intel in August 2027.
+- Our own workflow on GitHub Actions checks each pull request and `main`. The DMG is built on the development Mac with `scripts/dmg.sh`. Only the owner puts it on GitHub.
+- Only Apple silicon, since 2026-12-24. GitHub's Intel Macs were slow and failed on their own, and those with Apple silicon often do not start. So GitHub runs what needs no Mac, and everything else runs on the development Mac before each push. Setup says so on an Intel Mac.
 - `pnpm check` is one command for all checks, here and there. `--self-test` opens the real app and looks for the cards in its window.
 - Some companies hold new packages back. Setup never works around that. It points to the DMG, which needs no packages. A release does not wait for packages to get older.
 - The repo names no npm server, so that a company's own one is used. Without one it is the public one. The lockfile never names a private one.
