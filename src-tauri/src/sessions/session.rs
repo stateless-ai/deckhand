@@ -132,9 +132,6 @@ pub struct Session {
     pub hidden: Option<Hidden>,
     #[serde(default)]
     pub is_desktop: bool,
-    /// Since when it has worked without the user: their last prompt or answer.
-    #[serde(default)]
-    pub alone_since: Option<Nanos>,
     /// The agent Deckhand started, whose terminal belongs on this card.
     #[serde(default)]
     pub agent: Option<AgentId>,
@@ -178,7 +175,6 @@ impl Session {
             subagents_from: 0,
             hidden: None,
             is_desktop: event.is_desktop,
-            alone_since: Some(event.at),
             agent: None,
             reconnecting: None,
         }

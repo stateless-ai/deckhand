@@ -29,7 +29,7 @@ pub const LABEL: &str = "settings";
 const LOOK: Duration = Duration::from_millis(500);
 
 /// The settings that the window may change.
-const KEYS: [&str; 12] = [
+const KEYS: [&str; 10] = [
     "theme",
     "columns",
     "githubOwner",
@@ -40,8 +40,6 @@ const KEYS: [&str; 12] = [
     "hide",
     "reviewBots",
     "issueBranch",
-    "longWorkMinutes",
-    "reminderMinutes",
 ];
 
 /// Which run follows the settings for each window. An older one ends by itself,

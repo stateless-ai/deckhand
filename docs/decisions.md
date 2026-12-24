@@ -68,6 +68,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Deckhand never changes or offers to change the notifications of other apps. Whoever gets two alerts switches one off in that app or in System Settings. This replaces "detect the user's own notification settings and offer to remove them", for Claude Code and Codex.
 - Deckhand's own alerts are simply on. macOS asks once, when the app first opens. No button, line or switch for them in the app.
 - Alerts are sent at once, without waiting whether the user answers by themselves.
+- There is exactly one kind of alert since slice 15: an agent needs the user, sent once. No alert when work is done or has failed, no reminder, and nothing about alerts in Settings. This replaces the optional ones in section 9 of the spec.
 - A small native macOS module instead of Tauri's plugin, which uses an interface that Apple has replaced, always says that alerts are allowed, and cannot take one back. It needs `objc2-user-notifications`.
 
 ## Going to a session and popping out (slice 10)
@@ -98,7 +99,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - The file stays `settings.json`, for people who like to edit it. It gets no backup at each change, because only Deckhand and the user write it. The settings of Claude Code still do.
 - The look belongs to the whole app: Rust sets it before the first page is drawn, and all windows follow it like they follow the Mac.
 - The terminal is a dropdown with Ghostty, Terminal, iTerm and a custom command. iTerm is fully supported since 2026-12-24.
-- One reminder each time an agent waits, off at first. The owner did not want quiet hours.
+- No quiet hours. The reminder of slice 12 is gone since slice 15.
 - The first steps are only for someone without a settings file and without cards. They end with the first card. macOS asks about alerts on their last page, or when they are skipped.
 - Deckhand looks for tools and shows the command that installs one. It never runs it.
 

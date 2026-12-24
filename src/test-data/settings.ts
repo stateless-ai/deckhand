@@ -13,8 +13,6 @@ export function settings(over: Partial<Settings> = {}): Settings {
     hide: [],
     reviewBots: [],
     issueBranch: "issue-<number>",
-    longWorkMinutes: 10,
-    reminderMinutes: 0,
     ...over,
   };
 }

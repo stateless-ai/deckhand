@@ -1,7 +1,7 @@
 //! What an alert says. It can be read on a locked screen, so it never contains
 //! a prompt, a command or a message.
 
-use super::{Alert, Kind};
+use super::Alert;
 use crate::sessions::event::Tool;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,11 +17,11 @@ pub fn text(alerts: &[Alert]) -> Text {
             body: String::new(),
         },
         Some(single) if alerts.len() == 1 => Text {
-            title: format!("{}{}", tool_name(single.tool), kind_suffix(single)),
+            title: format!("{} needs you", tool_name(single.tool)),
             body: single_body(single),
         },
         Some(_) => Text {
-            title: multi_title(alerts),
+            title: format!("{} agents need you", alerts.len()),
             body: multi_body(alerts),
         },
     }
@@ -31,15 +31,6 @@ fn tool_name(tool: Tool) -> &'static str {
     match tool {
         Tool::Claude => "Claude Code",
         Tool::Codex => "Codex",
-    }
-}
-
-fn kind_suffix(alert: &Alert) -> &'static str {
-    match alert.kind {
-        Kind::NeedsYou if alert.is_reminder => " still needs you",
-        Kind::NeedsYou => " needs you",
-        Kind::Finished => " is done",
-        Kind::Failed => " stopped",
     }
 }
 
@@ -53,32 +44,6 @@ fn single_body(alert: &Alert) -> String {
         parts.push(branch.clone());
     }
     parts.join(" · ")
-}
-
-fn count_kind(alerts: &[Alert], kind: Kind) -> u64 {
-    alerts.iter().filter(|a| a.kind == kind).count() as u64
-}
-
-fn multi_title(alerts: &[Alert]) -> String {
-    let entries: [(u64, &str, &str); 3] = [
-        (count_kind(alerts, Kind::NeedsYou), "needs you", "need you"),
-        (count_kind(alerts, Kind::Finished), "is done", "are done"),
-        (count_kind(alerts, Kind::Failed), "stopped", "stopped"),
-    ];
-    let mut parts = Vec::new();
-    for (count, one, many) in entries {
-        if count == 0 {
-            continue;
-        }
-        let word = if count == 1 { one } else { many };
-        if parts.is_empty() {
-            let agents = if count == 1 { "agent" } else { "agents" };
-            parts.push(format!("{count} {agents} {word}"));
-        } else {
-            parts.push(format!("{count} {word}"));
-        }
-    }
-    parts.join(", ")
 }
 
 fn multi_body(alerts: &[Alert]) -> String {
@@ -97,7 +62,6 @@ mod tests {
 
     fn alert(
         tool: Tool,
-        kind: Kind,
         reason: Option<&'static str>,
         folder: &'static str,
         branch: Option<&'static str>,
@@ -105,8 +69,6 @@ mod tests {
         Alert {
             session: String::new(),
             since: 0,
-            kind,
-            is_reminder: false,
             tool,
             folder: folder.to_string(),
             branch: branch.map(str::to_string),
@@ -115,108 +77,40 @@ mod tests {
     }
 
     #[test]
-    fn title_single_needs_you() {
-        let t = text(&[alert(Tool::Claude, Kind::NeedsYou, None, "shop", None)]);
-        assert_eq!(t.title, "Claude Code needs you");
+    fn one_agent_is_named_with_what_is_known() {
+        let reason = Some("Needs permission");
+        for (alert, title, body) in [
+            (
+                alert(Tool::Claude, reason, "shop", Some("main")),
+                "Claude Code needs you",
+                "Needs permission · shop · main",
+            ),
+            (
+                alert(Tool::Codex, reason, "shop", None),
+                "Codex needs you",
+                "Needs permission · shop",
+            ),
+            (
+                alert(Tool::Codex, None, "shop", None),
+                "Codex needs you",
+                "shop",
+            ),
+        ] {
+            let text = text(&[alert]);
+            assert_eq!((text.title.as_str(), text.body.as_str()), (title, body));
+        }
     }
 
     #[test]
-    fn title_single_finished() {
-        let t = text(&[alert(Tool::Codex, Kind::Finished, None, "shop", None)]);
-        assert_eq!(t.title, "Codex is done");
-    }
-
-    #[test]
-    fn title_single_failed() {
-        let t = text(&[alert(Tool::Claude, Kind::Failed, None, "shop", None)]);
-        assert_eq!(t.title, "Claude Code stopped");
-    }
-
-    #[test]
-    fn title_three_needs_you() {
-        let a = alert(Tool::Claude, Kind::NeedsYou, None, "shop", None);
-        let b = alert(Tool::Codex, Kind::NeedsYou, None, "blog", None);
-        let c = alert(Tool::Codex, Kind::NeedsYou, None, "docs", None);
-        assert_eq!(text(&[a, b, c]).title, "3 agents need you");
-    }
-
-    #[test]
-    fn title_two_finished() {
-        let a = alert(Tool::Claude, Kind::Finished, None, "shop", None);
-        let b = alert(Tool::Codex, Kind::Finished, None, "blog", None);
-        assert_eq!(text(&[a, b]).title, "2 agents are done");
-    }
-
-    #[test]
-    fn title_two_failed() {
-        let a = alert(Tool::Claude, Kind::Failed, None, "shop", None);
-        let b = alert(Tool::Codex, Kind::Failed, None, "blog", None);
-        assert_eq!(text(&[a, b]).title, "2 agents stopped");
-    }
-
-    #[test]
-    fn title_one_needs_you_one_finished() {
-        let a = alert(Tool::Claude, Kind::NeedsYou, None, "shop", None);
-        let b = alert(Tool::Codex, Kind::Finished, None, "blog", None);
-        assert_eq!(text(&[a, b]).title, "1 agent needs you, 1 is done");
-    }
-
-    #[test]
-    fn title_two_needs_you_one_finished_one_failed() {
-        let a = alert(Tool::Claude, Kind::NeedsYou, None, "shop", None);
-        let b = alert(Tool::Claude, Kind::NeedsYou, None, "shop", None);
-        let c = alert(Tool::Codex, Kind::Finished, None, "blog", None);
-        let d = alert(Tool::Codex, Kind::Failed, None, "docs", None);
-        assert_eq!(
-            text(&[a, b, c, d]).title,
-            "2 agents need you, 1 is done, 1 stopped"
-        );
-    }
-
-    #[test]
-    fn title_kinds_are_ordered_not_input_order() {
-        let a = alert(Tool::Claude, Kind::Finished, None, "shop", None);
-        let b = alert(Tool::Codex, Kind::NeedsYou, None, "blog", None);
-        let c = alert(Tool::Codex, Kind::NeedsYou, None, "docs", None);
-        assert_eq!(text(&[a, b, c]).title, "2 agents need you, 1 is done");
-    }
-
-    #[test]
-    fn body_reason_folder_branch() {
-        let t = text(&[alert(
-            Tool::Claude,
-            Kind::NeedsYou,
-            Some("Needs permission"),
-            "shop",
-            Some("main"),
-        )]);
-        assert_eq!(t.body, "Needs permission · shop · main");
-    }
-
-    #[test]
-    fn body_reason_folder() {
-        let t = text(&[alert(
-            Tool::Claude,
-            Kind::NeedsYou,
-            Some("Needs permission"),
-            "shop",
-            None,
-        )]);
-        assert_eq!(t.body, "Needs permission · shop");
-    }
-
-    #[test]
-    fn body_folder_only() {
-        let t = text(&[alert(Tool::Codex, Kind::Finished, None, "shop", None)]);
-        assert_eq!(t.body, "shop");
-    }
-
-    #[test]
-    fn body_folders_in_order_without_repeats() {
-        let a = alert(Tool::Claude, Kind::NeedsYou, None, "shop", None);
-        let b = alert(Tool::Codex, Kind::Finished, None, "blog", None);
-        let c = alert(Tool::Codex, Kind::Failed, None, "shop", None);
-        assert_eq!(text(&[a, b, c]).body, "shop, blog");
+    fn several_agents_are_counted_and_each_folder_is_named_once() {
+        let a = alert(Tool::Claude, None, "shop", None);
+        let b = alert(Tool::Codex, None, "blog", None);
+        let c = alert(Tool::Codex, None, "shop", None);
+        let two = text(&[a.clone(), b.clone()]);
+        assert_eq!(two.title, "2 agents need you");
+        let three = text(&[a, b, c]);
+        assert_eq!(three.title, "3 agents need you");
+        assert_eq!(three.body, "shop, blog");
     }
 
     #[test]
