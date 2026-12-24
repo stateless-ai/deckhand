@@ -1,6 +1,6 @@
 # Slice 11: session details
 
-Status: built 2026-12-24, waiting to be tried
+Status: done 2026-12-24
 
 A click on a card's title opens the whole conversation in a window of its own, to read it without going to its terminal or app. It is only for reading.
 
@@ -81,3 +81,5 @@ Good to know:
 
 - Each kind of window has its own list of commands in `src-tauri/permissions/commands.toml`. A new command has to be added there, and a test checks it
 - Changes made by a command are shown as far as Claude Code wrote them down. It leaves some files out
+
+The owner tried it on 2026-12-24 with the finished app, and it worked.
