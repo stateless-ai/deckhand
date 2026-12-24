@@ -7,7 +7,8 @@ import {
   useState,
 } from "react";
 import { DetailsContext } from "../../components/HoverLink";
-import { cardOf } from "../../lib/agents";
+import { cardOf, problemFrom } from "../../lib/agents";
+import { showInOldTab } from "../../lib/bring-in";
 import type { Session } from "../../lib/session";
 import { MyWork } from "../my-work/MyWork";
 import { StartPanel } from "../start/StartPanel";
@@ -70,6 +71,9 @@ export function Deck({
   /** The card of an agent that was just started. */
   const [started, setStarted] = useState<string | null>(null);
 
+  /** What the user should know about a card. */
+  const [note, setNote] = useState<{ card: string; text: string } | null>(null);
+
   const closePanel = useCallback(() => {
     setPanel(null);
     const button = panel === "start" ? startButton : workButton;
@@ -119,6 +123,12 @@ export function Deck({
   function goToStarted(agent: string) {
     setPanel(null);
     setStarted(cardOf(agent));
+  }
+
+  async function goToBroughtIn(agent: string) {
+    goToStarted(agent);
+    const text = await showInOldTab(agent).catch(problemFrom);
+    if (text !== null) setNote({ card: cardOf(agent), text });
   }
 
   function findCard(id: string): HTMLElement | null {
@@ -267,6 +277,9 @@ export function Deck({
                         setExpanded(large ? session.id : null)
                       }
                       onLeaveTerminal={() => goToCard(session.id)}
+                      note={note?.card === session.id ? note.text : null}
+                      onNoteRead={() => setNote(null)}
+                      onBroughtIn={goToBroughtIn}
                       onClose={(id) => close(id, index)}
                     />
                   </div>

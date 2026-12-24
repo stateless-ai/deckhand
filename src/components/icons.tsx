@@ -51,6 +51,14 @@ export function PopOutIcon() {
   );
 }
 
+export function BringInIcon() {
+  return (
+    <Icon>
+      <path d="M1.5 8H9M6.5 5.5L9 8l-2.5 2.5M6 2.5h6.5a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6" />
+    </Icon>
+  );
+}
+
 export function ExpandIcon() {
   return (
     <Icon>
