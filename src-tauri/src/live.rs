@@ -45,8 +45,6 @@ const FAILURE_LOOKS: u32 = 10;
 /// How often time limits are checked, such as cards going quiet.
 const TICK: Duration = Duration::from_secs(5);
 
-const MINUTE: Nanos = 60 * 1_000_000_000;
-
 #[derive(Default)]
 pub struct Decks {
     pub real: Deck,
@@ -133,13 +131,10 @@ pub fn change<T>(app: &AppHandle, edit: impl FnOnce(&mut Decks) -> T) -> tauri::
     if let Some(saver) = &decks.saver {
         saver.save(decks.real.to_save());
     }
-    let long = Nanos::from(decks.settings.long_work_minutes) * MINUTE;
-    let standing = decks.real.standing((long > 0).then_some(long));
-    let remind = Nanos::from(decks.settings.reminder_minutes) * MINUTE;
-    let remind = (remind > 0).then_some(remind);
+    let standing = decks.real.standing();
     let is_in_front = live.is_in_front.load(Ordering::Relaxed);
     // Carried out while locked too, so an alert is not taken back before it is sent.
-    mac::carry_out(&decks.alerts.update(&standing, now(), is_in_front, remind));
+    mac::carry_out(&decks.alerts.update(&standing, now(), is_in_front));
     let after = decks.snapshot();
     if after != before {
         app.emit(DECK_CHANGED, after)?;

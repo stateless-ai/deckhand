@@ -11,8 +11,6 @@ export const columnsSchema = z.union([
 ]);
 export type ColumnCount = z.infer<typeof columnsSchema>;
 
-const minutes = z.number().int().nonnegative();
-
 const settingsSchema = z.object({
   theme: themeSchema,
   columns: columnsSchema,
@@ -25,8 +23,6 @@ const settingsSchema = z.object({
   hide: z.array(z.string()),
   reviewBots: z.array(z.string()),
   issueBranch: z.string(),
-  longWorkMinutes: minutes,
-  reminderMinutes: minutes,
 });
 export type Settings = z.infer<typeof settingsSchema>;
 

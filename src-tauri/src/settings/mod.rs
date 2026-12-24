@@ -42,10 +42,6 @@ pub struct Settings {
     pub issue_branch: String,
     /// Owners, or repos as `owner/name`, that My work leaves out.
     pub hide: Vec<String>,
-    /// How long an agent works before its end is worth an alert. 0 is never.
-    pub long_work_minutes: u32,
-    /// After how long an agent that waits is worth another alert. 0 is never.
-    pub reminder_minutes: u32,
     /// Folders that hold repos, or are one. `~` works.
     pub repo_folders: Vec<String>,
     /// Whose repo is meant when only its name is typed. Otherwise the user's.
@@ -69,8 +65,6 @@ impl Default for Settings {
             review_bots: Vec::new(),
             issue_branch: format!("issue-{NUMBER}"),
             hide: Vec::new(),
-            long_work_minutes: 10,
-            reminder_minutes: 0,
             repo_folders: Vec::new(),
             github_owner: None,
             issue_prompt: "Implement this GitHub issue: {url}".to_owned(),
@@ -308,9 +302,9 @@ mod tests {
         let some = from(r#"{ "hide": ["acme"], "later": { "x": 1 } }"#).expect("valid");
         assert_eq!(some.hide, ["acme"]);
         assert_eq!(some.issue_branch, "issue-<number>");
-        assert_eq!(some.long_work_minutes, 10);
-        let never = from(r#"{ "longWorkMinutes": 0 }"#).expect("valid");
-        assert_eq!(never.long_work_minutes, 0);
+        // Files from before still have what is gone, whatever is in it.
+        let old = from(r#"{ "longWorkMinutes": 0, "reminderMinutes": "x" }"#);
+        assert_eq!(old, Ok(Settings::default()));
     }
 
     #[test]
@@ -413,7 +407,6 @@ mod tests {
             ("issueBranch", "issue".into(), "This needs <number>"),
             ("terminalCommand", "kitty".into(), "This cannot be used"),
             ("terminalCommand", Value::Null, "This is missing"),
-            ("reminderMinutes", (-1).into(), "cannot be used"),
         ] {
             let problem = set(key, value).expect_err("not possible");
             assert!(problem.contains(why), "{problem}");

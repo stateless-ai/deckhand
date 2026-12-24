@@ -15,8 +15,6 @@ struct Desk {
     alerts: Alerts,
     in_front: bool,
     is_desktop: bool,
-    long: Option<Nanos>,
-    remind: Option<Nanos>,
 }
 
 impl Desk {
@@ -26,8 +24,6 @@ impl Desk {
             alerts: Alerts::starting(0),
             in_front: false,
             is_desktop: false,
-            long: Some(10 * MINUTE),
-            remind: None,
         }
     }
 
@@ -49,9 +45,8 @@ impl Desk {
     }
 
     fn update(&mut self, now: Nanos) -> Vec<Order> {
-        let standing = self.deck.standing(self.long);
-        self.alerts
-            .update(&standing, now, self.in_front, self.remind)
+        let standing = self.deck.standing();
+        self.alerts.update(&standing, now, self.in_front)
     }
 
     fn apply(&mut self, event: &Event) -> Vec<Order> {
@@ -201,47 +196,6 @@ fn a_question_at_the_end_needs_the_user() {
 }
 
 #[test]
-fn only_long_work_is_told_when_it_ends() {
-    for (ends, kind, expected) in [
-        (601, stop("Done."), vec!["Claude Code is done"]),
-        (600, stop("Done."), vec![]),
-        (601, failure(), vec!["Claude Code stopped"]),
-        (600, failure(), vec![]),
-        (601, EventKind::Interrupt, vec![]),
-    ] {
-        let mut desk = Desk::new();
-        desk.on("shop", 1, EventKind::Prompt);
-        assert_eq!(titles(&desk.on("shop", ends, kind)), expected, "{ends}");
-    }
-    let mut desk = Desk::new();
-    desk.long = None;
-    desk.on("shop", 1, EventKind::Prompt);
-    assert!(desk.on("shop", 6000, stop("Done.")).is_empty());
-}
-
-#[test]
-fn work_counts_from_the_last_answer() {
-    let mut desk = Desk::new();
-    desk.on("shop", 1, EventKind::Prompt);
-    desk.on("shop", 2, ask("a"));
-    desk.on("shop", 900, end("a"));
-    assert!(desk.on("shop", 1000, stop("Done.")).is_empty());
-}
-
-#[test]
-fn finished_work_stays_told_after_its_card_is_gone() {
-    let mut desk = Desk::new();
-    desk.on("shop", 1, EventKind::Prompt);
-    desk.on("shop", 700, stop("Done."));
-    let later = 700 * SECOND + 31 * MINUTE;
-    desk.deck.tick(later);
-    assert!(desk.deck.cards().is_empty());
-    assert!(desk.update(later).is_empty());
-    let resumed = desk.on("shop", 4000, EventKind::Prompt);
-    assert_eq!(titles(&resumed), ["-"]);
-}
-
-#[test]
 fn alerts_within_two_seconds_become_one() {
     let mut desk = Desk::new();
     for session in ["blog", "docs", "shop"] {
@@ -335,108 +289,23 @@ fn an_approved_command_takes_its_alert_back() {
     };
     desk.deck.approve("shop", &command, 9 * SECOND);
     assert_eq!(titles(&desk.update(9 * SECOND)), ["-"]);
-    // The command ran for a long time without the user.
-    let sent = desk.on("shop", 609, stop("Done."));
-    assert_eq!(titles(&sent), ["Claude Code is done"]);
 }
 
-/// Looks every five seconds, as the app does, and returns all titles with the
-/// second they came in.
-fn look(desk: &mut Desk, from: u64, to: u64) -> Vec<(u64, String)> {
-    let mut all = Vec::new();
-    for second in (from..=to).step_by(5) {
-        let orders = desk.update(second * SECOND);
-        all.extend(
-            titles(&orders)
-                .iter()
-                .map(|title| (second, (*title).into())),
-        );
+#[test]
+fn the_end_of_work_is_silent_however_long_it_took() {
+    for ends in [stop("Done."), failure(), EventKind::Interrupt] {
+        let mut desk = Desk::new();
+        desk.on("shop", 1, EventKind::Prompt);
+        assert!(desk.on("shop", 6000, ends).is_empty());
     }
-    all
 }
 
 #[test]
-fn it_reminds_once_when_an_agent_keeps_waiting() {
+fn an_agent_that_keeps_waiting_is_not_told_again() {
     let mut desk = Desk::new();
-    desk.remind = Some(MINUTE);
-    look(&mut desk, 0, 5);
-    assert_eq!(
-        titles(&desk.on("a", 10, ask("x"))),
-        ["Claude Code needs you"]
-    );
-    // It takes the place of the first alert.
-    let found = look(&mut desk, 15, 600);
-    let expected = [(70, "Claude Code still needs you"), (70, "-")];
-    let expected = expected.map(|(second, title)| (second, title.to_owned()));
-    assert_eq!(found, expected);
-    // Answered, and then it waits again.
-    assert_eq!(titles(&desk.on("a", 601, end("x"))), ["-"]);
-    desk.on("a", 602, ask("y"));
-    assert_eq!(look(&mut desk, 605, 700).len(), 2);
-}
-
-#[test]
-fn there_is_no_reminder_for_what_was_answered_or_seen() {
-    let mut desk = Desk::new();
-    desk.remind = Some(MINUTE);
-    look(&mut desk, 0, 5);
-    desk.on("a", 10, ask("x"));
-    look(&mut desk, 15, 60);
-    desk.on("a", 62, end("x"));
-    assert!(look(&mut desk, 65, 300).is_empty());
-
-    desk.on("b", 301, ask("y"));
-    desk.in_front = true;
-    look(&mut desk, 305, 400);
-    desk.in_front = false;
-    assert!(look(&mut desk, 405, 600).is_empty());
-
-    // The end of work is no waiting.
-    desk.long = Some(1);
-    desk.on("c", 601, EventKind::Prompt);
-    desk.on("c", 602, stop("Done."));
-    assert!(look(&mut desk, 605, 800).is_empty());
-}
-
-#[test]
-fn a_reminder_that_is_switched_on_later_leaves_out_what_waits_already() {
-    let mut desk = Desk::new();
-    look(&mut desk, 0, 5);
-    desk.on("a", 10, ask("x"));
-    assert!(look(&mut desk, 15, 300).is_empty());
-    desk.remind = Some(MINUTE);
-    assert!(look(&mut desk, 305, 600).is_empty());
-    desk.on("b", 601, ask("y"));
-    assert_eq!(look(&mut desk, 605, 700).len(), 2);
-    // One that has not waited that long yet gets its reminder in time.
-    desk.remind = None;
-    desk.on("c", 701, ask("z"));
-    look(&mut desk, 705, 710);
-    desk.remind = Some(MINUTE);
-    let found = look(&mut desk, 715, 800);
-    assert_eq!(found.first().map(|(second, _)| *second), Some(765));
-}
-
-#[test]
-fn after_sleep_the_answer_counts_before_the_reminder() {
-    let mut desk = Desk::new();
-    desk.remind = Some(MINUTE);
-    look(&mut desk, 0, 5);
-    desk.on("a", 10, ask("x"));
-    desk.on("b", 11, ask("y"));
-    look(&mut desk, 15, 20);
-    // An hour of sleep. The first look comes before the news.
-    assert!(titles(&desk.update(3600 * SECOND)).is_empty());
-    let orders = desk.on("a", 3602, end("x"));
-    let sent = titles(&orders).into_iter().filter(|title| *title != "-");
-    assert_eq!(sent.collect::<Vec<_>>(), ["Claude Code still needs you"]);
-}
-
-#[test]
-fn what_waited_before_a_restart_is_not_repeated() {
-    let mut desk = Desk::new();
-    desk.on("a", 10, ask("x"));
-    desk.remind = Some(MINUTE);
-    desk.alerts = Alerts::starting(20 * SECOND);
-    assert!(look(&mut desk, 20, 300).is_empty());
+    desk.on("shop", 1, EventKind::Prompt);
+    assert_eq!(titles(&desk.on("shop", 2, ask("a"))), [NEEDS_YOU]);
+    for second in (5..7200).step_by(5) {
+        assert!(desk.update(second * SECOND).is_empty());
+    }
 }

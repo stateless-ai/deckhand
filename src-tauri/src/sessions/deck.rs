@@ -492,15 +492,14 @@ impl Deck {
             .collect()
     }
 
-    /// What the user could be alerted about. `long` is how long work has to take
-    /// before its end counts.
-    pub fn standing(&self, long: Option<Nanos>) -> Vec<Standing> {
+    /// What the user could be alerted about.
+    pub fn standing(&self) -> Vec<Standing> {
         self.sessions
             .values()
             .filter_map(|session| {
                 let details = self.details.get(&session.id);
                 let branch = details.and_then(|details| details.branch.clone());
-                alerts::standing(session, branch, long)
+                alerts::standing(session, branch)
             })
             .collect()
     }

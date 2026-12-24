@@ -17,7 +17,6 @@ export function TextSetting({
   value,
   onSave,
   rows = 1,
-  isShort = false,
   placeholder,
 }: {
   label: string;
@@ -25,8 +24,6 @@ export function TextSetting({
   value: string;
   onSave: (text: string) => Promise<void>;
   rows?: number;
-  /** For a number. */
-  isShort?: boolean;
   placeholder?: string;
 }) {
   const id = useId();
@@ -102,11 +99,7 @@ export function TextSetting({
       {rows > 1 ? (
         <textarea {...input} rows={rows} className={`${field} resize-y`} />
       ) : (
-        <input
-          {...input}
-          inputMode={isShort ? "numeric" : undefined}
-          className={`${field} ${isShort ? "w-20" : "w-full"}`}
-        />
+        <input {...input} className={`${field} w-full`} />
       )}
       {hint !== undefined && (
         <p id={`${id}-hint`} className="text-ink-soft text-small">

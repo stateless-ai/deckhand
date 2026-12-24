@@ -98,20 +98,6 @@ it("keeps what cannot be used in the field, with the reason", async () => {
   expect(branches()).toHaveValue("y<number>");
 });
 
-it("does not send minutes that are no number", async () => {
-  const core = await open();
-  const field = screen.getByRole("textbox", { name: /^Remind me/ });
-  type(field, "soon");
-  await act(async () => fireEvent.blur(field));
-  expect(screen.getByText(/whole number of minutes/)).toBeInTheDocument();
-  expect(core.of("change_setting")).toEqual([]);
-  type(field, "15");
-  await act(async () => fireEvent.blur(field));
-  expect(core.of("change_setting")).toEqual([
-    { key: "reminderMinutes", value: 15 },
-  ]);
-});
-
 it("shows what is changed by hand, but not over what is being typed", async () => {
   const core = await open();
   act(() => core.edit({ columns: 2, issueBranch: "hand-<number>" }));

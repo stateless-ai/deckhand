@@ -1,7 +1,6 @@
 //! Decides what an event or the passing of time does to one session. Pure: no
 //! clock, no disk. The rules are in `docs/specs/02-state-machine.md`.
 
-use super::card::Status;
 use super::event::{Agent, Call, Event, EventKind, Nanos, Notice, StartSource};
 use super::question::ends_on_question;
 use super::session::{Block, Hidden, Phase, Reconnecting, SeenCall, Session, Subagent, Waiting};
@@ -55,17 +54,12 @@ pub fn apply(session: Option<Session>, event: &Event) -> Option<Session> {
     session.is_desktop |= event.is_desktop;
 
     let waited_since = newest_wait(&session);
-    let needed_user = session.status() == Status::NeedsYou;
     let changed = match &event.agent {
         Some(agent) => subagent_event(&mut session, event, agent, is_newest),
         None => main_event(&mut session, event, is_newest),
     };
     if changed {
         session.newest = session.newest.max(event.at);
-        let was_answered = needed_user && session.status() != Status::NeedsYou;
-        if was_answered || event.kind == EventKind::Prompt {
-            session.alone_since = Some(event.at);
-        }
         let newly_waits = newest_wait(&session) > waited_since;
         if comes_back(&session, event, newly_waits) {
             session.hidden = None;
@@ -117,7 +111,6 @@ pub fn restore(
 pub fn approve(mut session: Session, command: &Waiting, started: Nanos) -> Session {
     session.blocks.retain(|block| !command.is(block));
     session.newest = session.newest.max(started);
-    session.alone_since = Some(started);
     if !session.phase.is_over() {
         keep_working(&mut session);
     }

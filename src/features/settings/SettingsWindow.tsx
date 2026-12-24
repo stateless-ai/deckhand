@@ -15,7 +15,7 @@ import { TextSetting } from "./TextSetting";
 import { ToolList } from "./ToolList";
 import { useSaving } from "./use-saving";
 import { type Change, useSettings } from "./use-settings";
-import { linesOf, minutesOf, orNull } from "./values";
+import { linesOf, orNull } from "./values";
 
 const themes: readonly { value: Theme; label: string }[] = [
   { value: "system", label: "System" },
@@ -138,15 +138,6 @@ function Sections({
   settings: Settings;
   change: Change;
 }) {
-  function saveMinutes(key: "longWorkMinutes" | "reminderMinutes") {
-    return (text: string) => {
-      const minutes = minutesOf(text);
-      return minutes === null
-        ? Promise.reject("This has to be a whole number of minutes")
-        : change(key, minutes);
-    };
-  }
-
   return (
     <>
       <Section title="Look">
@@ -217,23 +208,6 @@ function Sections({
           value={settings.issueBranch}
           hint="How a branch names its issue. <number> stands for the issue's number"
           onSave={(text) => change("issueBranch", text.trim())}
-        />
-      </Section>
-
-      <Section title="Alerts">
-        <TextSetting
-          label="Tell me when work is done that took this many minutes"
-          value={String(settings.longWorkMinutes)}
-          isShort
-          hint="0 is never"
-          onSave={saveMinutes("longWorkMinutes")}
-        />
-        <TextSetting
-          label="Remind me when an agent has waited for me this many minutes"
-          value={String(settings.reminderMinutes)}
-          isShort
-          hint="Once each time it waits. 0 is never"
-          onSave={saveMinutes("reminderMinutes")}
         />
       </Section>
     </>
