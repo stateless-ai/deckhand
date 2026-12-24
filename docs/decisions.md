@@ -56,7 +56,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 ## Working method
 
 - The Qwen command also gets `--no-mcp`, because `--tools` does not block MCP tools.
-- Approved dependencies beyond the original stack: `serde`, `serde_json`, `jsdom`, the official Vite plugins for React and Tailwind, and Tauri's single-instance, dialog, opener and notification plugins.
+- Approved dependencies beyond the original stack: `serde`, `serde_json`, `jsdom`, the official Vite plugins for React and Tailwind, and Tauri's single-instance, dialog, opener and notification plugins. `libc` since slice 3, to find the process that called the reporter and to check who connects.
 - Demo data is fixed in slice 1 and runs through the real state machine from slice 2.
 - The two design directions are the first task of slice 1, after its plan is approved.
 

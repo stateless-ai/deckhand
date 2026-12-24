@@ -6,6 +6,8 @@ import { sessionSchema } from "./session";
 export const deckSchema = z.object({
   isDemo: z.boolean(),
   sessions: z.array(sessionSchema),
+  /** Why real sessions cannot be followed. */
+  problem: z.string().nullable(),
 });
 export type DeckState = z.infer<typeof deckSchema>;
 
@@ -52,6 +54,10 @@ export function watchDeck(
 
 export async function startDemo(): Promise<void> {
   await invoke("start_demo");
+}
+
+export async function leaveDemo(): Promise<void> {
+  await invoke("leave_demo");
 }
 
 export async function closeSession(id: string): Promise<void> {

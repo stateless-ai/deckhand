@@ -767,3 +767,20 @@ fn a_closed_card_returns_for_a_prompt_or_when_it_needs_you() {
         assert_eq!(deck.cards().len(), 1, "{first:?}, then a new turn");
     }
 }
+
+#[test]
+fn a_card_is_named_after_its_project() {
+    for (cwd, title) in [
+        ("/Users/me/project", "project"),
+        ("/Users/me/project/", "project"),
+        ("/Users/me/project/.claude/worktrees/fix-login", "project"),
+        ("/", "/"),
+    ] {
+        let start = event(1, EventKind::Prompt);
+        let deck = after([Event {
+            cwd: cwd.into(),
+            ..start
+        }]);
+        assert_eq!(only(&deck).title, title);
+    }
+}

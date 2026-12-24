@@ -1,38 +1,15 @@
-//! What happened in a session, already parsed. Slice 3 builds these from hooks.
+//! What happened in a session, already parsed. `ingest` builds these from hooks.
 
-use serde::Serialize;
+pub use deckhand_protocol::{Call, Process, Tool};
 
 /// Nanoseconds since the epoch.
 pub type Nanos = u64;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Tool {
-    Claude,
-    Codex,
-}
-
-/// The start time is part of it, because process numbers get reused.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Process {
-    pub pid: u32,
-    pub started: Nanos,
-}
 
 /// The subagent an event came from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Agent {
     pub id: String,
     pub kind: Option<String>,
-}
-
-/// One tool call. Permission requests carry no id, so a fingerprint of the
-/// tool's input pairs them with the call they belong to.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Call {
-    pub id: Option<String>,
-    pub tool: String,
-    pub fingerprint: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

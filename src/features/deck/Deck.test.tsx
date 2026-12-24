@@ -17,7 +17,15 @@ const all = demoSessions(Date.now());
 const noop = () => {};
 
 function deck(sessions: Session[], onClose: (id: string) => void = noop) {
-  return <Deck sessions={sessions} isDemo onClose={onClose} onTryDemo={noop} />;
+  return (
+    <Deck
+      sessions={sessions}
+      isDemo
+      onClose={onClose}
+      onTryDemo={noop}
+      onLeaveDemo={noop}
+    />
+  );
 }
 
 const ids = () =>
@@ -35,7 +43,13 @@ it("shows every session, longest wait first", () => {
 it("offers demo mode when there are no sessions", () => {
   const onTryDemo = vi.fn();
   render(
-    <Deck sessions={[]} isDemo={false} onClose={noop} onTryDemo={onTryDemo} />,
+    <Deck
+      sessions={[]}
+      isDemo={false}
+      onClose={noop}
+      onTryDemo={onTryDemo}
+      onLeaveDemo={noop}
+    />,
   );
   fireEvent.click(screen.getByRole("button", { name: "Try demo mode" }));
   expect(onTryDemo).toHaveBeenCalledOnce();

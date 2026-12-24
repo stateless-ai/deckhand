@@ -13,8 +13,12 @@ import { APP_NAME } from "./lib/app";
 import type { DeckState } from "./lib/deck-bridge";
 import { demoSessions } from "./test-data/sessions";
 
-const empty: DeckState = { isDemo: false, sessions: [] };
-const demo: DeckState = { isDemo: true, sessions: demoSessions(Date.now()) };
+const empty: DeckState = { isDemo: false, sessions: [], problem: null };
+const demo: DeckState = {
+  isDemo: true,
+  sessions: demoSessions(Date.now()),
+  problem: null,
+};
 
 /** Stands in for the Rust side. Returns the commands it was sent. */
 function fakeCore(deck: unknown) {
@@ -72,4 +76,20 @@ it("says so when Rust sends something it cannot read", async () => {
   render(<App />);
   expect(await screen.findByRole("alert")).toHaveTextContent("out of date");
   expect(log).toHaveBeenCalled();
+});
+
+it("says why real sessions cannot be shown", async () => {
+  fakeCore({
+    ...empty,
+    problem: "another copy of the app is already listening",
+  });
+  render(<App />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("another copy");
+});
+
+it("leaves demo mode", async () => {
+  const commands = fakeCore(demo);
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Leave demo" }));
+  expect(commands).toHaveBeenCalledWith("leave_demo", expect.anything());
 });

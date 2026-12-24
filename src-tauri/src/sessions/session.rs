@@ -181,7 +181,9 @@ impl Session {
         if self.hidden.is_some() {
             return None;
         }
-        let folder = self.cwd.rsplit('/').find(|part| !part.is_empty());
+        // A worktree made by Claude Code is named after its task, not the project.
+        let project = self.cwd.split("/.claude/worktrees/").next();
+        let folder = project.and_then(|path| path.rsplit('/').find(|part| !part.is_empty()));
         Some(Card {
             id: self.id.clone(),
             tool: self.tool,

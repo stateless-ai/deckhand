@@ -64,3 +64,17 @@ Started 2026-12-23.
 **What the tests missed at first:** all 34 state machine tests passed on the first run, so each rule was broken on purpose to see if a test noticed. Eight breaks went unnoticed. One was code that did nothing and is gone, the others got tests. One of those rules keeps a finished card from disappearing while it needs you.
 
 **Found by looking at the real app:** with other windows covering Deckhand, cards froze halfway through a slide and left holes. A covered window no longer slides its cards. Slice 1 had this too, but its cards never moved by themselves.
+
+## Slice 3: the reporter and the listener
+
+Started 2026-12-23.
+
+**Qwen**
+
+| Task                           | Result                                                                                                        |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| 10: one line about a tool call | Passed, 1 min 54 s. One lint fix in a test. The task was one short function with a table and no files to read |
+
+**What Claude got wrong:** the listener set a read timeout, which macOS refuses once the sender has hung up. The reporter hangs up at once, so nearly every event would have been lost. The test with 50 senders caught it.
+
+**Tried with a real session in the terminal:** starting, a prompt, a permission request answered and refused, a question, an interrupt, background work, a subagent, `/clear` and quitting all showed the right status. The hook takes about 3 ms, with the app open or closed.

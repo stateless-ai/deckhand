@@ -1,4 +1,5 @@
 pub mod demo;
+pub mod ingest;
 pub mod live;
 pub mod sessions;
 
@@ -11,6 +12,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             live::get_deck,
             live::start_demo,
+            live::leave_demo,
             live::close_session
         ])
         .setup(|app| {
@@ -19,6 +21,7 @@ pub fn run() {
                 .get_webview_window("main")
                 .ok_or("tauri.conf.json defines no main window")?;
             window.set_title(&app.package_info().name)?;
+            live::follow_sessions(app.handle());
             if std::env::args().skip(1).any(|arg| arg == "--demo") {
                 live::play_demo(app.handle())?;
             }

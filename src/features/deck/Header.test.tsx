@@ -43,6 +43,7 @@ it("shows the counts for a mixed list", () => {
       isDemo={false}
       columns={3}
       onColumnsChange={noop}
+      onLeaveDemo={noop}
     />,
   );
   expect(screen.getByText("2 working")).toBeInTheDocument();
@@ -57,6 +58,7 @@ it("says “1 needs you” for exactly one, with zero for the rest", () => {
       isDemo={false}
       columns={3}
       onColumnsChange={noop}
+      onLeaveDemo={noop}
     />,
   );
   expect(screen.getByText("1 needs you")).toBeInTheDocument();
@@ -66,7 +68,13 @@ it("says “1 needs you” for exactly one, with zero for the rest", () => {
 
 it("shows zero counts for an empty list", () => {
   render(
-    <Header sessions={[]} isDemo={false} columns={3} onColumnsChange={noop} />,
+    <Header
+      sessions={[]}
+      isDemo={false}
+      columns={3}
+      onColumnsChange={noop}
+      onLeaveDemo={noop}
+    />,
   );
   expect(screen.getByText("0 working")).toBeInTheDocument();
   expect(screen.getByText("0 need you")).toBeInTheDocument();
@@ -75,11 +83,23 @@ it("shows zero counts for an empty list", () => {
 
 it("labels the data as demo only when it is demo mode", () => {
   const { rerender } = render(
-    <Header sessions={[]} isDemo columns={3} onColumnsChange={noop} />,
+    <Header
+      sessions={[]}
+      isDemo
+      columns={3}
+      onColumnsChange={noop}
+      onLeaveDemo={noop}
+    />,
   );
   expect(screen.getByText("Demo data")).toBeInTheDocument();
   rerender(
-    <Header sessions={[]} isDemo={false} columns={3} onColumnsChange={noop} />,
+    <Header
+      sessions={[]}
+      isDemo={false}
+      columns={3}
+      onColumnsChange={noop}
+      onLeaveDemo={noop}
+    />,
   );
   expect(screen.queryByText("Demo data")).not.toBeInTheDocument();
 });
@@ -92,6 +112,7 @@ it("checks the current column count and reports a new choice", () => {
       isDemo={false}
       columns={3}
       onColumnsChange={onColumnsChange}
+      onLeaveDemo={noop}
     />,
   );
   expect(screen.getByRole("radio", { name: "3" })).toBeChecked();
@@ -108,6 +129,7 @@ it.each(["New agent", "My work", "Settings"])(
         isDemo={false}
         columns={3}
         onColumnsChange={noop}
+        onLeaveDemo={noop}
       />,
     );
     const button = screen.getByRole("button", { name: label });
@@ -132,4 +154,22 @@ it("invites demo mode, defers starting agents, and tries demo once", () => {
   const start = screen.getByRole("button", { name: "Start an agent" });
   expect(start).toHaveAttribute("aria-disabled", "true");
   expect(start).toHaveAttribute("title", "Coming in a later version");
+});
+
+it("offers to leave demo mode, only while it is on", () => {
+  const onLeaveDemo = vi.fn();
+  const header = (isDemo: boolean) => (
+    <Header
+      sessions={[]}
+      isDemo={isDemo}
+      columns={3}
+      onColumnsChange={noop}
+      onLeaveDemo={onLeaveDemo}
+    />
+  );
+  const { rerender } = render(header(true));
+  fireEvent.click(screen.getByRole("button", { name: "Leave demo" }));
+  expect(onLeaveDemo).toHaveBeenCalledOnce();
+  rerender(header(false));
+  expect(screen.queryByText("Leave demo")).not.toBeInTheDocument();
 });

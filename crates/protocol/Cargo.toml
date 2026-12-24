@@ -1,0 +1,10 @@
+[package]
+name = "deckhand-protocol"
+version = "0.1.0"
+description = "What the reporter sends to Deckhand"
+license = "MIT"
+edition = "2024"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
