@@ -22,23 +22,29 @@ Not there yet:
 
 Needs macOS 14 or newer. It was only tried on macOS 27 with Apple silicon so far.
 
+### Download
+
+The first release is not out yet. Until then, [build it yourself](#build-it-yourself).
+
+1. Get `Deckhand-<version>.dmg` from [Releases](https://github.com/stateless-ai/deckhand/releases). It works on Apple silicon and Intel
+2. Open it and drag Deckhand into Applications
+3. Open Deckhand. macOS blocks it the first time, because it is not signed with a paid Apple account
+4. Go to System Settings, Privacy & Security, scroll down and choose "Open Anyway". This is needed only once for each version
+
+You also need [Claude Code](https://claude.com/claude-code). Two more tools are optional, and Deckhand says what is missing:
+
+    brew install tmux     # to run agents in the cards
+    brew install gh       # for pull requests and issues, then: gh auth login
+
 ### Build it yourself
 
     git clone https://github.com/stateless-ai/deckhand.git
     cd deckhand
     ./setup.sh
 
-This installs what is missing with [Homebrew](https://brew.sh): Node, pnpm, Rust, tmux, `gh` and Claude Code. It asks before installing Codex. Then it builds Deckhand, puts it into Applications and opens it. Run it again to update after `git pull`.
+macOS does not block an app that was built on the same Mac. The script installs what is missing with [Homebrew](https://brew.sh): Node, pnpm, Rust, tmux, `gh` and Claude Code. It asks before installing Codex. Then it builds Deckhand, puts it into Applications and opens it. Run it again to update after `git pull`.
 
 `./setup.sh --no-install` only builds the app and installs nothing.
-
-### Download it
-
-Get the DMG from [Releases](https://github.com/stateless-ai/deckhand/releases), once there is one, and drag Deckhand into Applications.
-
-macOS blocks it the first time, because it is not signed with a paid Apple account. Try to open it once, then go to System Settings, Privacy & Security, and choose "Open Anyway".
-
-You also need Claude Code. To run agents in the cards: `brew install tmux`. For pull requests and issues: `brew install gh`, then `gh auth login`.
 
 ## How it works
 
