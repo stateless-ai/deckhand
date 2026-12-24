@@ -55,7 +55,14 @@ jobs:
           cache: pnpm
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      - run: brew install tmux
+      - uses: actions/cache@v6
+        id: tmux
+        with:
+          path: ~/tmux
+          key: tmux-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/tmux.sh') }}
+      - if: steps.tmux.outputs.cache-hit != 'true'
+        run: scripts/tmux.sh ~/tmux
+      - run: sudo ln -sf ~/tmux/bin/tmux /usr/local/bin/tmux
       - run: pnpm install --frozen-lockfile
       - run: pnpm check --part=mac
       - name: The lockfiles did not change
