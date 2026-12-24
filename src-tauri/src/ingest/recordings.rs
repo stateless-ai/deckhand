@@ -138,7 +138,7 @@ fn neighbours_that_arrive_swapped_change_nothing_after() {
     }
 }
 
-/// As when a project's own settings call the reporter too.
+/// As after a crash, when missed messages are read again.
 #[test]
 fn events_that_arrive_twice_change_nothing() {
     for ((name, json), _) in recordings() {

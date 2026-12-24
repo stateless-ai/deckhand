@@ -73,3 +73,18 @@ One new dependency, already in the original spec: `rusqlite`, with SQLite built 
 - Closing and reopening Deckhand loses nothing, also when sessions went on meanwhile
 - A killed session shows "Ended unexpectedly"
 - Every case above passes, and what could not be tried is written down
+
+## Result, 2026-12-23
+
+- In the finished app, on real settings: after a normal quit and a new start, a session that went on had caught up, one that was killed meanwhile was gone, one that was started meanwhile had a card, and the conversation this was built in kept its own. The same after closing Deckhand by force
+- A killed session was noticed after 4 seconds. Closing a terminal window counts as quitting normally, so the card goes at once
+- Every recording gives the same cards with a restart at any point in it
+- The desktop app kept the processes of its sessions for hours, so the rule for "Ended unexpectedly" did not have to change
+- Checked through the saved statuses, not in the window. The Mac was locked, and a locked Mac gives no pictures
+
+Still to do, once the Mac is unlocked:
+
+- Look at the window after a restart
+- A session from the Claude desktop app's own window
+
+Known limit: events are caught up only from sessions that use the reporter of this version. Deckhand replaces the old one when it starts.

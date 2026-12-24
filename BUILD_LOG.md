@@ -104,3 +104,14 @@ Started 2026-12-23. All of it is hook install, so Claude wrote it and Qwen had n
 **Tried with real sessions,** in a temporary project folder: one that was open before Deckhand, a new one, and one after Deckhand was deleted. Printed statuses were compared. The window was looked at afterwards, in the finished app: a session that was already open had its card, with the right status.
 
 **What Claude got wrong:** it said it was not allowed to take pictures of the screen. The Mac was locked, and Claude had not checked. A window that other windows cover completely also gives an empty picture, because macOS does not draw it.
+
+## Slice 6: cards survive a restart
+
+Started 2026-12-23. State machine, reporter and processes, so Claude wrote it and Qwen had no task. The word "Reconnecting" needed no change in the window.
+
+**Tried with real sessions,** closing Deckhand by force: one session killed meanwhile, one finishing its turn, and one started and finished. After opening it again, the first was gone and the other two said "Finished". A killed session was noticed after 4 seconds.
+
+**What Claude got wrong**
+
+- The first try used the reporter of slice 5, which writes nothing down. The test showed an old status and looked like a bug.
+- In slice 5 Claude said that events arriving twice are harmless. They are when they are exact copies, as in the test. With two sets of entries, each permission request counts twice, and an approved command keeps saying "Needs you" until it ends. Deckhand itself never adds two sets.
