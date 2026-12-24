@@ -116,6 +116,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - The app takes itself out with `--uninstall`, so that the code that edits Claude Code's settings exists once. There is no button for it.
 - Our own workflow on GitHub Actions checks each pull request and `main`. The DMG is built on the development Mac with `scripts/dmg.sh`. Only the owner puts it on GitHub.
 - When GitHub has no Mac for the Mac check, a second workflow starts it again, at most twice. It does nothing when any step ran, so a real failure is never hidden.
+- A Mac check stops when its pull request is merged or closed, or when there is a newer push. GitHub runs five Mac jobs at once for an account, and on 2026-12-24 checks of merged pull requests kept the others waiting.
 - Only Apple silicon, since 2026-12-24. Setup says so on an Intel Mac.
 - All checks run on the development Mac before each push. GitHub runs what needs no Mac each time, and the rest on a Mac with Apple silicon when a pull request is ready and on `main`. Both have to pass before a merge. Those Macs can take a while to start. The owner decided this on 2026-12-24, after the first run on one passed, and can still merge without them when GitHub has none.
 - `pnpm check` is one command for all checks, here and there. `--self-test` opens the real app and looks for the cards in its window.
