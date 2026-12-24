@@ -28,12 +28,24 @@ async function open(over: Parameters<typeof fakeSettings>[0] = {}) {
   return core;
 }
 
-const owner = () => screen.getByRole("textbox", { name: "GitHub owner" });
+const owner = () => screen.getByRole("textbox", { name: "GitHub org" });
 
 function type(field: HTMLElement, text: string) {
   fireEvent.focus(field);
   fireEvent.change(field, { target: { value: text } });
 }
+
+it("has the terminal first, and no list of what is installed", async () => {
+  const core = await open();
+  const titles = screen.getAllByRole("heading", { level: 2 });
+  expect(titles.map((title) => title.textContent)).toEqual([
+    "Terminal",
+    "Repo folders",
+    "Prompts",
+    "Look",
+  ]);
+  expect(core.of("get_tools")).toHaveLength(0);
+});
 
 it("saves a choice at once and says so", async () => {
   const core = await open();
