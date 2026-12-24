@@ -24,8 +24,6 @@ Needs a Mac with Apple silicon (M1 or newer) and macOS 14 or newer. It was only 
 
 ### Download
 
-The first release is not out yet. Until then, [build it yourself](#build-it-yourself).
-
 1. Get `Deckhand-<version>.dmg` from [Releases](https://github.com/stateless-ai/deckhand/releases)
 2. Open it and drag Deckhand into Applications
 3. Open Deckhand. macOS blocks it the first time, because it is not signed with a paid Apple account
