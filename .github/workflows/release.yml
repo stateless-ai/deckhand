@@ -33,6 +33,10 @@ jobs:
           tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$VERSION" --jq '.[].ref')
           ! grep -qx "refs/tags/v$VERSION" <<<"$tags" || fail "This version was released already."
 
+      # New ones are held back by many companies, and ./setup.sh would fail there.
+      - name: No package is younger than 7 days
+        run: node scripts/age.mjs
+
   checks:
     needs: version
     uses: ./.github/workflows/ci.yml

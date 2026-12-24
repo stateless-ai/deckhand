@@ -30,6 +30,7 @@ const tools: Record<string, string> = {
   node: 'exit "${NODE_IS_OLD:-0}"',
   pnpm: `case "$1" in
     --version) echo "\${PNPM_VERSION:-12.30.1}" ;;
+    install) exit "\${PACKAGES_BLOCKED:-0}" ;;
     tauri)
       [ -z "\${BUILD_FAILS:-}" ] || exit 1
       app=target/release/bundle/macos/Deckhand.app/Contents
@@ -226,6 +227,7 @@ describe("setup.sh", () => {
     [{ MACOS: "13.7" }, [], "needs macOS 14"],
     [{ SYSTEM: "Linux" }, [], "is a Mac app"],
     [{ BUILD_FAILS: "1" }, [], "could not be built"],
+    [{ PACKAGES_BLOCKED: "1" }, [], "use the DMG"],
     [{}, ["brew"], "Homebrew could not be downloaded"],
   ])("stops at the first problem: %j", (env, missing, reason) => {
     const { run, at } = mac(missing);

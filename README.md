@@ -83,6 +83,7 @@ If you only drag the app to the Trash, its hooks stay behind. They do no harm, b
 
 - **A session does not show up.** Sessions that were open before Deckhand first started have to be started again. If hooks are switched off, Deckhand says so at the top
 - **"Real sessions cannot be shown".** The message says why. Most often `settings.json` of Claude Code has a comment or a mistake. Deckhand does not touch such a file
+- **`./setup.sh` says that a package is too new or blocked.** Your Mac or your company holds new packages back. Use the DMG, everything is already in it. Which versions of these packages you have elsewhere does not matter
 - **No alerts.** Look for Deckhand in System Settings, Notifications, and check that no Focus is on. There are no alerts while Deckhand is closed
 - **The button brings the app forward, but not the tab.** Allow it in System Settings, Privacy & Security, Automation. After an update macOS may ask again. [What works in which terminal](docs/terminals.md)
 - **No pull requests.** Run `gh auth status`. For the status of issues: `gh auth refresh -s read:project`

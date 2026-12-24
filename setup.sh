@@ -180,10 +180,16 @@ get_used_tools() {
   esac
 }
 
+# Companies and careful people hold new packages back. That is theirs to decide,
+# so this never works around it.
+BLOCKED="If it says that a package is too new, blocked or forbidden, your Mac or your company holds it back.
+Then use the DMG, which needs no packages: https://github.com/stateless-ai/deckhand/releases
+Otherwise check the internet connection and run ./setup.sh again."
+
 build() {
   say "Building $NAME. The first time takes a few minutes."
-  pnpm install --frozen-lockfile || stop "The packages could not be installed." "Check the internet connection, then run ./setup.sh again."
-  pnpm tauri build --bundles app || stop "$NAME could not be built." "The reason is above."
+  pnpm install --frozen-lockfile || stop "The packages could not be installed. The reason is above." "$BLOCKED"
+  pnpm tauri build --bundles app || stop "$NAME could not be built. The reason is above." "$BLOCKED"
   [ -d "$BUILT" ] || stop "The build ended without an app."
 }
 

@@ -109,6 +109,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - The app takes itself out with `--uninstall`, so that the code that edits Claude Code's settings exists once. There is no button for it.
 - Our own workflows run on GitHub Actions: the checks for each pull request and on `main`, and a release that starts by hand and ends as a draft. Only the owner publishes.
 - `pnpm check` is one command for all checks, here and there. `--self-test` opens the real app and looks for the cards in its window.
+- A release has no package that is younger than 7 days, because companies often hold new ones back. Setup never works around that. It points to the DMG, which needs no packages.
 - `gitleaks` and `cargo-audit` are used for the checks only.
 
 ## Look

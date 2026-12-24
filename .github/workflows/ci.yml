@@ -40,7 +40,9 @@ jobs:
 
   # Deckhand only builds and opens on a Mac.
   mac:
-    runs-on: macos-26
+    # Intel, because GitHub is often out of Apple silicon. The development Mac
+    # has that, so both are tested.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
