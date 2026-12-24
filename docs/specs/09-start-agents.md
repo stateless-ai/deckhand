@@ -1,0 +1,116 @@
+# Slice 9: start agents, work with them in the card, resume
+
+Status: waiting for approval
+
+So far Deckhand only watches. After this slice it starts agents too. They run inside their card, in a real terminal, and go on when Deckhand is closed.
+
+## What the user sees
+
+**New agent,** the button in the header or the key N, opens a panel like My work:
+
+1. Claude Code or Codex. Only the installed ones, and no choice when there is just one
+2. A prompt, which may stay empty
+3. The repos on this Mac. A click on one starts the agent there right away
+4. "Clone and start": a repo name, `owner/name` or a GitHub address
+5. "Other folder", with the normal Mac dialog
+
+The first time, the panel asks for the folder that holds the repos. There can be several. It closes when the agent starts, on Escape and on a click outside. When something fails, it stays open, keeps the prompt and says why.
+
+**The card** appears at once, with the live terminal where the last message is on other cards. Typing, answering permission requests, colors, links, copy and paste work as in any terminal. "Expand" shows it large. Everything else on the card stays as it is.
+
+A card with a terminal is two rows high. Tried with the real Claude Code: a card of today's size leaves about 50 by 11 characters, and its start screen is already cut off there. Two rows give about 30 lines.
+
+**The x** on such a card asks first: "Quit this agent? Its work stops. You can resume the conversation later." On other cards it works as before.
+
+**My work:** "Start agent" opens a small form in the row, with the agent and the prompt.
+
+- For a pull request: also the earlier conversations on its branch, newest first, at most 10, with title and date. "New conversation" is chosen at first. An earlier one is continued without a prompt
+- For an issue: also the name of the new branch, `issue-12-short-title`, which can be changed, and "Implement this issue", which fills in the prompt
+- When the repo is not on this Mac, the form offers to clone it first
+
+## Which branch an agent starts on
+
+- From New agent: whatever the folder is on. Deckhand does not touch it
+- From a pull request: Deckhand switches the repo to its branch first, with `gh pr checkout`
+- From an issue: a new branch from the newest default branch on GitHub, or the existing one of that name
+- Deckhand never switches when files are uncommitted or another agent is open in that folder. It says so and starts nothing. Two agents side by side in one repo need worktrees, which come after version 1
+
+## Rules that are easy to get wrong
+
+- **Closing Deckhand stops no agent.** When it opens again, their terminals are back
+- The first event of the agent takes over the card that is already there, and `/clear` keeps it. A second agent started by the first one inherits its id, so the process is checked too
+- An agent that reports nothing yet keeps its card, because it may be asking whether to trust the folder
+- Cards with a running terminal do not go away after 30 minutes
+- An agent that fails to start, or ends with an error, keeps its card and its last screen, so the reason can be read
+- Scrolling a card out of sight only stops drawing it. The agent does not notice
+- Quitting: Deckhand first leaves any open question without choosing an answer, then asks the agent to exit as a user would. After 5 seconds it ends that one terminal
+- Keys pressed in a terminal belong to the agent, also Escape, arrows and N. Command-Escape leaves the terminal
+
+## How it works
+
+- Each agent runs in tmux, on a server that belongs to Deckhand, with its own configuration. The user's tmux is never touched. Without tmux, New agent says so and shows `brew install tmux`
+- It starts through the user's own login shell, zsh, bash or fish, so aliases and PATH apply. The script is fixed, `claude "$@"`, and the prompt is a separate argument. Tried with zsh and bash: an alias with options, quotes, `$(…)`, new lines, emoji, a leading dash and 4,000 characters all arrive unchanged
+- tmux drops a `;` at the end of an argument, seen in the same test. Deckhand escapes it
+- Agents get a clean environment, not the one Deckhand happened to be started with
+- The reporter also sends `DECKHAND_ID`. Only the Rust side decides which card belongs to which agent
+- The window gets the terminal's output through a pty that is attached to tmux
+- Earlier Claude conversations are read from `~/.claude/projects`. Its format can change with any release, so what is not understood is skipped. Only titles, dates and branches are read, and nothing is stored
+
+## Codex in this slice
+
+Codex is not signed in on the development Mac, so its events were never recorded. It can be started, and works in its card. Two things have to wait for the sign-in and follow in a pull request of their own:
+
+- Its status. Until then the card says "Codex does not report its status yet"
+- Its earlier conversations
+
+Skill calls in a prompt are changed for Codex, `/name` to `$name`. Only for skills that exist, never for paths such as `/usr/bin`.
+
+## Settings
+
+New entries in `settings.json`, all optional: `repoFolders`, `githubOwner` for clones by name (otherwise the account of `gh`), `issuePrompt` ("Implement this GitHub issue: {url}") and `pullRequestPrompt` ("Continue the work on this pull request: {url}"). Both may use `{url}`, `{number}`, `{title}` and `{branch}`.
+
+Choosing a repos folder is the first thing Deckhand writes to this file. Everything else in it is kept, and a broken file is not touched.
+
+## Safety
+
+- No shell line is ever built from a prompt, a path or a name. Ids, branches and repo names are checked before use
+- What a terminal shows cannot reach the rest of the window. Only http and https links open, in the browser
+- Titles of issues come from other people. They are only in a prompt when the user puts `{title}` in the template, and the prompt can be read before it is sent
+- Prompts and terminal output are never logged or saved by Deckhand
+- Copies of the app for tests use a tmux server of their own
+
+## Not in this slice
+
+- Opening an agent in Ghostty or another terminal, moving a running session into Deckhand, "Go to terminal", and starting in the desktop apps (10)
+- The Settings window (12), worktrees (after version 1)
+
+## Who builds what
+
+Claude: tmux, the terminal, everything that starts a process, which card belongs to which agent, and reading conversations. Qwen, one small function each: the skill calls for Codex, reading a repo name or address, the branch name of an issue, filling in a template.
+
+## How it is tested
+
+Claude does it.
+
+- With a small made-up agent: start, reconnect after a restart, quit, a stubborn one that does not quit, one that fails at once, and prompts with every odd character, in zsh, bash and fish
+- Branches in temporary repos: uncommitted files, another agent there, a branch that exists, a fork, no connection
+- With the real Claude Code in the finished app: a prompt, a permission request answered in the card, `/clear`, closing and opening Deckhand, resuming
+- Ten terminals at once stay smooth
+
+## Files
+
+    src-tauri/src/agents/     tmux, starting, quitting, conversations, repos
+    src-tauri/src/terminal/   between tmux and the window
+    src-tauri/src/sessions/   an agent's card
+    src/features/start/       the panel and the form in My work
+    src/features/terminal/    the terminal in the card
+    crates/                   the reporter sends `DECKHAND_ID`
+
+New dependencies: `@xterm/xterm` and `portable-pty`, both named in the spec, with xterm's own `addon-fit` (size) and `addon-web-links` (links), and Tauri's dialog plugin, which is approved.
+
+## Done when
+
+- Claude Code can be started, used and quit without leaving its card, from New agent, a pull request and an issue. Codex too, apart from its status and earlier conversations
+- Agents survive closing Deckhand, and their terminals come back
+- An old conversation continues from its pull request
+- Aliases apply, and all tests and checks pass
