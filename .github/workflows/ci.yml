@@ -15,9 +15,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
-    runs-on: macos-26
-    timeout-minutes: 45
+  # What works on every system. GitHub has these machines at once.
+  anywhere:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -30,9 +31,30 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-      - run: brew install gitleaks cargo-audit tmux
+      - name: Install gitleaks and cargo-audit
+        run: |
+          /home/linuxbrew/.linuxbrew/bin/brew install gitleaks cargo-audit
+          echo /home/linuxbrew/.linuxbrew/bin >>"$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+      - run: pnpm check --part=any
+
+  # Deckhand only builds and opens on a Mac.
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: brew install tmux
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check --part=mac
       - name: The lockfiles did not change
         run: git diff --exit-code

@@ -33,7 +33,7 @@ Someone who finds the repo can install Deckhand with one command or one download
   - known problems in npm and Rust packages
   - secrets and personal paths, in the files and the whole history
   - the built app opens in demo mode and shows its cards, in a folder of its own
-- Our own workflow on GitHub Actions, `ci.yml`, runs the same command on a clean Mac, for each pull request and each push to `main`. It can only read the code and gets no secrets
+- Our own workflow on GitHub Actions, `ci.yml`, runs the same checks for each pull request and each push to `main`: on Linux what works everywhere, and on a clean Mac the Rust tests, the setup script and the app. Macs are scarce there, and Docker cannot run macOS. It can only read the code and gets no secrets
 - They also run on this Mac before every push. Work does not wait for GitHub, except for a release
 - GitHub Actions is switched on again when the workflow is ready. If GitHub has no free Mac, that is told apart from a real failure
 

@@ -1,4 +1,6 @@
-// Runs every check: `pnpm check`. What does not depend on each other runs at
+// Runs every check: `pnpm check`. On GitHub `--part=any` runs what works on
+// every system, and `--part=mac` the rest, because Macs are scarce there.
+// What does not depend on each other runs at
 // the same time. Prints the output of a check only when it fails.
 
 import { spawn } from "node:child_process";
@@ -11,16 +13,20 @@ const rustup = "/opt/homebrew/opt/rustup/bin";
 const path = [process.env.PATH, ...(existsSync(rustup) ? [rustup] : [])];
 const env = { ...process.env, PATH: path.join(delimiter) };
 
-const groups = [
+const anywhere = [
   [
     ["Lint", "pnpm", ["lint"]],
     ["Types", "pnpm", ["typecheck"]],
-    ["Window tests", "pnpm", ["test"]],
+    ["Window tests", "pnpm", ["test", "src"]],
     ["Rust format", "cargo", ["fmt", "--all", "--check"]],
     ["Problems in npm packages", "pnpm", ["audit"]],
     ["Problems in Rust packages", "cargo", ["audit"]],
     ["Secrets and personal paths", "bash", ["scripts/scan.sh"]],
   ],
+];
+
+const mac = [
+  [["Setup script", "pnpm", ["test", "scripts"]]],
   // Tauri embeds the built page, so it has to exist before Rust builds.
   [["Page", "pnpm", ["build"]]],
   [
@@ -72,6 +78,17 @@ function run([name, program, args, more = {}]) {
     });
   });
 }
+
+const part = process.argv.find((arg) => arg.startsWith("--part="))?.slice(7);
+const parts = { any: anywhere, mac };
+if (part !== undefined && !(part in parts)) {
+  console.log("Unknown part: use --part=any or --part=mac");
+  process.exit(1);
+}
+// Together, the first groups of both run at the same time.
+const groups = part
+  ? parts[part]
+  : [[...anywhere.flat(), ...mac[0]], ...mac.slice(1)];
 
 for (const group of groups) {
   const results = await Promise.all(group.map(run));
