@@ -17,15 +17,17 @@ const LIMIT: Duration = Duration::from_secs(10);
 pub enum Known {
     Ghostty,
     Terminal,
+    Iterm,
     VsCode,
     Claude,
     /// Any other app. It can only be brought forward.
     Other,
 }
 
-const KNOWN: [Known; 4] = [
+const KNOWN: [Known; 5] = [
     Known::Ghostty,
     Known::Terminal,
+    Known::Iterm,
     Known::VsCode,
     Known::Claude,
 ];
@@ -39,6 +41,7 @@ impl Known {
         match self {
             Self::Ghostty => Some("com.mitchellh.ghostty"),
             Self::Terminal => Some("com.apple.Terminal"),
+            Self::Iterm => Some("com.googlecode.iterm2"),
             Self::VsCode => Some("com.microsoft.VSCode"),
             Self::Claude => Some("com.anthropic.claudefordesktop"),
             Self::Other => None,
@@ -49,6 +52,7 @@ impl Known {
         match self {
             Self::Ghostty => "Ghostty",
             Self::Terminal => "Terminal",
+            Self::Iterm => "iTerm",
             Self::VsCode => "VS Code",
             Self::Claude => "Claude",
             Self::Other => bundle

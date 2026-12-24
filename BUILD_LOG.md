@@ -243,3 +243,5 @@ Started 2026-12-24. Claude wrote the file, the checks, the reminder, the windows
 - The first version could follow the settings in only one window at a time, so the setup would have cut off an open Settings window. Noticed before the first try.
 - A test of the reminder expected it one look too late.
 - The line between the last two sections was missing. The picture showed it.
+- "Try it" did not say that it only opens a test window, and the terminals were a list with the field for a custom command always below. The owner wanted a dropdown, with iTerm in it.
+- In Settings, a terminal that was not running was tried without saying first that macOS may ask. Found with iTerm.

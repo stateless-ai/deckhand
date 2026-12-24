@@ -39,7 +39,7 @@ impl Tab {
         let holder = match host(&at.above, identify)? {
             Host::Tmux(server) => Holder::Tmux(Server::find(tmux.program(), server)?),
             Host::App {
-                known: known @ (Known::Ghostty | Known::Terminal),
+                known: known @ (Known::Ghostty | Known::Terminal | Known::Iterm),
                 bundle,
             } => Holder::App {
                 known,
@@ -72,6 +72,7 @@ impl Tab {
             Holder::App { known, name } => {
                 let script = match known {
                     Known::Ghostty => include_str!("scripts/ghostty-type.applescript"),
+                    Known::Iterm => include_str!("scripts/iterm-type.applescript"),
                     _ => include_str!("scripts/terminal-type.applescript"),
                 };
                 match tell(*known, script, &[&self.tty, &line]) {

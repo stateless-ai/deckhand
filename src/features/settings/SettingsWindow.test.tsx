@@ -145,18 +145,65 @@ it("adds and removes folders", async () => {
 
 it("explains macOS's question before a terminal is tried", async () => {
   const core = await open({ terminal: "ghostty" });
-  await screen.findByRole("radio", { name: "Ghostty" });
   mockIPC((command, args) => {
     const answer = core.answer(command, args);
     if (command !== "try_terminal") return answer;
     const { mayAsk } = args as { mayAsk: boolean };
     return { asks: mayAsk ? null : "Ghostty" };
   });
-  fireEvent.click(screen.getByRole("button", { name: "Try it" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open a test window" }));
   fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
-  expect(await screen.findByText(/window should be open/)).toBeInTheDocument();
+  expect(await screen.findByText(/should be open now/)).toBeInTheDocument();
   expect(core.of("try_terminal")).toEqual([
     { terminal: "ghostty", mayAsk: false },
     { terminal: "ghostty", mayAsk: true },
+  ]);
+});
+
+const terminals = () =>
+  screen.getByRole("combobox", { name: "Agents open in" });
+
+it("lists the terminals, and which one is missing", async () => {
+  const core = await open();
+  expect(terminals()).toHaveDisplayValue("Choose a terminal");
+  expect(
+    await screen.findByRole("option", { name: "iTerm (not installed)" }),
+  ).toBeDisabled();
+  expect(screen.queryByLabelText("Custom command")).toBeNull();
+  await act(async () =>
+    fireEvent.change(terminals(), { target: { value: "terminal" } }),
+  );
+  expect(core.of("change_setting")).toEqual([
+    { key: "terminal", value: "terminal" },
+  ]);
+  expect(terminals()).toHaveDisplayValue("Terminal");
+});
+
+it("asks for the command of another terminal before it is chosen", async () => {
+  const core = await open({ terminal: "ghostty" });
+  fireEvent.change(terminals(), { target: { value: "custom" } });
+  expect(core.of("change_setting")).toEqual([]);
+  expect(
+    screen.getByRole("button", { name: "Open a test window" }),
+  ).toHaveAttribute("aria-disabled", "true");
+  const field = screen.getByRole("textbox", { name: "Custom command" });
+  type(field, "kitty {command}");
+  await act(async () => fireEvent.blur(field));
+  expect(core.of("change_setting")).toEqual([
+    { key: "terminalCommand", value: "kitty {command}" },
+    { key: "terminal", value: "custom" },
+  ]);
+  expect(terminals()).toHaveDisplayValue("Custom command");
+  // The command stays for later when another one is chosen.
+  await act(async () =>
+    fireEvent.change(terminals(), { target: { value: "ghostty" } }),
+  );
+  expect(screen.queryByRole("textbox", { name: "Custom command" })).toBeNull();
+  await act(async () =>
+    fireEvent.change(terminals(), { target: { value: "custom" } }),
+  );
+  expect(core.of("change_setting").slice(2)).toEqual([
+    { key: "terminal", value: "ghostty" },
+    { key: "terminal", value: "custom" },
   ]);
 });

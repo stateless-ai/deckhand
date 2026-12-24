@@ -251,7 +251,7 @@ impl Tmux {
              \x20 '' | *[!{letters}]*) echo 'Usage: open-agent.sh <agent>' >&2; exit 2 ;;\n\
              esac\n\
              if [ \"$1\" = {HELLO} ]; then\n\
-             \x20 printf '\\n  This works. Agents open in a window like this one.\\n'\n\
+             \x20 printf '\\n  This is only a test, and it works. Agents open in a window like this.\\n'\n\
              \x20 printf '  Press Return to close it.\\n'; read -r _\n\
              else\n\
              \x20 unset TMUX TMUX_PANE\n\

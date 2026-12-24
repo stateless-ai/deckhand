@@ -24,15 +24,19 @@ const FAILS_WITHIN: Duration = Duration::from_secs(2);
 pub enum Choice {
     Ghostty,
     Terminal,
+    Iterm,
     /// The user's own `terminalCommand`.
     Custom,
 }
 
 impl Choice {
+    const ALL: [Self; 4] = [Self::Ghostty, Self::Terminal, Self::Iterm, Self::Custom];
+
     pub fn app(self) -> Option<Known> {
         match self {
             Self::Ghostty => Some(Known::Ghostty),
             Self::Terminal => Some(Known::Terminal),
+            Self::Iterm => Some(Known::Iterm),
             Self::Custom => None,
         }
     }
@@ -42,14 +46,13 @@ impl Choice {
         match self {
             Self::Ghostty => "ghostty",
             Self::Terminal => "terminal",
+            Self::Iterm => "iterm",
             Self::Custom => "custom",
         }
     }
 
     pub fn read(key: &str) -> Option<Self> {
-        [Self::Ghostty, Self::Terminal, Self::Custom]
-            .into_iter()
-            .find(|choice| choice.key() == key)
+        Self::ALL.into_iter().find(|choice| choice.key() == key)
     }
 }
 
@@ -58,6 +61,7 @@ pub fn focus(app: Known, tty: &str) -> Result<bool, Failure> {
     let script = match app {
         Known::Ghostty => include_str!("scripts/ghostty-focus.applescript"),
         Known::Terminal => include_str!("scripts/terminal-focus.applescript"),
+        Known::Iterm => include_str!("scripts/iterm-focus.applescript"),
         _ => return Err(Failure::Other("it cannot choose a tab".to_owned())),
     };
     tell(app, script, &[tty]).map(|said| said == FOUND)
@@ -68,6 +72,7 @@ pub fn open(app: Known, program: &Path, word: &str) -> Result<(), Failure> {
     let script = match app {
         Known::Ghostty => include_str!("scripts/ghostty-open.applescript"),
         Known::Terminal => include_str!("scripts/terminal-open.applescript"),
+        Known::Iterm => include_str!("scripts/iterm-open.applescript"),
         _ => return Err(Failure::Other("it cannot open a window".to_owned())),
     };
     let mut line = shell_line(program, word).map_err(Failure::Other)?;
@@ -197,9 +202,9 @@ mod tests {
 
     #[test]
     fn choices_are_written_as_they_are_read() {
-        for choice in [Choice::Ghostty, Choice::Terminal, Choice::Custom] {
+        for choice in Choice::ALL {
             assert_eq!(Choice::read(choice.key()), Some(choice));
         }
-        assert_eq!(Choice::read("iterm"), None);
+        assert_eq!(Choice::read("kitty"), None);
     }
 }

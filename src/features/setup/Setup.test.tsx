@@ -61,7 +61,11 @@ it("leads through five pages and back", async () => {
   await click("Choose a folder");
   expect(await screen.findByText("/code")).toBeInTheDocument();
   await click("Next");
-  fireEvent.click(await screen.findByRole("radio", { name: "Terminal" }));
+  await act(async () =>
+    fireEvent.change(await screen.findByRole("combobox"), {
+      target: { value: "terminal" },
+    }),
+  );
   expect(core.of("change_setting")).toEqual([
     { key: "terminal", value: "terminal" },
   ]);

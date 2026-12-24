@@ -109,7 +109,10 @@ pub fn read(folder: &Path) -> Result<Settings, String> {
 fn check_words(settings: &Value) -> Result<(), Mistake> {
     let word = |key: &str| settings.get(key).and_then(Value::as_str);
     if word("terminal").is_some_and(|name| Choice::read(name).is_none()) {
-        return Err(("terminal", "has to be ghostty, terminal or custom".into()));
+        return Err((
+            "terminal",
+            "has to be ghostty, terminal, iterm or custom".into(),
+        ));
     }
     if word("theme").is_some_and(|name| !["system", "light", "dark"].contains(&name)) {
         return Err(("theme", "has to be system, light or dark".into()));
@@ -353,7 +356,10 @@ mod tests {
         let some = from(text).expect("valid");
         assert_eq!(some.name_of(Choice::Custom), "kitty");
         for (text, part) in [
-            (r#"{ "terminal": "iterm" }"#, "ghostty, terminal or custom"),
+            (
+                r#"{ "terminal": "kitty" }"#,
+                "ghostty, terminal, iterm or custom",
+            ),
             (
                 r#"{ "terminal": "custom" }"#,
                 "terminalCommand in settings.json is missing",

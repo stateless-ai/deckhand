@@ -8,6 +8,16 @@ import { useSaving } from "./use-saving";
 import type { Change } from "./use-settings";
 import { orNull } from "./values";
 
+const options: readonly {
+  value: NonNullable<Settings["terminal"]>;
+  label: string;
+}[] = [
+  { value: "ghostty", label: "Ghostty" },
+  { value: "terminal", label: "Terminal" },
+  { value: "iterm", label: "iTerm" },
+  { value: "custom", label: "Custom command" },
+];
+
 type Trial =
   | { kind: "running" | "opened" }
   | { kind: "asks"; app: string }
@@ -22,14 +32,14 @@ export function TerminalChoice({
   change: Change;
 }) {
   const { terminal, terminalCommand } = settings;
-  const name = useId();
-  const [terminals, setTerminals] = useState<OutsideTerminal[]>([]);
+  const id = useId();
+  const [terminals, setTerminals] = useState<OutsideTerminal[] | null>(null);
+  /** Chosen in the list, but there is no command yet. */
+  const [wantsCustom, setWantsCustom] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [trial, setTrial] = useState<Trial | null>(null);
   const { save, said } = useSaving();
 
-  // The command of one's own is in the list as soon as there is one.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     let isGone = false;
     loadTerminals().then(
@@ -45,15 +55,31 @@ export function TerminalChoice({
     return () => {
       isGone = true;
     };
-  }, [terminalCommand]);
+  }, []);
 
-  const chosen = terminals.find(({ id }) => id === terminal);
+  const shown = wantsCustom ? "custom" : terminal;
+  const canTry = !wantsCustom && terminal !== null;
+
+  function choose(next: NonNullable<Settings["terminal"]>) {
+    setTrial(null);
+    const isIncomplete = next === "custom" && terminalCommand === null;
+    setWantsCustom(isIncomplete);
+    if (!isIncomplete) void save(() => change("terminal", next));
+  }
+
+  async function saveCommand(text: string) {
+    const command = orNull(text);
+    await change("terminalCommand", command);
+    if (!wantsCustom || command === null) return;
+    await change("terminal", "custom");
+    setWantsCustom(false);
+  }
 
   async function attempt(mayAsk: boolean) {
-    if (chosen === undefined || trial?.kind === "running") return;
+    if (terminal === null || !canTry || trial?.kind === "running") return;
     setTrial({ kind: "running" });
     try {
-      const { asks } = await tryTerminal(chosen.id, mayAsk);
+      const { asks } = await tryTerminal(terminal, mayAsk);
       setTrial(
         asks === null ? { kind: "opened" } : { kind: "asks", app: asks },
       );
@@ -64,42 +90,70 @@ export function TerminalChoice({
 
   return (
     <div className="flex flex-col gap-3">
-      <fieldset className="flex flex-col gap-1">
-        <legend className="mb-1 text-body">Agents open in {said}</legend>
-        {terminals.map((one) => (
-          <label key={one.id} className="flex items-baseline gap-2 text-body">
-            <input
-              type="radio"
-              name={name}
-              checked={one.id === terminal}
-              onChange={() => {
-                setTrial(null);
-                void save(() => change("terminal", one.id));
-              }}
-            />
-            {one.id === "custom" ? `Your own command (${one.name})` : one.name}
+      <div className="flex flex-col items-start gap-1">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <label htmlFor={id} className="text-body">
+            Agents open in
           </label>
-        ))}
+          {said}
+        </div>
+        <select
+          id={id}
+          value={shown ?? ""}
+          onChange={({ target }) => {
+            const next = options.find(({ value }) => value === target.value);
+            if (next) choose(next.value);
+          }}
+          className="rounded-card border border-line bg-deck px-2 py-1 text-body text-ink"
+        >
+          {shown === null && (
+            <option value="" disabled>
+              Choose a terminal
+            </option>
+          )}
+          {options.map(({ value, label }) => {
+            const isMissing =
+              value !== "custom" &&
+              terminals !== null &&
+              !terminals.some((one) => one.id === value);
+            return (
+              <option key={value} value={value} disabled={isMissing}>
+                {isMissing ? `${label} (not installed)` : label}
+              </option>
+            );
+          })}
+        </select>
         {problem !== null && (
           <p role="alert" className="text-error text-small">
             {problem}
           </p>
         )}
-      </fieldset>
+      </div>
+
+      {shown === "custom" && (
+        <TextSetting
+          label="Custom command"
+          value={terminalCommand ?? ""}
+          placeholder="wezterm start -- {command}"
+          hint="It opens a window of your terminal. {command} stands for the agent."
+          onSave={saveCommand}
+        />
+      )}
 
       <div className="flex flex-wrap items-baseline gap-2">
         <button
           type="button"
-          aria-disabled={chosen === undefined || trial?.kind === "running"}
+          aria-disabled={!canTry || trial?.kind === "running"}
           onClick={() => attempt(false)}
           className={button}
         >
-          Try it
+          Open a test window
         </button>
         <div role="status" className="min-w-40 flex-1 text-ink-soft text-small">
-          {chosen === undefined && "Choose one first"}
+          {wantsCustom && "Type the command first"}
           {trial?.kind === "running" && "Opening…"}
-          {trial?.kind === "opened" && "A window should be open now"}
+          {trial?.kind === "opened" &&
+            "It should be open now. Press Return in it to close it"}
           {trial?.kind === "problem" && (
             <span className="text-error">{trial.text}</span>
           )}
@@ -118,14 +172,6 @@ export function TerminalChoice({
           )}
         </div>
       </div>
-
-      <TextSetting
-        label="Another terminal"
-        value={terminalCommand ?? ""}
-        placeholder="wezterm start -- {command}"
-        hint="The command that opens a window there, with {command} in the place of the agent. It then appears in the list."
-        onSave={(text) => change("terminalCommand", orNull(text))}
-      />
     </div>
   );
 }

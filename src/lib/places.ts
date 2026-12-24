@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
 
 const terminalSchema = z.object({
-  id: z.enum(["ghostty", "terminal", "custom"]),
+  id: z.enum(["ghostty", "terminal", "iterm", "custom"]),
   name: z.string(),
 });
 export type OutsideTerminal = z.infer<typeof terminalSchema>;

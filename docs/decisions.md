@@ -97,6 +97,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Settings have a window of their own. Each change is saved at once, and what cannot be used is not saved and says why. There is no Save button.
 - The file stays `settings.json`, for people who like to edit it. It gets no backup at each change, because only Deckhand and the user write it. The settings of Claude Code still do.
 - The look belongs to the whole app: Rust sets it before the first page is drawn, and all windows follow it like they follow the Mac.
+- The terminal is a dropdown with Ghostty, Terminal, iTerm and a custom command. iTerm is fully supported since 2026-12-24.
 - One reminder each time an agent waits, off at first. The owner did not want quiet hours.
 - The first steps are only for someone without a settings file and without cards. They end with the first card. macOS asks about alerts on their last page, or when they are skipped.
 - Deckhand looks for tools and shows the command that installs one. It never runs it.

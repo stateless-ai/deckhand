@@ -132,7 +132,7 @@ fn arrive(
             }
         }
         Some(Host::App { known, bundle }) => match known {
-            Known::Ghostty | Known::Terminal => {
+            Known::Ghostty | Known::Terminal | Known::Iterm => {
                 if !may_ask && permission(known) == Permission::WillAsk {
                     return Ok(Went::Explain {
                         app: known.name(&bundle).to_owned(),
@@ -183,7 +183,7 @@ fn folder_link(folder: &str) -> Result<String, String> {
 
 /// The terminals an agent can open in.
 fn choices(settings: &Settings) -> Vec<Terminal> {
-    let known = [Choice::Ghostty, Choice::Terminal].into_iter();
+    let known = [Choice::Ghostty, Choice::Terminal, Choice::Iterm].into_iter();
     let mut all: Vec<_> = known
         .filter(|choice| choice.app().and_then(Known::find).is_some())
         .map(|id| Terminal {
@@ -273,7 +273,9 @@ pub struct Tried {
 #[tauri::command(async)]
 pub fn try_terminal(app: AppHandle, terminal: Choice, may_ask: bool) -> Result<Tried, String> {
     let settings = settings(&app)?;
-    if !may_ask && will_ask(terminal, &settings) {
+    // It may have been chosen just now and never used, so that says nothing.
+    let may_come = |known| matches!(permission(known), Permission::WillAsk | Permission::Unknown);
+    if !may_ask && terminal.app().is_some_and(may_come) {
         let asks = Some(settings.name_of(terminal));
         return Ok(Tried { asks });
     }
