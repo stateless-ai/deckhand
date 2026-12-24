@@ -2,15 +2,17 @@
 
 Status: waiting for approval
 
-Until now only sessions in one test folder show up. This slice adds a button that connects all Claude Code sessions on this Mac, and one that disconnects them.
+Until now only sessions in one test folder show up. After this slice, opening Deckhand is enough: every Claude Code session on this Mac shows up by itself.
 
 ## What the user sees
 
-- An empty deck says that Claude Code is not connected, with a **Connect** button
-- Connect first shows the file it will change, `~/.claude/settings.json`, and exactly what it will add. Nothing is written until the user clicks **Add to my settings**
-- After that, sessions show up by themselves. According to the docs, open ones do too, without a restart. This is tested
-- The header shows whether Claude Code is connected. Clicking it offers **Disconnect**, which takes out what Deckhand added and nothing else
-- If something is wrong with the settings file, Deckhand says what and where, and changes nothing
+- Open Deckhand, and sessions appear. No button and no question
+- According to the docs, sessions that are already open show up too, without a restart. This is tested
+- Only if it cannot work, one line on the deck says why, for example a broken settings file. Nothing is changed then
+
+For this, Deckhand adds its entries to `~/.claude/settings.json` when it starts, if they are not there yet. That is the only way Claude Code tells other programs what it is doing. The owner chose this on 2026-12-23 over a Connect button with a preview.
+
+Taking the entries out again is built and tested here, and gets its place in Settings (12). Once they are taken out, starting Deckhand does not add them back.
 
 ## What gets added
 
@@ -20,15 +22,15 @@ One entry for each of the 16 events Deckhand listens to. Each runs the small rep
 
 1. A file that is not valid JSON is left alone
 2. A dated backup is saved next to it first
-3. Every other setting, its order and the user's own hooks stay. Only spacing can change, and the preview says so if it will
+3. Every other setting, its order and the user's own hooks stay. Only spacing can change
 4. The new version is written beside the old one, read back, checked, and then swapped in. Permissions stay the same, and a linked file stays linked
 5. If the file changed in the meantime, Deckhand starts again from the new version
-6. Connecting twice is the same as once. Disconnecting never restores an old backup over newer changes
+6. Nothing is written, and no backup made, when the entries are already there. Taking them out never restores an old backup over newer changes
 7. `CLAUDE_CONFIG_DIR` is respected if Deckhand can see it
 
-The entries point to a copy of the reporter in Deckhand's data folder, so moving or updating the app does not break them. The copy is refreshed when the app starts. If Deckhand is deleted without disconnecting, the entries do nothing.
+The entries point to a copy of the reporter in Deckhand's data folder, so moving or updating the app does not break them. The copy is refreshed when the app starts. If Deckhand is deleted, the entries do nothing.
 
-If hooks are switched off in the user's or a company's settings, Deckhand says so instead of claiming to be connected.
+If hooks are switched off in the user's or a company's settings, Deckhand says so instead of showing an empty deck.
 
 ## Not in this slice
 
@@ -37,19 +39,19 @@ If hooks are switched off in the user's or a company's settings, Deckhand says s
 
 ## How it is tested
 
-- On made-up settings files in temporary folders, never on the owner's own: missing, empty, broken, with comments, no hooks, own hooks on the same events, linked, read-only, connected twice, disconnected after the user added hooks, a home folder with unusual characters
-- Connecting and then disconnecting gives back the same settings
+- On made-up settings files in temporary folders, never on the owner's own: missing, empty, broken, with comments, no hooks, own hooks on the same events, linked, read-only, added twice, taken out after the user added hooks, a home folder with unusual characters
+- Adding and then taking out gives back the same settings
 - With real Claude Code using a separate settings folder: a new session, one that was already open, and one after Deckhand was deleted
-- **The owner's real settings are changed only when the owner clicks the button**
+- **Test and development copies of the app never touch the real settings.** Only the finished app does, when the owner opens it
 
 ## Files
 
-    src-tauri/src/connect/    reading, previewing and changing the settings
-    src/features/connect/     the button, the preview and the status
+    src-tauri/src/connect/    reading and changing the settings
+    src/features/deck/        the line that says why sessions cannot show up
 
 No new dependencies. `serde_json` gets its option for keeping the order of keys. The reporter relies on sorted keys to pair requests, so it sorts them itself from then on, with a test.
 
 ## Done when
 
 - Every case above passes
-- The owner has clicked Connect and sees their own sessions, terminal and desktop app
+- The owner has opened Deckhand and sees their own sessions, terminal and desktop app
