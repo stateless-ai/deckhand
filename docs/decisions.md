@@ -110,6 +110,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Our own workflows run on GitHub Actions: the checks for each pull request and on `main`, and a release that starts by hand and ends as a draft. Only the owner publishes.
 - `pnpm check` is one command for all checks, here and there. `--self-test` opens the real app and looks for the cards in its window.
 - A release has no package that is younger than 7 days, because companies often hold new ones back. Setup never works around that. It points to the DMG, which needs no packages.
+- The repo names no npm server, so that a company's own one is used. Without one it is the public one. The lockfile never names a private one.
 - `gitleaks` and `cargo-audit` are used for the checks only.
 
 ## Look
