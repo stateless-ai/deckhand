@@ -1,6 +1,9 @@
 //! Asks macOS about running processes.
 
+use std::ffi::{CStr, OsString};
 use std::mem::{MaybeUninit, size_of, size_of_val};
+use std::os::unix::ffi::OsStringExt;
+use std::path::PathBuf;
 use std::ptr;
 
 use deckhand_protocol::Process;
@@ -10,10 +13,15 @@ const SHELLS: &[&str] = &["sh", "bash", "zsh", "dash", "fish"];
 /// How far up to look. Hooks run at most a few shells deep.
 const MAX_DEPTH: usize = 8;
 
+/// From an agent up to its app there are a few shells, `login` and helpers.
+const MAX_ABOVE: usize = 32;
+
 struct Info {
     parent: u32,
     name: String,
     started: u64,
+    /// The number of its terminal.
+    device: u32,
 }
 
 /// The nearest process above this one that is not a shell.
@@ -62,6 +70,110 @@ pub fn command_started(agent: Process, since: u64) -> Option<u64> {
         })
         .map(|(_, started)| started)
         .min()
+}
+
+/// A process above another one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Above {
+    pub pid: u32,
+    /// Its program.
+    pub path: PathBuf,
+}
+
+/// Where a process runs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Surroundings {
+    /// Its terminal device, such as `/dev/ttys001`.
+    pub tty: Option<String>,
+    /// Everything above it, the nearest first.
+    pub above: Vec<Above>,
+}
+
+/// Where this very process runs. None when it is gone.
+pub fn surroundings(process: Process) -> Option<Surroundings> {
+    if info(process.pid)?.started != process.started {
+        return None;
+    }
+    Some(surroundings_of(process.pid))
+}
+
+/// The same for a process that was just named by a program, such as tmux.
+pub fn surroundings_of(pid: u32) -> Surroundings {
+    let mut above = Vec::new();
+    let mut next = parent(pid);
+    while let Some(pid) = next.filter(|pid| *pid > 1 && above.len() < MAX_ABOVE) {
+        above.extend(path(pid).map(|path| Above { pid, path }));
+        next = parent(pid);
+    }
+    Surroundings {
+        tty: tty(pid),
+        above,
+    }
+}
+
+/// Also for processes of other users: `login`, between a terminal app and its
+/// shell, belongs to root.
+fn parent(pid: u32) -> Option<u32> {
+    let id = libc::c_int::try_from(pid).ok()?;
+    let size = libc::c_int::try_from(size_of::<libc::proc_bsdshortinfo>()).ok()?;
+    let mut info = MaybeUninit::<libc::proc_bsdshortinfo>::zeroed();
+    // SAFETY: the buffer is as large as `size` says, and all zeroes is valid,
+    // because it holds only numbers.
+    let info = unsafe {
+        let written = libc::proc_pidinfo(
+            id,
+            libc::PROC_PIDT_SHORTBSDINFO,
+            0,
+            info.as_mut_ptr().cast(),
+            size,
+        );
+        if written != size {
+            return None;
+        }
+        info.assume_init()
+    };
+    Some(info.pbsi_ppid)
+}
+
+fn path(pid: u32) -> Option<PathBuf> {
+    let id = libc::c_int::try_from(pid).ok()?;
+    let mut found = vec![0_u8; usize::try_from(libc::PROC_PIDPATHINFO_MAXSIZE).ok()?];
+    let size = u32::try_from(found.len()).ok()?;
+    // SAFETY: the buffer is as large as `size` says.
+    let length = unsafe { libc::proc_pidpath(id, found.as_mut_ptr().cast(), size) };
+    found.truncate(usize::try_from(length).ok().filter(|length| *length > 0)?);
+    Some(OsString::from_vec(found).into())
+}
+
+fn tty(pid: u32) -> Option<String> {
+    let device = info(pid)?.device;
+    // What macOS says for "none".
+    if device == 0 || device == u32::MAX {
+        return None;
+    }
+    let mut name = [0 as libc::c_char; 128];
+    let size = libc::c_int::try_from(name.len()).ok()?;
+    // SAFETY: the buffer is as large as `size` says, and devname_r ends what it
+    // writes with a zero.
+    let name = unsafe {
+        let device = libc::dev_t::from_ne_bytes(device.to_ne_bytes());
+        if devname_r(device, libc::S_IFCHR, name.as_mut_ptr(), size).is_null() {
+            return None;
+        }
+        CStr::from_ptr(name.as_ptr())
+    };
+    let name = name.to_str().ok()?;
+    name.starts_with("tty").then(|| format!("/dev/{name}"))
+}
+
+unsafe extern "C" {
+    /// From stdlib.h. The `libc` crate does not have it for macOS.
+    fn devname_r(
+        device: libc::dev_t,
+        kind: libc::mode_t,
+        name: *mut libc::c_char,
+        size: libc::c_int,
+    ) -> *mut libc::c_char;
 }
 
 fn is_command_shell(arguments: &[u8]) -> bool {
@@ -171,6 +283,7 @@ fn info(pid: u32) -> Option<Info> {
         .collect();
     Some(Info {
         parent: info.pbi_ppid,
+        device: info.e_tdev,
         name: String::from_utf8(name).ok()?,
         started: info
             .pbi_start_tvsec
@@ -241,6 +354,39 @@ mod tests {
             child.kill().expect("it still runs");
             child.wait().expect("it ends");
         }
+    }
+
+    #[test]
+    fn knows_what_is_above_a_process() {
+        let mut child = run("sleep 5; true");
+        let started = info(child.id()).expect("it runs").started;
+        let process = Process {
+            pid: child.id(),
+            started,
+        };
+        let found = surroundings(process).expect("it runs");
+        let this = std::env::current_exe().expect("a program");
+        assert_eq!(found.above[0].pid, std::process::id());
+        assert_eq!(
+            found.above[0].path.canonicalize().ok(),
+            this.canonicalize().ok()
+        );
+        assert!(found.above.len() > 1);
+        assert!(found.tty.is_none_or(|tty| tty.starts_with("/dev/tty")));
+        let reused = Process {
+            started: 1,
+            ..process
+        };
+        assert_eq!(surroundings(reused), None);
+        child.kill().expect("it still runs");
+        child.wait().expect("it ends");
+        assert_eq!(surroundings(process), None);
+    }
+
+    #[test]
+    fn knows_the_parent_of_a_process_of_root() {
+        // launchd started something that belongs to root on every Mac.
+        assert_eq!(parent(1), Some(0));
     }
 
     #[test]
