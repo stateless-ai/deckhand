@@ -26,7 +26,11 @@ CI=true pnpm tauri build --target universal-apple-darwin --bundles app,dmg --con
 version=$(node -p 'require("./package.json").version')
 bundle=target/universal-apple-darwin/release/bundle
 for program in deckhand deckhand-report; do
-  lipo "$bundle/macos/Deckhand.app/Contents/MacOS/$program" -verify_arch arm64 x86_64
+  archs=$(lipo -archs "$bundle/macos/Deckhand.app/Contents/MacOS/$program")
+  case "$archs" in
+    "x86_64 arm64" | "arm64 x86_64") ;;
+    *) echo "$program is only for: $archs" >&2; exit 1 ;;
+  esac
 done
 rm -f release/*
 cp "$bundle"/dmg/*.dmg "release/Deckhand-$version.dmg"
