@@ -1,8 +1,10 @@
+mod clock;
 pub mod connect;
 pub mod demo;
 pub mod ingest;
 pub mod live;
 pub mod sessions;
+pub mod store;
 
 use tauri::Manager;
 
@@ -31,6 +33,11 @@ pub fn run() {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("the app could not start");
+        .build(tauri::generate_context!())
+        .expect("the app could not start")
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                live::finish(app);
+            }
+        });
 }

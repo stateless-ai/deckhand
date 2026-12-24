@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 use super::card::{Card, Details};
 use super::event::{Event, EventKind, Nanos, Process, StartSource};
 use super::machine;
-use super::session::Session;
+use super::session::{Phase, Session};
 
 /// How long an ended session is remembered, so its late events make no card.
 const REMEMBER_ENDED: Nanos = 60 * 60 * 1_000_000_000;
@@ -94,6 +94,64 @@ impl Deck {
         self.ended
             .values()
             .any(|ended| ended.process == Some(process) && ended.had_card)
+    }
+
+    /// A deck from saved sessions. Events that were missed are applied next, and
+    /// then `settle` decides which sessions are still there.
+    pub fn from_saved(sessions: Vec<Session>) -> Self {
+        let sessions = sessions.into_iter();
+        Self {
+            sessions: sessions
+                .map(|session| (session.id.clone(), session))
+                .collect(),
+            ..Self::default()
+        }
+    }
+
+    pub fn to_save(&self) -> Vec<Session> {
+        self.sessions.values().cloned().collect()
+    }
+
+    /// Ends a restart. `runs` tells whether a process still runs, or None.
+    /// Without `is_complete`, more was missed than was applied.
+    pub fn settle(
+        &mut self,
+        now: Nanos,
+        is_complete: bool,
+        runs: impl Fn(Process) -> Option<bool>,
+    ) {
+        self.sessions = std::mem::take(&mut self.sessions)
+            .into_iter()
+            .filter_map(|(id, session)| {
+                let runs = session.process.and_then(&runs);
+                let session = machine::restore(session, now, runs, is_complete)?;
+                Some((id, session))
+            })
+            .collect();
+    }
+
+    /// Marks the sessions whose process is gone.
+    pub fn notice_gone(&mut self, now: Nanos, runs: impl Fn(Process) -> Option<bool>) {
+        let gone: Vec<Event> = self
+            .sessions
+            .values()
+            .filter(|session| !matches!(session.phase, Phase::Lost { .. }))
+            .filter(|session| session.process.and_then(&runs) == Some(false))
+            .map(|session| Event {
+                at: now,
+                tool: session.tool,
+                session_id: session.id.clone(),
+                cwd: session.cwd.clone(),
+                model: None,
+                turn: None,
+                process: session.process,
+                agent: None,
+                kind: EventKind::ProcessGone,
+            })
+            .collect();
+        for event in gone {
+            self.apply(&event);
+        }
     }
 
     /// Every session where one command waits for permission, with its process and

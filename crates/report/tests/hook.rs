@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
-use deckhand_protocol::Message;
+use deckhand_protocol::{MAX_LINE, MISSED, MISSED_IS_FULL, Message};
 
 /// The reporter's own limit is 250 ms. The rest is for starting it on a busy Mac.
 const LIMIT: Duration = Duration::from_millis(1_000);
@@ -165,4 +165,55 @@ fn it_tells_scripted_runs_apart() {
         assert_eq!(received(&listener).scripted, scripted, "{name:?}");
         child.wait().expect("the reporter ends");
     }
+}
+
+/// A data folder without anyone listening. Returns where the socket would be.
+fn closed_app(name: &str) -> PathBuf {
+    let folder = std::env::temp_dir().join(format!("dm-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir(&folder).expect("a folder");
+    folder.join("s.sock")
+}
+
+#[test]
+fn it_notes_what_nobody_hears() {
+    let path = closed_app("notes");
+    let missed = path.with_file_name(MISSED);
+    run(CLAUDE, &path, EVENT);
+    assert!(!missed.exists(), "only Deckhand creates the file");
+
+    std::fs::write(&missed, "").expect("a file");
+    std::thread::scope(|scope| {
+        for _ in 0..30 {
+            scope.spawn(|| run(CLAUDE, &path, EVENT));
+        }
+    });
+    run(CLAUDE, &path, b"junk");
+    let text = std::fs::read_to_string(&missed).expect("readable");
+    let messages: Vec<Message> = text
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("a whole message"))
+        .collect();
+    assert_eq!(messages.len(), 30);
+    assert!(messages.iter().all(|message| message.event == "Stop"));
+
+    // Someone listens again.
+    let listener = UnixListener::bind(&path).expect("a socket");
+    run(CLAUDE, &path, EVENT);
+    assert_eq!(received(&listener).event, "Stop");
+    assert_eq!(std::fs::read_to_string(&missed).expect("readable"), text);
+}
+
+#[test]
+fn notes_stop_growing() {
+    let path = closed_app("full");
+    let missed = path.with_file_name(MISSED);
+    let file = std::fs::File::create(&missed).expect("a file");
+    file.set_len(MISSED_IS_FULL).expect("a long file");
+    let size = || std::fs::metadata(&missed).expect("a file").len();
+    run(CLAUDE, &path, EVENT);
+    let full = size();
+    assert!(full > MISSED_IS_FULL && full <= MISSED_IS_FULL + MAX_LINE as u64);
+    run(CLAUDE, &path, EVENT);
+    assert_eq!(size(), full);
 }

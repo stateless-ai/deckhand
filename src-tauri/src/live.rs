@@ -1,11 +1,12 @@
 //! The deck the window shows, and the commands it can send.
 
 use std::io;
+use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread::{self, Thread};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use deckhand_process::command_started;
+use deckhand_process::{command_started, is_running};
 use deckhand_protocol::socket_path;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -16,6 +17,7 @@ use crate::ingest::{listener, mapping};
 use crate::sessions::card::Card;
 use crate::sessions::deck::Deck;
 use crate::sessions::event::Nanos;
+use crate::store::{Saver, Store, missed};
 
 /// Sent to the window with the whole deck, whenever it changes.
 const DECK_CHANGED: &str = "deck-changed";
@@ -33,8 +35,10 @@ struct Decks {
     demo: Option<Deck>,
     /// Counts demos, so one that was left stops playing.
     demo_run: u64,
-    /// Why real sessions cannot be followed.
-    problem: Option<String>,
+    /// What the user should know, in whole sentences.
+    problems: Vec<String>,
+    /// None until the saved sessions are loaded, and when they cannot be saved.
+    saver: Option<Saver>,
 }
 
 impl Decks {
@@ -46,7 +50,7 @@ impl Decks {
         Snapshot {
             is_demo: self.demo.is_some(),
             sessions: self.demo.as_ref().unwrap_or(&self.real).cards(),
-            problem: self.problem.clone(),
+            problems: self.problems.clone(),
         }
     }
 }
@@ -67,7 +71,7 @@ impl LiveDeck {
 pub struct Snapshot {
     is_demo: bool,
     sessions: Vec<Card>,
-    problem: Option<String>,
+    problems: Vec<String>,
 }
 
 /// Changes the decks, and tells the window when that changed what it shows.
@@ -77,11 +81,23 @@ fn change<T>(app: &AppHandle, edit: impl FnOnce(&mut Decks) -> T) -> tauri::Resu
     let mut decks = live.lock();
     let before = decks.snapshot();
     let result = edit(&mut decks);
+    if let Some(saver) = &decks.saver {
+        saver.save(decks.real.to_save());
+    }
     let after = decks.snapshot();
     if after != before {
         app.emit(DECK_CHANGED, after)?;
     }
     Ok(result)
+}
+
+fn cannot_show(app: &AppHandle, reason: &str) {
+    report(app, format!("Real sessions cannot be shown: {reason}."));
+}
+
+fn report(app: &AppHandle, problem: String) {
+    eprintln!("{problem}");
+    log_failure(change(app, |decks| decks.problems.push(problem)));
 }
 
 fn log_failure<T>(result: tauri::Result<T>) {
@@ -122,8 +138,7 @@ pub fn connect(app: &AppHandle) {
     let app = app.clone();
     thread::spawn(move || {
         if let Err(problem) = connect::connect() {
-            eprintln!("Cannot connect to Claude Code: {problem}");
-            log_failure(change(&app, |decks| decks.problem = Some(problem)));
+            cannot_show(&app, &problem);
         }
     });
 }
@@ -132,35 +147,118 @@ pub fn connect(app: &AppHandle) {
 pub fn follow_sessions(app: &AppHandle) -> bool {
     let bound = socket_path()
         .ok_or_else(|| io::Error::other("there is no home folder"))
-        .and_then(|path| listener::bind(&path));
-    let is_bound = bound.is_ok();
-    match bound {
-        Ok(socket) => {
-            let app = app.clone();
-            let watcher = watch_commands(&app);
-            thread::spawn(move || {
-                listener::listen(&socket, |message| {
-                    if let Some(event) = mapping::event_from(message) {
-                        log_failure(change(&app, |decks| decks.real.apply(&event)));
-                        watcher.unpark();
-                    }
-                });
-            });
+        .and_then(|path| Ok((listener::bind(&path)?, path)));
+    let (socket, path) = match bound {
+        Ok(bound) => bound,
+        Err(error) => {
+            cannot_show(app, &error.to_string());
+            return false;
+        }
+    };
+    let app = app.clone();
+    thread::spawn(move || {
+        let folder = path.parent().unwrap_or(&path);
+        // New messages wait in the socket meanwhile, so the order stays right.
+        restore(&app, folder);
+        let watcher = watch_commands(&app);
+        watch_time(&app, folder);
+        listener::listen(&socket, |message| {
+            if let Some(event) = mapping::event_from(message) {
+                log_failure(change(&app, |decks| decks.real.apply(&event)));
+                watcher.unpark();
+            }
+        });
+    });
+    true
+}
+
+/// Brings back the sessions from before, as they are now.
+fn restore(app: &AppHandle, folder: &Path) {
+    let (mut store, notice) = Store::open(folder);
+    if let Some(notice) = notice {
+        report(app, notice);
+    }
+    let saved = store.as_mut().map(Store::load).transpose();
+    let saved = saved.unwrap_or_else(|error| {
+        report(app, format!("The saved cards cannot be read: {error}."));
+        // Saving now would replace them.
+        store = None;
+        None
+    });
+    if let Err(error) = missed::invite(folder) {
+        eprintln!("Nothing will be written down while the app is closed: {error}");
+    }
+    let mut deck = Deck::from_saved(saved.unwrap_or_default());
+    let is_complete = catch_up(folder, &mut deck);
+    deck.settle(now(), is_complete, is_running);
+    let saver = store.map(|store| {
+        let app = app.clone();
+        Saver::start(store, move |problem| report(&app, problem))
+    });
+    log_failure(change(app, |decks| {
+        decks.real = deck;
+        decks.saver = saver;
+    }));
+    forget_missed(folder);
+}
+
+/// Applies what was missed. False when that was not everything.
+fn catch_up(folder: &Path, deck: &mut Deck) -> bool {
+    match missed::take(folder) {
+        Ok(None) => true,
+        Ok(Some(missed)) => {
+            for event in missed.messages.into_iter().filter_map(mapping::event_from) {
+                deck.apply(&event);
+            }
+            missed.is_complete
         }
         Err(error) => {
-            eprintln!("Cannot follow sessions: {error}");
-            let problem = Some(error.to_string());
-            log_failure(change(app, |decks| decks.problem = problem));
+            eprintln!("Cannot read what was missed: {error}");
+            false
         }
     }
-    let app = app.clone();
+}
+
+fn forget_missed(folder: &Path) {
+    if let Err(error) = missed::forget(folder) {
+        eprintln!("What was missed will be read again: {error}");
+    }
+}
+
+/// Everything that happens without an event: time passes, and processes die.
+fn watch_time(app: &AppHandle, folder: &Path) {
+    let (app, folder) = (app.clone(), folder.to_owned());
     thread::spawn(move || {
         loop {
             thread::sleep(TICK);
-            log_failure(change(&app, |decks| decks.real.tick(now())));
+            // The app may have been too busy to answer for a moment.
+            let missed = missed::take(&folder).unwrap_or_else(|error| {
+                eprintln!("Cannot read what was missed: {error}");
+                None
+            });
+            let had_missed = missed.is_some();
+            let messages = missed.map(|missed| missed.messages).unwrap_or_default();
+            log_failure(change(&app, |decks| {
+                for event in messages.into_iter().filter_map(mapping::event_from) {
+                    decks.real.apply(&event);
+                }
+                decks.real.notice_gone(now(), is_running);
+                decks.real.tick(now());
+            }));
+            if had_missed {
+                forget_missed(&folder);
+            }
         }
     });
-    is_bound
+}
+
+/// Saves the last changes before the app quits.
+pub fn finish(app: &AppHandle) {
+    // Not while the deck is locked: the saver may want to report a problem.
+    let saver = app.state::<LiveDeck>().lock().saver.clone();
+    if let Some(saver) = saver {
+        saver.finish();
+    }
 }
 
 /// Notices when a command the user approved starts. Sleeps while none waits,

@@ -10,6 +10,13 @@ pub const VERSION: u32 = 1;
 /// The longest line Deckhand reads. The reporter's texts are cut well below it.
 pub const MAX_LINE: usize = 64 * 1024;
 
+/// Beside the socket. Deckhand creates it, and the reporter adds the messages
+/// that nobody listened to.
+pub const MISSED: &str = "missed.jsonl";
+
+/// Nothing is added to a longer file, so it never grows past 2 MB.
+pub const MISSED_IS_FULL: u64 = 2 * 1024 * 1024 - MAX_LINE as u64;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Tool {

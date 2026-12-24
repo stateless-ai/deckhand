@@ -3,14 +3,16 @@
 //! The agent reads what hooks print and waits for them to end. So this never
 //! prints, always exits 0, and stops itself when it takes too long.
 
+use std::fs::{File, OpenOptions};
 use std::io::{BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::panic;
+use std::path::Path;
 use std::process::exit;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use deckhand_protocol::{MAX_LINE, Message, Tool, socket_path};
+use deckhand_protocol::{MAX_LINE, MISSED, MISSED_IS_FULL, Message, Tool, socket_path};
 use deckhand_report::event::{HookInput, is_scripted};
 
 const TIME_LIMIT: Duration = Duration::from_millis(250);
@@ -33,8 +35,11 @@ fn main() {
 /// None when anything went wrong. There is nobody to tell.
 fn report(at: u64) -> Option<()> {
     let tool = tool_from(std::env::args().skip(1))?;
-    // Connecting comes first: with Deckhand closed there is nothing else to do.
-    let mut socket = UnixStream::connect(socket_path()?).ok()?;
+    let path = socket_path()?;
+    let (mut receiver, is_heard): (Box<dyn Write>, bool) = match UnixStream::connect(&path) {
+        Ok(socket) => (Box::new(socket), true),
+        Err(_) => (Box::new(notes(&path)?), false),
+    };
     let input = BufReader::with_capacity(64 * 1024, std::io::stdin().lock());
     let input: HookInput = serde_json::from_reader(input).ok()?;
     let message = input.into_message(at, tool, deckhand_process::agent());
@@ -43,12 +48,24 @@ fn report(at: u64) -> Option<()> {
         scripted: is_scripted(&entry),
         ..message
     };
+    if message.scripted && !is_heard {
+        return None;
+    }
     let mut line = serde_json::to_vec(&message).ok()?;
     line.push(b'\n');
     if line.len() > MAX_LINE {
         return None;
     }
-    socket.write_all(&line).ok()
+    receiver.write_all(&line).ok()
+}
+
+/// Where to write what nobody hears. Never creates the file: without it there
+/// is no Deckhand to read it.
+fn notes(socket: &Path) -> Option<File> {
+    let path = socket.with_file_name(MISSED);
+    let file = OpenOptions::new().append(true).open(path).ok()?;
+    let found = file.metadata().ok()?;
+    (found.is_file() && found.len() <= MISSED_IS_FULL).then_some(file)
 }
 
 /// Reads `--tool claude` or `--tool codex`.

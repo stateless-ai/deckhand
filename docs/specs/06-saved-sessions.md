@@ -1,6 +1,6 @@
 # Slice 6: cards survive a restart
 
-Status: waiting for approval
+Status: approved 2026-12-23
 
 Today, closing Deckhand empties the deck, and a session that crashes keeps its card as if nothing happened. After this slice, Deckhand picks up where it was, and it notices when a session is gone.
 

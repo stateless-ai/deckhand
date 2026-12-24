@@ -6,8 +6,8 @@ import { sessionSchema } from "./session";
 export const deckSchema = z.object({
   isDemo: z.boolean(),
   sessions: z.array(sessionSchema),
-  /** Why real sessions cannot be followed. */
-  problem: z.string().nullable(),
+  /** What the user should know, in whole sentences. */
+  problems: z.array(z.string()),
 });
 export type DeckState = z.infer<typeof deckSchema>;
 

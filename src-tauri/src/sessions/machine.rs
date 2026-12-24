@@ -3,12 +3,13 @@
 
 use super::event::{Agent, Call, Event, EventKind, Nanos, Notice, StartSource};
 use super::question::ends_on_question;
-use super::session::{Block, Hidden, Phase, SeenCall, Session, Subagent};
+use super::session::{Block, Hidden, Phase, Reconnecting, SeenCall, Session, Subagent};
 
 const MINUTE: Nanos = 60 * 1_000_000_000;
 pub const QUIET_AFTER: Nanos = 15 * MINUTE;
 pub const EXPIRE_AFTER: Nanos = 30 * MINUTE;
 pub const FORGET_LOST_AFTER: Nanos = 10 * MINUTE;
+pub const RECONNECT_FOR: Nanos = 2 * MINUTE;
 
 /// How many finished calls and stopped subagents are remembered, to recognise
 /// events that arrive late. Late means moments, so a short memory is enough.
@@ -31,11 +32,15 @@ pub fn apply(session: Option<Session>, event: &Event) -> Option<Session> {
     };
     let is_newest = event.at >= session.newest;
     match event.kind {
-        EventKind::SessionEnd if is_newest => return None,
+        // Seeing the process gone can overtake the event that says goodbye.
+        EventKind::SessionEnd if is_newest || matches!(session.phase, Phase::Lost { .. }) => {
+            return None;
+        }
         EventKind::ProcessGone if is_newest => return process_gone(session, event),
         _ => {}
     }
 
+    session.reconnecting = None;
     if let Some(model) = &event.model
         && (is_newest || session.model.is_none())
     {
@@ -62,6 +67,10 @@ pub fn apply(session: Option<Session>, event: &Event) -> Option<Session> {
 
 /// The session after some time without events.
 pub fn tick(mut session: Session, now: Nanos) -> Option<Session> {
+    let gives_up = session.reconnecting.and_then(|state| state.until);
+    if gives_up.is_some_and(|until| now >= until) {
+        return None;
+    }
     let silent = now.saturating_sub(session.newest);
     match &mut session.phase {
         Phase::Lost { since } if now.saturating_sub(*since) >= FORGET_LOST_AFTER => return None,
@@ -73,6 +82,25 @@ pub fn tick(mut session: Session, now: Nanos) -> Option<Session> {
         _ => {}
     }
     Some(session)
+}
+
+/// A saved session after a restart. `runs` tells about its process, None when
+/// that is not known. Without `is_complete`, events may be missing.
+pub fn restore(
+    mut session: Session,
+    now: Nanos,
+    runs: Option<bool>,
+    is_complete: bool,
+) -> Option<Session> {
+    session.reconnecting = match runs {
+        Some(false) => return None,
+        Some(true) if is_complete => None,
+        Some(true) => Some(Reconnecting { until: None }),
+        None => Some(Reconnecting {
+            until: Some(now + RECONNECT_FOR),
+        }),
+    };
+    tick(session, now)
 }
 
 /// The session after the command that waited for permission was seen starting.
@@ -441,7 +469,7 @@ fn notified(session: &mut Session, event: &Event, agent: Option<&str>, notice: N
     }
     session.blocks.push(Block {
         at: event.at,
-        reason,
+        reason: reason.into(),
         agent: agent.map(str::to_owned),
         call: None,
     });
@@ -457,7 +485,7 @@ fn add_block(
 ) {
     session.blocks.push(Block {
         at: event.at,
-        reason,
+        reason: reason.into(),
         agent: agent.map(str::to_owned),
         call: Some(call),
     });

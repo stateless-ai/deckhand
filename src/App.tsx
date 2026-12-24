@@ -12,7 +12,7 @@ export function App() {
   const [deck, setDeck] = useState<DeckState>({
     isDemo: false,
     sessions: [],
-    problem: null,
+    problems: [],
   });
   const [failed, setFailed] = useState(false);
 
@@ -44,11 +44,15 @@ export function App() {
           app usually helps.
         </p>
       )}
-      {deck.problem !== null && (
-        <p role="alert" className="bg-card p-2 text-body text-error">
-          Real sessions cannot be shown: {deck.problem}.
+      {deck.problems.map((problem) => (
+        <p
+          key={problem}
+          role="alert"
+          className="bg-card p-2 text-body text-error"
+        >
+          {problem}
         </p>
-      )}
+      ))}
       <Deck
         sessions={deck.sessions}
         isDemo={deck.isDemo}

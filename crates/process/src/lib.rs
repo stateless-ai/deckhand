@@ -33,6 +33,17 @@ pub fn agent() -> Option<Process> {
     None
 }
 
+/// Whether this very process still runs. None when macOS does not say.
+pub fn is_running(process: Process) -> Option<bool> {
+    match info(process.pid) {
+        Some(found) => Some(found.started == process.started),
+        None => match std::io::Error::last_os_error().raw_os_error() {
+            Some(libc::ESRCH) => Some(false),
+            _ => None,
+        },
+    }
+}
+
 /// Whether an approved command of Claude Code is running: a child of the agent
 /// that began after `since` and is the shell its commands run in. Hooks and
 /// helpers are children too, but do not load Claude's saved shell settings.
@@ -186,6 +197,24 @@ mod tests {
         let pid = std::process::id();
         let started = info(pid).expect("this process exists").started;
         Process { pid, started }
+    }
+
+    #[test]
+    fn knows_whether_a_process_still_runs() {
+        assert_eq!(is_running(me()), Some(true));
+        assert_eq!(is_running(Process { started: 1, ..me() }), Some(false));
+        let mut child = run("sleep 5; true");
+        let started = info(child.id()).expect("it runs").started;
+        let process = Process {
+            pid: child.id(),
+            started,
+        };
+        assert_eq!(is_running(process), Some(true));
+        child.kill().expect("it still runs");
+        child.wait().expect("it ends");
+        assert_eq!(is_running(process), Some(false));
+        // Belongs to another user, so macOS does not tell.
+        assert_eq!(is_running(Process { pid: 1, started: 1 }), None);
     }
 
     fn run(script: &str) -> std::process::Child {
