@@ -18,7 +18,7 @@ The first time, the panel asks for the folder that holds the repos. There can be
 
 **The card** appears at once, with the live terminal where the last message is on other cards. Typing, answering permission requests, colors, links, copy and paste work as in any terminal. "Expand" shows it large. Everything else on the card stays as it is.
 
-A card with a terminal is two rows high. Tried with the real Claude Code: a card of today's size leaves about 50 by 11 characters, and its start screen is already cut off there. Two rows give about 30 lines.
+All cards keep the size they have today, so many sessions still fit on the screen. That leaves about 50 by 11 characters for the terminal. Tried with the real Claude Code: enough to follow it and type, but its start screen is cut off, and long questions may be too. "Expand" is for those.
 
 **The x** on such a card asks first: "Quit this agent? Its work stops. You can resume the conversation later." On other cards it works as before.
 
