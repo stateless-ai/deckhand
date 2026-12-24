@@ -281,6 +281,22 @@ unsafe extern "C" {
     ) -> *mut libc::c_char;
 }
 
+/// What runs directly below this process since then: the last argument of each,
+/// and when it began. For a shell that is its command.
+pub fn commands_since(agent: Process, since: u64) -> Vec<(OsString, u64)> {
+    if info(agent.pid).is_none_or(|found| found.started != agent.started) {
+        return Vec::new();
+    }
+    children(agent.pid)
+        .into_iter()
+        .filter_map(|pid| {
+            let started = info(pid)?.started;
+            let last = arguments(pid).filter(|_| started >= since)?.pop()?;
+            Some((OsString::from_vec(last), started))
+        })
+        .collect()
+}
+
 fn is_command_shell(arguments: &[Vec<u8>]) -> bool {
     let mark = b"/shell-snapshots/";
     let mut parts = arguments.iter().flat_map(|one| one.windows(mark.len()));
@@ -462,6 +478,21 @@ mod tests {
             child.kill().expect("it still runs");
             child.wait().expect("it ends");
         }
+    }
+
+    #[test]
+    fn knows_the_commands_below_a_process() {
+        let me = me();
+        let script = "sleep 5; true # commands_since";
+        let mut command = run(script);
+        let started = info(command.id()).expect("it runs").started;
+        let expected = (OsString::from(script), started);
+        assert!(commands_since(me, started).contains(&expected));
+        assert!(!commands_since(me, started + 1).contains(&expected));
+        let reused = Process { started: 1, ..me };
+        assert!(commands_since(reused, 0).is_empty());
+        command.kill().expect("it still runs");
+        command.wait().expect("it ends");
     }
 
     #[test]

@@ -32,6 +32,11 @@ pub struct HookInput {
     reason: Option<String>,
     error: Option<Value>,
     last_assistant_message: Option<String>,
+    transcript_path: Option<String>,
+    /// How a request to the model went.
+    status: Option<String>,
+    /// Who began to summarize.
+    trigger: Option<String>,
     #[serde(default)]
     background_tasks: Vec<BackgroundTask>,
 }
@@ -48,6 +53,8 @@ impl HookInput {
             "Notification" => self.notification_type,
             "SessionStart" | "Interrupt" => self.source,
             "SessionEnd" => self.reason,
+            "PostModelRequest" => self.status,
+            "PreCompact" | "PostCompact" => self.trigger,
             // Other events put free text here, such as a command's error output.
             "StopFailure" => match self.error {
                 Some(Value::String(error)) => Some(error),
@@ -63,7 +70,11 @@ impl HookInput {
         let call = self.tool_name.map(|name| Call {
             id: self.tool_use_id.map(|id| cut(id, MAX_NAME)),
             tool: cut(name, MAX_NAME),
-            fingerprint: (!input.is_null()).then(|| fingerprint(&input)),
+            fingerprint: match tool {
+                _ if input.is_null() => None,
+                Tool::Claude => Some(fingerprint(&input)),
+                Tool::Codex => Some(codex_fingerprint(input)),
+            },
         });
         let name = |text: Option<String>| text.map(|text| cut(text, MAX_NAME));
         Message {
@@ -86,6 +97,11 @@ impl HookInput {
                 .map(|text| cut_middle(text, MAX_MESSAGE)),
             scripted: false,
             desktop: false,
+            shared: false,
+            transcript: match tool {
+                Tool::Claude => None,
+                Tool::Codex => self.transcript_path.map(|path| cut(path, MAX_PATH)),
+            },
             deckhand_id: None,
             background: self
                 .background_tasks
@@ -104,6 +120,47 @@ pub fn is_scripted(entrypoint: &str) -> bool {
 /// Whether it runs in the Claude desktop app. Seen on 2026-12-24.
 pub fn is_desktop(entrypoint: &str) -> bool {
     entrypoint == "claude-desktop"
+}
+
+/// How Codex was started, from its arguments. Seen with version 0.180.0.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CodexRun {
+    /// `codex exec` and `codex review`, which nobody watches.
+    pub is_scripted: bool,
+    /// Runs the sessions of others: of the desktop app, or of terminals.
+    pub is_server: bool,
+}
+
+pub fn codex_run(arguments: &[String]) -> CodexRun {
+    let has = |names: &[&str]| {
+        // Options come first, and some have a value. A prompt is one argument
+        // with more than one word, or comes after the command.
+        let mut commands = arguments.iter().filter(|one| !one.starts_with('-'));
+        commands.any(|one| names.contains(&one.as_str()))
+    };
+    let is_server = has(&["app-server"]);
+    CodexRun {
+        is_scripted: !is_server && has(&["exec", "review"])
+            || arguments.first().is_some_and(|one| one == "e"),
+        is_server,
+    }
+}
+
+/// A command or a patch counts alone. What Codex adds when it asks for
+/// permission, such as the reason, is not in the call itself.
+fn codex_fingerprint(mut input: Value) -> String {
+    if let Some(command) = input.get("command").and_then(Value::as_str) {
+        return command_fingerprint(command);
+    }
+    if let Some(fields) = input.as_object_mut() {
+        fields.retain(|key, _| key != "description" && key != "sandbox_permissions");
+    }
+    fingerprint(&input)
+}
+
+/// The fingerprint of a call of Codex that runs this command.
+pub fn command_fingerprint(command: &str) -> String {
+    fingerprint(&Value::String(command.to_owned()))
 }
 
 /// The same input gives the same fingerprint, whatever the order of its keys.
@@ -209,6 +266,57 @@ mod tests {
         let items_moved = nested(r#"{"edits":[{"old":"c","new":"d"},{"old":"a","new":"b"}]}"#);
         assert_eq!(edits, keys_moved);
         assert_ne!(edits, items_moved);
+    }
+
+    #[test]
+    fn a_request_of_codex_matches_its_call() {
+        let fingerprint = |event: &str, input: Value| {
+            let input = json!({
+                "hook_event_name": event, "session_id": "s", "tool_name": "Bash",
+                "tool_input": input, "turn_id": "t", "transcript_path": "/p/r.jsonl",
+            });
+            let input: HookInput = serde_json::from_value(input).expect("a readable event");
+            let sent = input.into_message(5, Tool::Codex, None);
+            assert_eq!(sent.turn.as_deref(), Some("t"));
+            assert_eq!(sent.transcript.as_deref(), Some("/p/r.jsonl"));
+            sent.call.and_then(|call| call.fingerprint)
+        };
+        let asks = json!({ "command": "ls", "description": "May I?", "sandbox_permissions": "x" });
+        let call = fingerprint("PreToolUse", json!({ "command": "ls" }));
+        assert_eq!(call, fingerprint("PermissionRequest", asks));
+        assert_eq!(call, Some(command_fingerprint("ls")));
+        assert_ne!(call, Some(command_fingerprint("pwd")));
+        let other = fingerprint("PreToolUse", json!({ "url": "a" }));
+        let asks = json!({ "url": "a", "description": "May I?" });
+        assert_eq!(other, fingerprint("PermissionRequest", asks));
+    }
+
+    #[test]
+    fn how_codex_was_started() {
+        let run = |line: &str| {
+            let arguments: Vec<String> = line.split_whitespace().map(str::to_owned).collect();
+            let run = codex_run(&arguments);
+            (run.is_scripted, run.is_server)
+        };
+        for line in [
+            "",
+            "-m gpt-5.6-luna",
+            "resume abc",
+            "--no-daemon resume --last",
+        ] {
+            assert_eq!(run(line), (false, false), "{line}");
+        }
+        for line in ["exec hi", "e hi", "-m x exec hi", "review"] {
+            assert_eq!(run(line), (true, false), "{line}");
+        }
+        for line in [
+            "app-server --listen unix://",
+            "-c features.x=true app-server",
+        ] {
+            assert_eq!(run(line), (false, true), "{line}");
+        }
+        let prompt = codex_run(&["exec the plan".to_owned()]);
+        assert_eq!(prompt, CodexRun::default());
     }
 
     #[test]

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use super::card::{Card, Details, Outside, Status};
 use super::deck::Deck;
 use super::event::*;
+use super::session::Waiting;
 
 const SECOND: Nanos = 1_000_000_000;
 const MINUTE: Nanos = 60 * SECOND;
@@ -19,6 +20,7 @@ fn event(at: Nanos, kind: EventKind) -> Event {
         model: None,
         turn: Some("t1".into()),
         process: Some(PROCESS),
+        is_shared: false,
         is_desktop: false,
         started_as: None,
         agent: None,
@@ -827,7 +829,14 @@ fn a_card_is_named_after_its_project() {
 fn waiting(deck: &Deck) -> Option<(String, Nanos)> {
     let mut waiting = deck.waiting_commands();
     assert!(waiting.len() <= 1);
-    waiting.pop().map(|(id, _, asked)| (id, asked))
+    waiting.pop().map(|(id, _, one)| (id, one.asked))
+}
+
+fn asked(at: Nanos) -> Waiting {
+    Waiting {
+        asked: at * SECOND,
+        fingerprint: None,
+    }
 }
 
 #[test]
@@ -838,15 +847,56 @@ fn an_approved_command_is_at_work_as_soon_as_it_starts() {
         event(3, ask("Bash", "a")),
     ]);
     assert_eq!(waiting(&deck), Some(("s1".into(), 3 * SECOND)));
-    deck.approve("s1", 2 * SECOND, 8 * SECOND);
+    deck.approve("s1", &asked(2), 8 * SECOND);
     assert_eq!(only(&deck).status, Status::NeedsYou, "an older request");
-    deck.approve("s1", 3 * SECOND, 8 * SECOND);
+    deck.approve("s1", &asked(3), 8 * SECOND);
     let card = only(&deck);
     assert_eq!((card.status, card.updated_at), (Status::Working, 8_000));
     assert_eq!(waiting(&deck), None);
     deck.apply(&event(20, end("Bash", "a")));
     deck.apply(&event(21, stop("Done.")));
     assert_eq!(only(&deck).status, Status::Finished);
+}
+
+#[test]
+fn of_two_commands_of_codex_only_the_approved_one_goes_on() {
+    let codex = |event: Event| Event {
+        tool: Tool::Codex,
+        ..event
+    };
+    let mut deck = after([
+        codex(event(1, EventKind::Prompt)),
+        codex(event(2, start("Bash", "a"))),
+        codex(event(2, start("Bash", "b"))),
+        codex(event(3, ask("Bash", "a"))),
+        codex(event(3, ask("Bash", "b"))),
+    ]);
+    let waiting = deck.waiting_commands();
+    assert_eq!(waiting.len(), 2, "both asked at the same moment");
+    let (_, _, second) = &waiting[1];
+    deck.approve("s1", second, 5 * SECOND);
+    assert_eq!(only(&deck).status, Status::NeedsYou, "the other one waits");
+    let left = deck.waiting_commands();
+    assert_eq!(left.len(), 1);
+    assert_ne!(&left[0].2, second);
+    deck.approve("s1", &left[0].2, 6 * SECOND);
+    assert_eq!(only(&deck).status, Status::Working);
+}
+
+#[test]
+fn sessions_in_a_shared_process_do_not_replace_each_other() {
+    let shared = |id: &str, event: Event| Event {
+        is_shared: true,
+        ..in_session(id, event)
+    };
+    let begin = || EventKind::SessionStart(StartSource::Startup);
+    let deck = after([
+        shared("s1", event(1, begin())),
+        shared("s1", event(2, EventKind::Prompt)),
+        shared("s2", event(3, begin())),
+        shared("s2", event(4, EventKind::Prompt)),
+    ]);
+    assert_eq!(deck.cards().len(), 2);
 }
 
 #[test]

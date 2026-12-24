@@ -1,0 +1,42 @@
+[
+  {
+    "ms": 0,
+    "input": {
+      "hook_event_name": "SessionStart",
+      "model": "gpt-no-such-model",
+      "source": "startup",
+      "session_id": "session-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 21,
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "model": "gpt-no-such-model",
+      "session_id": "session-1",
+      "turn_id": "turn-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 654,
+    "input": {
+      "hook_event_name": "PostModelRequest",
+      "model": "gpt-no-such-model",
+      "status": "failed",
+      "session_id": "session-1",
+      "turn_id": "turn-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 10029,
+    "input": {
+      "hook_event_name": "SessionEnd",
+      "reason": "other",
+      "session_id": "session-1",
+      "cwd": "/Users/demo/project"
+    }
+  }
+]

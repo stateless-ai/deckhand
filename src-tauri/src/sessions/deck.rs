@@ -7,7 +7,7 @@ use super::agents::{self, Agents, agent_of, card_id};
 use super::card::{Card, Details, Outside, Status};
 use super::event::{Event, EventKind, Nanos, Process, StartSource, Tool};
 use super::machine;
-use super::session::{Phase, Session, WORKTREES};
+use super::session::{Phase, Session, WORKTREES, Waiting};
 use crate::agents::id::AgentId;
 use crate::agents::tmux::{Pane, PaneState};
 use crate::alerts::{self, Standing};
@@ -94,13 +94,24 @@ impl Deck {
         }
     }
 
-    /// After `/clear` or `/resume` a new session runs in the old one's process.
+    /// After `/clear`, `/new` or `/resume` a new session runs in the old one's process.
     /// Returns whether the new one takes the place of a card.
     fn replace_older(&mut self, event: &Event) -> bool {
-        let (EventKind::SessionStart(source), Some(process)) = (&event.kind, event.process) else {
+        let Some(process) = event.process.filter(|_| !event.is_shared) else {
             return false;
         };
-        if *source == StartSource::Compact {
+        let begins = match &event.kind {
+            EventKind::SessionStart(source) => *source != StartSource::Compact,
+            // Codex sends the start and the first prompt together, so the prompt
+            // can be here first.
+            EventKind::Prompt => {
+                event.tool == Tool::Codex
+                    && event.agent.is_none()
+                    && !self.sessions.contains_key(&event.session_id)
+            }
+            _ => false,
+        };
+        if !begins {
             return false;
         }
         let older: Vec<String> = self
@@ -397,6 +408,7 @@ impl Deck {
                 model: None,
                 turn: None,
                 process: session.process,
+                is_shared: false,
                 is_desktop: session.is_desktop,
                 started_as: None,
                 agent: None,
@@ -408,29 +420,26 @@ impl Deck {
         }
     }
 
-    /// Every session where one command waits for permission, with its process and
-    /// when it asked.
-    pub fn waiting_commands(&self) -> Vec<(String, Process, Nanos)> {
-        self.sessions
-            .values()
-            .filter_map(|session| {
-                Some((
-                    session.id.clone(),
-                    session.process?,
-                    session.waiting_command()?,
-                ))
-            })
-            .collect()
+    /// Every command that waits for permission and can be seen starting, with
+    /// its session and process.
+    pub fn waiting_commands(&self) -> Vec<(String, Process, Waiting)> {
+        let sessions = self.sessions.values();
+        let waiting = sessions.filter_map(|session| {
+            let process = session.process?;
+            let waiting = session.waiting_commands().into_iter();
+            Some(waiting.map(move |one| (session.id.clone(), process, one)))
+        });
+        waiting.flatten().collect()
     }
 
-    /// The command that asked at `asked` was seen starting at `started`.
-    pub fn approve(&mut self, id: &str, asked: Nanos, started: Nanos) {
+    /// This command was seen starting at `started`.
+    pub fn approve(&mut self, id: &str, command: &Waiting, started: Nanos) {
         let Some(session) = self.sessions.remove(id) else {
             return;
         };
         // The answer may have arrived while the processes were looked at.
-        let session = if session.waiting_command() == Some(asked) {
-            machine::approve(session, started)
+        let session = if session.waiting_commands().contains(command) {
+            machine::approve(session, command, started)
         } else {
             session
         };

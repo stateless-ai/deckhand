@@ -87,6 +87,7 @@ impl Script {
                 pid: index,
                 started: start,
             }),
+            is_shared: false,
             is_desktop: false,
             started_as: None,
             agent: beat.agent.map(|(id, kind)| Agent {

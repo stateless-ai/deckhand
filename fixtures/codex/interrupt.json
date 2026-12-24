@@ -1,0 +1,56 @@
+[
+  {
+    "ms": 0,
+    "input": {
+      "hook_event_name": "SessionStart",
+      "model": "gpt-5.6-luna",
+      "source": "startup",
+      "session_id": "session-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 39629,
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "model": "gpt-5.6-luna",
+      "session_id": "session-1",
+      "turn_id": "turn-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 42050,
+    "input": {
+      "hook_event_name": "PreToolUse",
+      "model": "gpt-5.6-luna",
+      "tool_name": "Bash",
+      "session_id": "session-1",
+      "turn_id": "turn-1",
+      "tool_use_id": "tool_use-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-1"
+      }
+    }
+  },
+  {
+    "ms": 45801,
+    "input": {
+      "hook_event_name": "Interrupt",
+      "model": "gpt-5.6-luna",
+      "session_id": "session-1",
+      "turn_id": "turn-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 47801,
+    "input": {
+      "hook_event_name": "SessionEnd",
+      "reason": "other",
+      "session_id": "session-1",
+      "cwd": "/Users/demo/project"
+    }
+  }
+]

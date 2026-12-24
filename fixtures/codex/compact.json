@@ -1,0 +1,195 @@
+[
+  {
+    "ms": 0,
+    "input": {
+      "hook_event_name": "SessionStart",
+      "model": "gpt-5.6-luna",
+      "source": "startup",
+      "session_id": "session-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 49427,
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "model": "gpt-5.6-luna",
+      "session_id": "session-1",
+      "turn_id": "turn-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 52942,
+    "input": {
+      "hook_event_name": "PreToolUse",
+      "model": "gpt-5.6-luna",
+      "tool_name": "spawn_agent",
+      "session_id": "session-1",
+      "turn_id": "turn-1",
+      "tool_use_id": "tool_use-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-1"
+      }
+    }
+  },
+  {
+    "ms": 52986,
+    "input": {
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-5.6-luna",
+      "tool_name": "spawn_agent",
+      "session_id": "session-1",
+      "turn_id": "turn-1",
+      "tool_use_id": "tool_use-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-1"
+      }
+    }
+  },
+  {
+    "ms": 53356,
+    "input": {
+      "hook_event_name": "SubagentStart",
+      "model": "gpt-5.6-luna",
+      "agent_type": "default",
+      "session_id": "session-1",
+      "turn_id": "turn-2",
+      "agent_id": "agent-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 53383,
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "model": "gpt-5.6-luna",
+      "agent_type": "default",
+      "session_id": "session-1",
+      "turn_id": "turn-2",
+      "agent_id": "agent-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 54504,
+    "input": {
+      "hook_event_name": "PreToolUse",
+      "model": "gpt-5.6-luna",
+      "tool_name": "multi_agent_v1wait_agent",
+      "session_id": "session-1",
+      "turn_id": "turn-1",
+      "tool_use_id": "tool_use-2",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-2"
+      }
+    }
+  },
+  {
+    "ms": 55335,
+    "input": {
+      "hook_event_name": "PreToolUse",
+      "model": "gpt-5.6-luna",
+      "tool_name": "Bash",
+      "agent_type": "default",
+      "session_id": "session-1",
+      "turn_id": "turn-2",
+      "agent_id": "agent-1",
+      "tool_use_id": "tool_use-3",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-3"
+      }
+    }
+  },
+  {
+    "ms": 55394,
+    "input": {
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-5.6-luna",
+      "tool_name": "Bash",
+      "agent_type": "default",
+      "session_id": "session-1",
+      "turn_id": "turn-2",
+      "agent_id": "agent-1",
+      "tool_use_id": "tool_use-3",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-3"
+      }
+    }
+  },
+  {
+    "ms": 56140,
+    "input": {
+      "hook_event_name": "SubagentStop",
+      "model": "gpt-5.6-luna",
+      "agent_type": "default",
+      "session_id": "session-1",
+      "turn_id": "turn-2",
+      "agent_id": "agent-1",
+      "cwd": "/Users/demo/project",
+      "last_assistant_message": "Done."
+    }
+  },
+  {
+    "ms": 56162,
+    "input": {
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-5.6-luna",
+      "tool_name": "multi_agent_v1wait_agent",
+      "session_id": "session-1",
+      "turn_id": "turn-1",
+      "tool_use_id": "tool_use-2",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-2"
+      }
+    }
+  },
+  {
+    "ms": 57157,
+    "input": {
+      "hook_event_name": "Stop",
+      "model": "gpt-5.6-luna",
+      "session_id": "session-1",
+      "turn_id": "turn-1",
+      "cwd": "/Users/demo/project",
+      "last_assistant_message": "Done."
+    }
+  },
+  {
+    "ms": 58350,
+    "input": {
+      "hook_event_name": "PreCompact",
+      "model": "gpt-5.6-luna",
+      "trigger": "manual",
+      "session_id": "session-1",
+      "turn_id": "turn-3",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 64350,
+    "input": {
+      "hook_event_name": "PostCompact",
+      "model": "gpt-5.6-luna",
+      "trigger": "manual",
+      "session_id": "session-1",
+      "turn_id": "turn-3",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 66350,
+    "input": {
+      "hook_event_name": "SessionEnd",
+      "reason": "other",
+      "session_id": "session-1",
+      "cwd": "/Users/demo/project"
+    }
+  }
+]

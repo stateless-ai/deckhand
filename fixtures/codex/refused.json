@@ -1,0 +1,72 @@
+[
+  {
+    "ms": 0,
+    "input": {
+      "hook_event_name": "SessionStart",
+      "model": "gpt-5.6-luna",
+      "source": "startup",
+      "session_id": "session-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 21,
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "model": "gpt-5.6-luna",
+      "session_id": "session-1",
+      "turn_id": "turn-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 2861,
+    "input": {
+      "hook_event_name": "PreToolUse",
+      "model": "gpt-5.6-luna",
+      "tool_name": "Bash",
+      "session_id": "session-1",
+      "turn_id": "turn-1",
+      "tool_use_id": "tool_use-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-1"
+      }
+    }
+  },
+  {
+    "ms": 2881,
+    "input": {
+      "hook_event_name": "PermissionRequest",
+      "model": "gpt-5.6-luna",
+      "tool_name": "Bash",
+      "session_id": "session-1",
+      "turn_id": "turn-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-1",
+        "description": "May I?",
+        "sandbox_permissions": "require_escalated"
+      }
+    }
+  },
+  {
+    "ms": 5156,
+    "input": {
+      "hook_event_name": "Interrupt",
+      "model": "gpt-5.6-luna",
+      "session_id": "session-1",
+      "turn_id": "turn-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 7156,
+    "input": {
+      "hook_event_name": "SessionEnd",
+      "reason": "other",
+      "session_id": "session-1",
+      "cwd": "/Users/demo/project"
+    }
+  }
+]

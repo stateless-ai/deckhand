@@ -20,9 +20,11 @@ const words = [
   "error",
   "tool_name",
   "agent_type",
+  "trigger",
+  "status",
 ];
 /** Replaced by a number. The same id keeps the same number. */
-const ids = ["session_id", "prompt_id", "agent_id", "tool_use_id"];
+const ids = ["session_id", "prompt_id", "turn_id", "agent_id", "tool_use_id"];
 const word = /^[\w.[\]-]{0,60}$/;
 
 const known = new Map();
@@ -36,9 +38,13 @@ function numbered(kind, value) {
 }
 
 /** The same input stays the same, so requests still match their calls. */
-function cleanInput(input) {
-  const sorted = JSON.stringify(input, Object.keys(input).sort());
+function cleanInput({ description, sandbox_permissions, ...input }, isCodex) {
+  // Codex adds these two only to the request, not to the call itself.
+  const whole = isCodex || !description ? input : { ...input, description };
+  const sorted = JSON.stringify(whole, Object.keys(whole).sort());
   const cleaned = { input: numbered("input", sorted) };
+  if (isCodex && description) cleaned.description = "May I?";
+  if (sandbox_permissions) cleaned.sandbox_permissions = sandbox_permissions;
   if (typeof input.file_path === "string") {
     const file = numbered("file", input.file_path);
     cleaned.file_path = `/Users/demo/project/${file}.txt`;
@@ -60,7 +66,9 @@ function clean(input) {
     if (input[key]) cleaned[key] = numbered(key.replace("_id", ""), input[key]);
   }
   cleaned.cwd = "/Users/demo/project";
-  if (input.tool_input) cleaned.tool_input = cleanInput(input.tool_input);
+  if (input.tool_input) {
+    cleaned.tool_input = cleanInput(input.tool_input, "turn_id" in input);
+  }
   if (typeof input.last_assistant_message === "string") {
     const asks = input.last_assistant_message.trim().endsWith("?");
     cleaned.last_assistant_message = asks ? "Shall I go on?" : "Done.";
@@ -79,7 +87,11 @@ const raw = readdirSync(folder)
   .sort((a, b) => a.at_us - b.at_us);
 if (raw.length === 0) throw new Error("there are no events in that folder");
 
-const events = raw.map(({ at_us, entrypoint, input }) => ({
+/** Codex reports each answer of the model. Only failed ones mean something. */
+const matters = ({ input }) =>
+  input.hook_event_name !== "PostModelRequest" || input.status === "failed";
+
+const events = raw.filter(matters).map(({ at_us, entrypoint, input }) => ({
   ms: Math.round((at_us - raw[0].at_us) / 1000),
   entrypoint,
   input: clean(input),

@@ -1,6 +1,6 @@
 //! Turns the reporter's messages into events for the state machine.
 
-use deckhand_protocol::{Message, VERSION};
+use deckhand_protocol::{Message, Tool, VERSION};
 
 use crate::agents::id::AgentId;
 use crate::sessions::event::{Agent, Event, EventKind, Notice, StartSource};
@@ -20,11 +20,13 @@ pub fn event_from(message: Message) -> Option<Event> {
         model: message.model.map(|model| model_name(&model)),
         turn: message.turn,
         process: message.process,
+        is_shared: message.shared,
         is_desktop: message.desktop,
         started_as: message.deckhand_id.as_deref().and_then(AgentId::read),
         agent: message.agent_id.map(|id| Agent {
             id,
-            kind: message.agent_type,
+            // What Codex calls one that is nothing special.
+            kind: message.agent_type.filter(|kind| kind != "default"),
         }),
         kind,
     })
@@ -61,6 +63,11 @@ fn kind_of(message: &Message) -> EventKind {
             background: message.background,
         }),
         "Interrupt" => Some(EventKind::Interrupt),
+        // Claude Code says it with the start of a session instead.
+        "PreCompact" if message.tool == Tool::Codex => Some(EventKind::Summarizing),
+        "PostCompact" if message.tool == Tool::Codex => Some(EventKind::Summarized {
+            is_turn: detail == "manual",
+        }),
         "StopFailure" => Some(EventKind::StopFailure {
             error: detail.to_owned(),
             message: message.message.clone(),
@@ -74,8 +81,16 @@ fn kind_of(message: &Message) -> EventKind {
 }
 
 /// "claude-opus-5-6" and "claude-haiku-5-5-20261001" become "Opus 5.6" and
-/// "Haiku 5.5". A name built differently stays as it is.
+/// "Haiku 5.5", and "gpt-5.6-luna" becomes "GPT-5.6 Luna". A name built
+/// differently stays as it is.
 fn model_name(id: &str) -> String {
+    if let Some(rest) = id.strip_prefix("gpt-") {
+        let words = rest.split('-').map(|word| {
+            let (first, end) = word.split_at_checked(1).unwrap_or((word, ""));
+            format!("{}{end}", first.to_ascii_uppercase())
+        });
+        return format!("GPT-{}", words.collect::<Vec<_>>().join(" "));
+    }
     let readable = || {
         let mut parts = id.split('[').next()?.strip_prefix("claude-")?.split('-');
         let family = parts.next()?;
@@ -98,7 +113,7 @@ mod tests {
     use super::*;
     use crate::sessions::card::Status;
     use crate::sessions::deck::Deck;
-    use deckhand_protocol::{Call, Tool};
+    use deckhand_protocol::Call;
 
     fn message(at: u64, event: &str) -> Message {
         Message {
@@ -120,6 +135,8 @@ mod tests {
             background: false,
             scripted: false,
             desktop: false,
+            shared: false,
+            transcript: None,
             deckhand_id: None,
         }
     }
@@ -142,6 +159,13 @@ mod tests {
 
     fn detailed(event: &str, detail: &str) -> Message {
         with(event, |message| message.detail = Some(detail.into()))
+    }
+
+    fn of_codex(message: Message) -> Message {
+        Message {
+            tool: Tool::Codex,
+            ..message
+        }
     }
 
     /// The card after a prompt and then this message.
@@ -225,6 +249,14 @@ mod tests {
                 Some("Waiting on background work"),
             ),
             (message(2, "Interrupt"), Finished, Some("Interrupted")),
+            (of_codex(detailed("PreCompact", "auto")), Working, None),
+            (of_codex(detailed("PostCompact", "auto")), Working, None),
+            (of_codex(detailed("PostCompact", "manual")), Finished, None),
+            (
+                calling("PreToolUse", "request_user_input"),
+                NeedsYou,
+                Some("Asked a question"),
+            ),
             (
                 detailed("StopFailure", "rate_limit"),
                 Error,
@@ -284,7 +316,10 @@ mod tests {
             ("claude-opus-5-6[1m]", "Opus 5.6"),
             ("claude-3-5-sonnet", "claude-3-5-sonnet"),
             ("claude-", "claude-"),
-            ("gpt-5-codex", "gpt-5-codex"),
+            ("gpt-5-codex", "GPT-5 Codex"),
+            ("gpt-5.6-luna", "GPT-5.6 Luna"),
+            ("gpt-6", "GPT-6"),
+            ("o9", "o9"),
         ] {
             assert_eq!(model_name(id), name);
         }

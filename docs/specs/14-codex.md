@@ -10,18 +10,18 @@ Codex sessions get the same cards as Claude Code: they show up by themselves, wi
 
 **After that, a card for each session,** from the first prompt on. Codex reports nothing before that.
 
-| What happens in Codex                         | The card says                          |
-| --------------------------------------------- | -------------------------------------- |
-| Prompt sent, commands, edits, summarizing     | Working, with what it is doing         |
-| It asks the user for permission               | Needs you: "Needs permission"          |
-| "Approve for me" decides instead of the user  | Working. No alert                      |
-| It asks a question in plan mode               | Needs you: "Asked a question"          |
-| The turn ends, or ends on a question          | Finished, or Needs you                 |
-| Escape, or refusing a request                 | Finished: "Interrupted"                |
-| The turn fails                                | Error, with the reason                 |
-| Subagents                                     | A row for each, as for Claude Code     |
-| `/new`                                        | The new session takes over the card    |
-| Quit                                          | The card goes away                     |
+| What happens in Codex                        | The card says                       |
+| -------------------------------------------- | ----------------------------------- |
+| Prompt sent, commands, edits, summarizing    | Working, with what it is doing      |
+| It asks the user for permission              | Needs you: "Needs permission"       |
+| "Approve for me" decides instead of the user | Working. No alert                   |
+| It asks a question in plan mode              | Needs you: "Asked a question"       |
+| The turn ends, or ends on a question         | Finished, or Needs you              |
+| Escape, or refusing a request                | Finished: "Interrupted"             |
+| The turn fails                               | Error, with the reason              |
+| Subagents                                    | A row for each, as for Claude Code  |
+| `/new`                                       | The new session takes over the card |
+| Quit                                         | The card goes away                  |
 
 **Titles** are the ones Codex gives its sessions. **Alerts** work as for Claude Code, but not for the desktop app, which has its own.
 

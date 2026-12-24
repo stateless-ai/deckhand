@@ -10,8 +10,9 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread::{self, Thread};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use deckhand_process::{command_started, is_running, surroundings};
-use deckhand_protocol::socket_path;
+use deckhand_process::{command_started, commands_since, is_running, surroundings};
+use deckhand_protocol::{Message, Process, socket_path};
+use deckhand_report::event::command_fingerprint;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -19,11 +20,12 @@ use crate::agents::Agents;
 use crate::alerts::{Alerts, mac};
 use crate::connect;
 use crate::demo::script::script;
-use crate::ingest::{listener, mapping};
+use crate::ingest::{codex, listener, mapping};
 use crate::places::{apps, host};
 use crate::sessions::card::Card;
 use crate::sessions::deck::Deck;
-use crate::sessions::event::{EventKind, Nanos};
+use crate::sessions::event::{Event, EventKind, Nanos};
+use crate::sessions::session::Waiting;
 use crate::settings::{self, Settings};
 use crate::store::{Saver, Store, missed};
 use facts::Facts;
@@ -36,6 +38,9 @@ const SHOW_CARD: &str = "show-card";
 
 /// How often to look whether an approved command started. Only while one waits.
 const LOOK: Duration = Duration::from_millis(500);
+
+/// How often to look for the end of a turn after a failed request.
+const FAILURE_LOOKS: u32 = 10;
 
 /// How often time limits are checked, such as cards going quiet.
 const TICK: Duration = Duration::from_secs(5);
@@ -242,18 +247,52 @@ pub fn follow_sessions(app: &AppHandle) -> bool {
         let watcher = watch_commands(&app);
         watch_time(&app, folder);
         listener::listen(&socket, |message| {
-            if let Some(event) = mapping::event_from(message) {
-                log_failure(change(&app, |decks| decks.real.apply(&event)));
-                locate(&app);
-                if event.kind == EventKind::SessionEnd && event.started_as.is_some() {
-                    app.state::<Agents>().look();
-                }
+            let Some(message) = codex::complete(message) else {
+                return;
+            };
+            if codex::may_have_failed(&message) {
+                watch_failure(&app, message);
+            } else if let Some(event) = mapping::event_from(message) {
+                take(&app, &event);
                 watcher.unpark();
-                app.state::<Facts>().look();
             }
         });
     });
     true
+}
+
+/// None when it does not matter for any card.
+fn event_of(message: Message) -> Option<Event> {
+    mapping::event_from(codex::complete(message)?)
+}
+
+fn take(app: &AppHandle, event: &Event) {
+    log_failure(change(app, |decks| decks.real.apply(event)));
+    locate(app);
+    if event.kind == EventKind::SessionEnd && event.started_as.is_some() {
+        app.state::<Agents>().look();
+    }
+    app.state::<Facts>().look();
+}
+
+/// Codex writes down that a turn failed a moment after its last try, or tries
+/// again. Each try is reported, so the next one is looked at by itself.
+fn watch_failure(app: &AppHandle, message: Message) {
+    let app = app.clone();
+    thread::spawn(move || {
+        for _ in 0..FAILURE_LOOKS {
+            thread::sleep(LOOK);
+            let Some(message) = codex::complete(message.clone()) else {
+                return;
+            };
+            if !codex::may_have_failed(&message) {
+                if let Some(event) = mapping::event_from(message) {
+                    take(&app, &event);
+                }
+                return;
+            }
+        }
+    });
 }
 
 /// Finds out where new sessions run.
@@ -320,7 +359,7 @@ fn catch_up(folder: &Path, deck: &mut Deck) -> bool {
     match missed::take(folder) {
         Ok(None) => true,
         Ok(Some(missed)) => {
-            for event in missed.messages.into_iter().filter_map(mapping::event_from) {
+            for event in missed.messages.into_iter().filter_map(event_of) {
                 deck.apply(&event);
             }
             missed.is_complete
@@ -352,7 +391,7 @@ fn watch_time(app: &AppHandle, folder: &Path) {
             let had_missed = missed.is_some();
             let messages = missed.map(|missed| missed.messages).unwrap_or_default();
             log_failure(change(&app, |decks| {
-                for event in messages.into_iter().filter_map(mapping::event_from) {
+                for event in messages.into_iter().filter_map(event_of) {
                     decks.real.apply(&event);
                 }
                 decks.real.notice_gone(now(), is_running);
@@ -386,10 +425,10 @@ fn watch_commands(app: &AppHandle) -> Thread {
                 thread::park();
                 continue;
             }
-            for (id, agent, asked) in waiting {
-                if let Some(started) = command_started(agent, asked) {
+            for (id, agent, command) in waiting {
+                if let Some(started) = has_started(agent, &command) {
                     log_failure(change(&app, |decks| {
-                        decks.real.approve(&id, asked, started)
+                        decks.real.approve(&id, &command, started);
                     }));
                 }
             }
@@ -397,6 +436,20 @@ fn watch_commands(app: &AppHandle) -> Thread {
         }
     });
     watcher.thread().clone()
+}
+
+/// When this command began. Codex runs it as it was asked for, so it can be told
+/// apart from hooks and from other commands.
+fn has_started(agent: Process, command: &Waiting) -> Option<Nanos> {
+    let Some(fingerprint) = &command.fingerprint else {
+        return command_started(agent, command.asked);
+    };
+    let running = commands_since(agent, command.asked).into_iter();
+    let same = running.filter(|(text, _)| {
+        text.to_str()
+            .is_some_and(|text| command_fingerprint(text) == *fingerprint)
+    });
+    same.map(|(_, started)| started).min()
 }
 
 /// Shows made-up sessions and keeps them moving, over and over, until the
