@@ -17,6 +17,9 @@ import { typist } from "./typing";
 /** Resizing a window changes the size many times a second. */
 const SETTLE_MS = 60;
 
+const FONT_SIZE = 12;
+const SMALLEST_FONT_SIZE = 2;
+
 function complain(error: unknown) {
   console.error("A terminal did not follow", error);
 }
@@ -27,10 +30,13 @@ function complain(error: unknown) {
  */
 export function Terminal({
   agent,
+  outside,
   label,
   onLeave,
 }: {
   agent: string;
+  /** The size of its window outside Deckhand. All of it is shown, smaller. */
+  outside: { columns: number; rows: number } | null;
   label: string;
   /** Command-Escape was pressed. Every other key belongs to the agent. */
   onLeave: () => void;
@@ -42,6 +48,11 @@ export function Terminal({
     leave.current = onLeave;
   });
 
+  const columns = outside?.columns ?? null;
+  const rows = outside?.rows ?? null;
+  const size = useRef({ columns, rows });
+  const arrangeNow = useRef(() => {});
+
   useEffect(() => {
     const element = box.current;
     if (!element) return;
@@ -50,7 +61,7 @@ export function Terminal({
       allowProposedApi: false,
       cursorBlink: false,
       fontFamily: "ui-monospace, Menlo, monospace",
-      fontSize: 12,
+      fontSize: FONT_SIZE,
       // tmux keeps the history.
       scrollback: 0,
       macOptionClickForcesSelection: true,
@@ -63,6 +74,24 @@ export function Terminal({
     screen.open(element);
     screen.textarea?.setAttribute("aria-label", label);
 
+    /** As large as the card, or all of the window outside. */
+    function arrange() {
+      const { columns, rows } = size.current;
+      screen.options.fontSize = FONT_SIZE;
+      if (columns === null || rows === null) {
+        fit.fit();
+        return;
+      }
+      for (let font = FONT_SIZE; font > SMALLEST_FONT_SIZE; font -= 0.5) {
+        screen.options.fontSize = font;
+        const room = fit.proposeDimensions();
+        // Without an answer it cannot be seen, and is arranged again later.
+        if (!room || (room.cols >= columns && room.rows >= rows)) break;
+      }
+      screen.resize(columns, rows);
+    }
+    arrangeNow.current = arrange;
+
     /** Counts connections, so a late answer to an old one is recognised. */
     let current = 0;
     let view: number | null = null;
@@ -71,7 +100,7 @@ export function Terminal({
     async function connect() {
       current += 1;
       const mine = current;
-      fit.fit();
+      arrange();
       const size = { columns: screen.cols, rows: screen.rows };
       screen.reset();
       try {
@@ -151,7 +180,7 @@ export function Terminal({
     let settling: ReturnType<typeof setTimeout> | undefined;
     const resized = new ResizeObserver(() => {
       clearTimeout(settling);
-      settling = setTimeout(() => fit.fit(), SETTLE_MS);
+      settling = setTimeout(arrange, SETTLE_MS);
     });
     resized.observe(element);
 
@@ -160,6 +189,7 @@ export function Terminal({
     });
 
     return () => {
+      arrangeNow.current = () => {};
       stopTheme();
       clearTimeout(settling);
       resized.disconnect();
@@ -169,6 +199,11 @@ export function Terminal({
       screen.dispose();
     };
   }, [agent, label]);
+
+  useEffect(() => {
+    size.current = { columns, rows };
+    arrangeNow.current();
+  }, [columns, rows]);
 
   return (
     <div className="relative h-full overflow-hidden rounded-card bg-deck p-1">

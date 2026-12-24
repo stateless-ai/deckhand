@@ -10,6 +10,7 @@ import {
   cloneRepo,
   loadStartForm,
   type StartForm as StartFormData,
+  startItemInClaude,
   startOnItem,
 } from "../../lib/agents";
 import type { WorkRow } from "../../lib/my-work";
@@ -19,6 +20,7 @@ vi.mock("../../lib/agents", async (original) => ({
   ...(await original<typeof import("../../lib/agents")>()),
   loadStartForm: vi.fn(),
   startOnItem: vi.fn(),
+  startItemInClaude: vi.fn(),
   cloneRepo: vi.fn(),
 }));
 
@@ -34,6 +36,7 @@ const pull = { ...issue, branch: "fix-it" } as WorkRow;
 const form: StartFormData = {
   tools: ["claude", "codex"],
   problem: null,
+  hasClaudeDesktop: true,
   folder: "/code/one",
   hasRepoFolder: true,
   branch: "issue-7-broken",
@@ -41,9 +44,9 @@ const form: StartFormData = {
   conversations: [{ id: "c1", title: "Earlier", updatedAt: 1 }],
 };
 
-function show(row: WorkRow) {
+function show(row: WorkRow, onCancel = () => {}) {
   const onStarted = vi.fn();
-  render(<StartForm row={row} onCancel={() => {}} onStarted={onStarted} />);
+  render(<StartForm row={row} onCancel={onCancel} onStarted={onStarted} />);
   return onStarted;
 }
 
@@ -54,6 +57,7 @@ const sent = () => vi.mocked(startOnItem).mock.calls[0]?.[1];
 beforeEach(() => {
   vi.mocked(loadStartForm).mockReset().mockResolvedValue(form);
   vi.mocked(startOnItem).mockReset().mockResolvedValue("abcd1234");
+  vi.mocked(startItemInClaude).mockReset().mockResolvedValue();
   vi.mocked(cloneRepo).mockReset().mockResolvedValue("/code/one");
 });
 afterEach(cleanup);
@@ -112,5 +116,19 @@ it("stays open with what went wrong", async () => {
   const onStarted = show(pull);
   await start();
   expect(await screen.findByRole("alert")).toHaveTextContent(problem);
+  expect(onStarted).not.toHaveBeenCalled();
+});
+
+it("starts a new conversation in Claude desktop, on the item's branch", async () => {
+  const onCancel = vi.fn();
+  const onStarted = show(pull, onCancel);
+  fireEvent.click(await screen.findByRole("radio", { name: /Earlier/ }));
+  fireEvent.click(screen.getByRole("radio", { name: "In Claude desktop" }));
+  expect(screen.queryByRole("radio", { name: /Earlier/ })).toBeNull();
+  await start();
+  await waitFor(() => expect(onCancel).toHaveBeenCalledOnce());
+  const sent = { branch: "issue-7-broken", prompt: "Do #7" };
+  expect(startItemInClaude).toHaveBeenCalledWith(pull, sent);
+  expect(startOnItem).not.toHaveBeenCalled();
   expect(onStarted).not.toHaveBeenCalled();
 });

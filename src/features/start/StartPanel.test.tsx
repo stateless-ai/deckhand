@@ -13,6 +13,7 @@ import {
   loadStartOptions,
   type StartOptions,
   startAgent,
+  startInClaude,
 } from "../../lib/agents";
 import { StartPanel } from "./StartPanel";
 
@@ -23,11 +24,13 @@ vi.mock("../../lib/agents", async (original) => ({
   addRepoFolder: vi.fn(),
   cloneRepo: vi.fn(),
   startAgent: vi.fn(),
+  startInClaude: vi.fn(),
 }));
 
 const options: StartOptions = {
   tools: ["claude", "codex"],
   problem: null,
+  hasClaudeDesktop: true,
   places: [
     {
       folder: "~/code",
@@ -40,9 +43,9 @@ const options: StartOptions = {
   ],
 };
 
-function show() {
+function show(onClose = () => {}) {
   const onStarted = vi.fn();
-  render(<StartPanel onClose={() => {}} onStarted={onStarted} />);
+  render(<StartPanel onClose={onClose} onStarted={onStarted} />);
   return onStarted;
 }
 
@@ -52,6 +55,7 @@ const press = (name: string) =>
 beforeEach(() => {
   vi.mocked(loadStartOptions).mockReset().mockResolvedValue(options);
   vi.mocked(startAgent).mockReset().mockResolvedValue("abcd1234");
+  vi.mocked(startInClaude).mockReset().mockResolvedValue();
   vi.mocked(cloneRepo).mockReset().mockResolvedValue("/code/new");
   vi.mocked(chooseFolder).mockReset().mockResolvedValue(null);
   vi.mocked(addRepoFolder).mockReset().mockResolvedValue(true);
@@ -141,8 +145,44 @@ it("shows no choice of agent when there is one", async () => {
   vi.mocked(loadStartOptions).mockResolvedValue({
     ...options,
     tools: ["claude"],
+    hasClaudeDesktop: false,
   });
   show();
   await screen.findByRole("button", { name: "one" });
   expect(screen.queryByRole("radio")).toBeNull();
+});
+
+it("starts in Claude desktop with the prompt, and closes", async () => {
+  const onClose = vi.fn();
+  const onStarted = show(onClose);
+  fireEvent.click(
+    await screen.findByRole("radio", { name: "In Claude desktop" }),
+  );
+  const prompt = screen.getByRole("textbox", { name: "Prompt" });
+  fireEvent.change(prompt, { target: { value: "Fix it" } });
+  press("one");
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(startInClaude).toHaveBeenCalledWith("/code/one", "Fix it");
+  expect(startAgent).not.toHaveBeenCalled();
+  expect(onStarted).not.toHaveBeenCalled();
+});
+
+it("runs Codex in Deckhand, whatever was chosen for Claude Code", async () => {
+  const onStarted = show();
+  fireEvent.click(
+    await screen.findByRole("radio", { name: "In Claude desktop" }),
+  );
+  fireEvent.click(screen.getByRole("radio", { name: "Codex" }));
+  expect(screen.queryByRole("radio", { name: "In Claude desktop" })).toBeNull();
+  press("one");
+  await waitFor(() => expect(onStarted).toHaveBeenCalled());
+  expect(startInClaude).not.toHaveBeenCalled();
+});
+
+it("does not offer Claude desktop when it is not installed", async () => {
+  const without = { ...options, hasClaudeDesktop: false };
+  vi.mocked(loadStartOptions).mockResolvedValue(without);
+  show();
+  await screen.findByRole("button", { name: "one" });
+  expect(screen.queryByRole("radio", { name: "In Claude desktop" })).toBeNull();
 });

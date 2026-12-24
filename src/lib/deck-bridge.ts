@@ -8,6 +8,8 @@ export const deckSchema = z.object({
   sessions: z.array(sessionSchema),
   /** What the user should know, in whole sentences. */
   problems: z.array(z.string()),
+  /** Where agents open outside Deckhand. Null until the user chose. */
+  terminal: z.string().nullable(),
 });
 export type DeckState = z.infer<typeof deckSchema>;
 

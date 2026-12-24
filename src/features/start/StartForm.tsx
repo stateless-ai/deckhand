@@ -5,6 +5,7 @@ import {
   loadStartForm,
   problemFrom,
   type StartForm as StartFormData,
+  startItemInClaude,
   startOnItem,
 } from "../../lib/agents";
 import { formatWait } from "../../lib/format";
@@ -12,6 +13,7 @@ import type { WorkRow } from "../../lib/my-work";
 import type { Tool } from "../../lib/session";
 import { useNow } from "../../lib/use-now";
 import { ToolChoice } from "./ToolChoice";
+import { placeFor, type Where, WhereChoice } from "./WhereChoice";
 
 const button = "rounded-card border border-line px-2 py-1 text-small text-ink";
 const field =
@@ -33,6 +35,7 @@ export function StartForm({
 }) {
   const [form, setForm] = useState<StartFormData | null>(null);
   const [chosen, setChosen] = useState<Tool | null>(null);
+  const [chosenWhere, setChosenWhere] = useState<Where>("deckhand");
   const [prompt, setPrompt] = useState("");
   const [branch, setBranch] = useState("");
   const [conversation, setConversation] = useState<string | null>(null);
@@ -75,9 +78,13 @@ export function StartForm({
   }
 
   const tool = chosen ?? form?.tools[0] ?? null;
+  const canUseClaude = form?.hasClaudeDesktop ?? false;
+  const where = placeFor(chosenWhere, tool, canUseClaude);
   const isIssue = row.branch === null;
-  // Codex's own conversations are not known yet.
-  const earlier = tool === "claude" ? (form?.conversations ?? []) : [];
+  // Codex's own conversations are not known yet, and Claude desktop only gets
+  // new ones.
+  const canResume = tool === "claude" && where === "deckhand";
+  const earlier = canResume ? (form?.conversations ?? []) : [];
   const resumed = earlier.some(({ id }) => id === conversation)
     ? conversation
     : null;
@@ -109,6 +116,9 @@ export function StartForm({
         tool !== null && (
           <>
             <ToolChoice tools={form.tools} value={tool} onChange={setChosen} />
+            {tool === "claude" && canUseClaude && (
+              <WhereChoice value={where} onChange={setChosenWhere} />
+            )}
             {earlier.length > 0 && (
               <fieldset className="flex max-h-40 flex-col gap-1 overflow-y-auto text-small">
                 <legend className="text-ink-soft">Conversation</legend>
@@ -185,6 +195,11 @@ export function StartForm({
             onClick={() => {
               if (form.folder !== null && tool !== null) {
                 attempt("Starting…", async () => {
+                  if (where === "claude") {
+                    await startItemInClaude(row, { branch, prompt });
+                    onCancel();
+                    return;
+                  }
                   const start = { tool, branch, prompt, conversation: resumed };
                   onStarted(await startOnItem(row, start));
                 });

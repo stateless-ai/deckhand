@@ -13,6 +13,10 @@
       "needsYouSince": null,
       "message": "Adding the rate limiter",
       "agent": null,
+      "place": {
+        "kind": "terminal",
+        "app": "Ghostty"
+      },
       "subagents": [
         {
           "id": "1a",
@@ -58,6 +62,10 @@
       "needsYouSince": 1799999280000,
       "message": "Editing config-loader.ts",
       "agent": null,
+      "place": {
+        "kind": "terminal",
+        "app": "Ghostty"
+      },
       "subagents": [],
       "pullRequest": {
         "number": 118,
@@ -103,6 +111,10 @@
       "needsYouSince": 1799989200000,
       "message": "I have the client half-refactored: should it fail fast, or retry with backoff, when it hits a cold cache?",
       "agent": null,
+      "place": {
+        "kind": "editor",
+        "app": "VS Code"
+      },
       "subagents": [],
       "pullRequest": null,
       "issue": null,
@@ -123,6 +135,10 @@
       "needsYouSince": null,
       "message": "Summarized the site's navigation and rewrote the getting-started guide. The new guide covers installation, first project, and publishing in three short sections, and every link in the docs now resolves. I also fixed the broken anchors left over from the last restructure and updated the table of contents so the pages render in a sensible order. Nothing else in the guide needed changes, and the preview build is clean.",
       "agent": null,
+      "place": {
+        "kind": "claude",
+        "app": "Claude"
+      },
       "subagents": [],
       "pullRequest": {
         "number": 31,
@@ -162,6 +178,10 @@
       "needsYouSince": null,
       "message": "Stopped: the provider rate-limited this session before the migration finished. Four files still have uncommitted changes.",
       "agent": null,
+      "place": {
+        "kind": "terminal",
+        "app": "Ghostty"
+      },
       "subagents": [],
       "pullRequest": null,
       "issue": null,
@@ -194,6 +214,10 @@
       "needsYouSince": null,
       "message": "Running a command",
       "agent": null,
+      "place": {
+        "kind": "terminal",
+        "app": "Ghostty"
+      },
       "subagents": [],
       "pullRequest": null,
       "issue": null,
@@ -214,6 +238,10 @@
       "needsYouSince": null,
       "message": null,
       "agent": null,
+      "place": {
+        "kind": "terminal",
+        "app": "Ghostty"
+      },
       "subagents": [],
       "pullRequest": null,
       "issue": null,
@@ -234,6 +262,7 @@
       "needsYouSince": null,
       "message": null,
       "agent": null,
+      "place": null,
       "subagents": [],
       "pullRequest": null,
       "issue": null,
@@ -261,6 +290,10 @@
       "needsYouSince": null,
       "message": "Splitting the build into stages",
       "agent": null,
+      "place": {
+        "kind": "terminal",
+        "app": "Ghostty"
+      },
       "subagents": [
         {
           "id": "9a",
@@ -346,5 +379,6 @@
       "updatedAt": 1799999826000
     }
   ],
-  "problems": []
+  "problems": [],
+  "terminal": null
 }

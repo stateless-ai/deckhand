@@ -14,6 +14,8 @@ const optionsSchema = z.object({
   tools: z.array(toolSchema),
   /** Why nothing can be started. */
   problem: z.string().nullable(),
+  /** A session can start in the Claude desktop app instead. */
+  hasClaudeDesktop: z.boolean(),
   places: z.array(placeSchema),
 });
 export type StartOptions = z.infer<typeof optionsSchema>;
@@ -21,6 +23,7 @@ export type StartOptions = z.infer<typeof optionsSchema>;
 const formSchema = z.object({
   tools: z.array(toolSchema),
   problem: z.string().nullable(),
+  hasClaudeDesktop: z.boolean(),
   /** Null when the repo is not on this Mac. */
   folder: z.string().nullable(),
   hasRepoFolder: z.boolean(),
@@ -101,6 +104,21 @@ export async function startOnItem(
 ): Promise<string> {
   const item = itemOf(row);
   return z.string().parse(await invoke("start_on_item", { item, ...start }));
+}
+
+/** Opens Claude desktop with the prompt filled in. The user sends it there. */
+export async function startInClaude(
+  folder: string,
+  prompt: string,
+): Promise<void> {
+  await invoke("start_in_claude", { folder, prompt });
+}
+
+export async function startItemInClaude(
+  row: WorkRow,
+  start: { branch: string; prompt: string },
+): Promise<void> {
+  await invoke("start_item_in_claude", { item: itemOf(row), ...start });
 }
 
 export async function quitAgent(agent: string): Promise<void> {
