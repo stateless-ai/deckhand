@@ -6,7 +6,6 @@
       "Bash(pnpm lint *)",
       "Bash(cargo test *)",
       "Bash(cargo clippy *)"
-    ],
-    "ask": ["Bash(git push *)"]
+    ]
   }
 }

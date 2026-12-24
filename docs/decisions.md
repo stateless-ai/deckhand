@@ -42,6 +42,9 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - An agent's card is named after the agent, not after its session, so `/clear` and a restart keep the card and its terminal.
 - A prompt to start with may have 12,000 bytes, because tmux takes about 16,000 for a whole command.
 - While an agent is popped out, the outside terminal sets the size and the card shows a scaled view.
+- Going to a session and popping out come first (slice 10), Bring in follows in a pull request of its own.
+- Pop out opens a new window, not a tab.
+- The button on a card is an icon beside the x that shows where it goes, with its words in a tooltip.
 - Bring into Deckhand: quit the old copy, confirm it is gone, then resume.
 - No documented link was found for opening a local folder or an existing session in Claude desktop, or a thread in Codex desktop. Test, and fall back to bringing the app forward.
 
