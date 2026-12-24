@@ -10,7 +10,7 @@ import {
   cloneRepo,
   loadStartForm,
   type StartForm as StartFormData,
-  startItemInClaude,
+  startItemInDesktop,
   startOnItem,
 } from "../../lib/agents";
 import type { WorkRow } from "../../lib/my-work";
@@ -20,7 +20,7 @@ vi.mock("../../lib/agents", async (original) => ({
   ...(await original<typeof import("../../lib/agents")>()),
   loadStartForm: vi.fn(),
   startOnItem: vi.fn(),
-  startItemInClaude: vi.fn(),
+  startItemInDesktop: vi.fn(),
   cloneRepo: vi.fn(),
 }));
 
@@ -36,12 +36,15 @@ const pull = { ...issue, branch: "fix-it" } as WorkRow;
 const form: StartFormData = {
   tools: ["claude", "codex"],
   problem: null,
-  hasClaudeDesktop: true,
+  desktops: ["claude"],
   folder: "/code/one",
   hasRepoFolder: true,
   branch: "issue-7-broken",
   prompt: "Do #7",
-  conversations: [{ id: "c1", title: "Earlier", updatedAt: 1 }],
+  conversations: [
+    { tool: "claude", id: "c1", title: "Earlier", updatedAt: 1 },
+    { tool: "codex", id: "c2", title: "Other", updatedAt: 1 },
+  ],
 };
 
 function show(row: WorkRow, onCancel = () => {}) {
@@ -57,7 +60,7 @@ const sent = () => vi.mocked(startOnItem).mock.calls[0]?.[1];
 beforeEach(() => {
   vi.mocked(loadStartForm).mockReset().mockResolvedValue(form);
   vi.mocked(startOnItem).mockReset().mockResolvedValue("abcd1234");
-  vi.mocked(startItemInClaude).mockReset().mockResolvedValue();
+  vi.mocked(startItemInDesktop).mockReset().mockResolvedValue();
   vi.mocked(cloneRepo).mockReset().mockResolvedValue("/code/one");
 });
 afterEach(cleanup);
@@ -101,6 +104,23 @@ it("resumes an earlier conversation, only with Claude Code", async () => {
   await waitFor(() => expect(sent()?.conversation).toBe("c1"));
 });
 
+it("goes on with a conversation of the chosen tool", async () => {
+  vi.mocked(loadStartForm).mockResolvedValue({
+    ...form,
+    tools: ["claude", "codex"],
+  });
+  show(pull);
+  await screen.findByRole("radio", { name: /Earlier/ });
+  expect(screen.queryByRole("radio", { name: /Other/ })).toBeNull();
+  fireEvent.click(screen.getByRole("radio", { name: "Codex" }));
+  expect(screen.queryByRole("radio", { name: /Earlier/ })).toBeNull();
+  fireEvent.click(screen.getByRole("radio", { name: /Other/ }));
+  await start();
+  await waitFor(() =>
+    expect(sent()).toMatchObject({ tool: "codex", conversation: "c2" }),
+  );
+});
+
 it("clones the repo first when it is missing", async () => {
   vi.mocked(loadStartForm).mockResolvedValueOnce({ ...form, folder: null });
   show(pull);
@@ -127,8 +147,8 @@ it("starts a new conversation in Claude desktop, on the item's branch", async ()
   expect(screen.queryByRole("radio", { name: /Earlier/ })).toBeNull();
   await start();
   await waitFor(() => expect(onCancel).toHaveBeenCalledOnce());
-  const sent = { branch: "issue-7-broken", prompt: "Do #7" };
-  expect(startItemInClaude).toHaveBeenCalledWith(pull, sent);
+  const sent = { tool: "claude", branch: "issue-7-broken", prompt: "Do #7" };
+  expect(startItemInDesktop).toHaveBeenCalledWith(pull, sent);
   expect(startOnItem).not.toHaveBeenCalled();
   expect(onStarted).not.toHaveBeenCalled();
 });

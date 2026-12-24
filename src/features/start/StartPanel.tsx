@@ -7,7 +7,7 @@ import {
   problemFrom,
   type StartOptions,
   startAgent,
-  startInClaude,
+  startInDesktop,
 } from "../../lib/agents";
 import type { Tool } from "../../lib/session";
 import { ToolChoice } from "./ToolChoice";
@@ -52,8 +52,8 @@ export function StartPanel({
   }, [load]);
 
   const tool = chosen ?? options?.tools[0] ?? null;
-  const canUseClaude = options?.hasClaudeDesktop ?? false;
-  const where = placeFor(chosenWhere, tool, canUseClaude);
+  const desktops = options?.desktops ?? [];
+  const where = placeFor(chosenWhere, tool, desktops);
 
   /** Stays open with the prompt when something fails. */
   async function attempt(what: string, work: () => Promise<void>) {
@@ -71,8 +71,8 @@ export function StartPanel({
 
   async function startIn(folder: string) {
     if (tool === null) return;
-    if (where === "claude") {
-      await startInClaude(folder, prompt);
+    if (where === "desktop") {
+      await startInDesktop({ tool, folder, prompt });
       onClose();
       return;
     }
@@ -116,8 +116,12 @@ export function StartPanel({
               value={tool}
               onChange={setChosen}
             />
-            {tool === "claude" && canUseClaude && (
-              <WhereChoice value={where} onChange={setChosenWhere} />
+            {desktops.includes(tool) && (
+              <WhereChoice
+                tool={tool}
+                value={where}
+                onChange={setChosenWhere}
+              />
             )}
             <textarea
               aria-label="Prompt"

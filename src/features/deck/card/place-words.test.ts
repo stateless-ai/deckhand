@@ -97,3 +97,10 @@ it("a session that is not an agent ignores outside and terminal", () => {
     }),
   ).toBe(null);
 });
+
+it("opens a session of a desktop app there", () => {
+  const go = (place: Place) =>
+    placeWords({ place, isAgent: false, outside: null, terminal: null });
+  expect(go(claude)).toBe("Open in Claude");
+  expect(go({ kind: "codex", app: "Codex" })).toBe("Open in Codex");
+});

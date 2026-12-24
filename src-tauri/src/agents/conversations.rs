@@ -12,13 +12,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use super::shell::is_conversation;
+use crate::sessions::event::Tool;
 
-const MOST: usize = 10;
+pub const MOST: usize = 10;
 const MAX_TITLE: usize = 120;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Conversation {
+    pub tool: Tool,
     pub id: String,
     pub title: String,
     /// Milliseconds since the epoch.
@@ -62,6 +64,7 @@ pub fn list(claude: &Path, repo: &Path, branch: &str, open: &HashSet<String>) ->
                 .inspect_err(|error| eprintln!("A conversation could not be read: {error}"))
                 .ok()??;
             Some(Conversation {
+                tool: Tool::Claude,
                 id,
                 title,
                 updated_at,
@@ -201,7 +204,7 @@ fn files_in(folder: &Path) -> Vec<(PathBuf, String, u64)> {
         .collect()
 }
 
-fn millis(time: SystemTime) -> u64 {
+pub fn millis(time: SystemTime) -> u64 {
     let since = time.duration_since(UNIX_EPOCH).unwrap_or_default();
     u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
 }
@@ -271,7 +274,7 @@ fn prompt_of(content: &serde_json::Value) -> Option<String> {
     (!text.is_empty() && !text.starts_with('<')).then(|| text.to_owned())
 }
 
-fn one_line(text: &str) -> String {
+pub fn one_line(text: &str) -> String {
     let words: Vec<&str> = text.split_whitespace().take(40).collect();
     words.join(" ").chars().take(MAX_TITLE).collect()
 }

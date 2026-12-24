@@ -30,5 +30,8 @@ export function placeWords(input: {
   if (place.kind === "claude") {
     return "Open in Claude";
   }
+  if (place.kind === "codex") {
+    return "Open in Codex";
+  }
   return `Go to ${place.app}`;
 }

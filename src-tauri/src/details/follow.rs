@@ -65,7 +65,7 @@ impl Follower {
         let Some(path) = known.map_or_else(
             || match self.tool {
                 Tool::Claude => file_of(&self.home, &self.session),
-                Tool::Codex => codex::file_of(&self.home, &self.session),
+                Tool::Codex => crate::places::codex::file_of(&self.home, &self.session),
             },
             |path| Ok(Some(path)),
         )?

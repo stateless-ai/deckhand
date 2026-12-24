@@ -12,7 +12,7 @@ use super::apps::{Known, bring_forward, identify, open_link};
 use super::script::{Failure, Permission, permission};
 use super::terminals::{self, Choice};
 use super::tmux::Server;
-use super::{Host, claude, denied, host};
+use super::{Host, claude, codex, denied, host};
 use crate::agents::id::AgentId;
 use crate::agents::{Agents, outside};
 use crate::live::LiveDeck;
@@ -165,6 +165,10 @@ fn arrive(
             }
             Known::Claude => {
                 open_link(known, &claude::session_link(&found.session)?)?;
+                Ok(Went::There)
+            }
+            Known::Codex => {
+                open_link(known, &codex::session_link(&found.session)?)?;
                 Ok(Went::There)
             }
             Known::Other => {

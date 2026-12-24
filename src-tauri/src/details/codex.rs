@@ -3,8 +3,6 @@
 //! Codex's own and can change. Seen with version 0.180.0.
 
 use std::collections::{BTreeSet, HashMap};
-use std::path::{Path, PathBuf};
-use std::{fs, io};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -265,37 +263,6 @@ pub fn open(line: &Value) -> Opened {
     opened
 }
 
-/// The file of a conversation. Codex sorts them by day, and puts archived ones
-/// in a folder of their own.
-pub fn file_of(home: &Path, id: &str) -> io::Result<Option<PathBuf>> {
-    let end = format!("-{id}.jsonl");
-    let mut folders = vec![
-        (home.join("archived_sessions"), 0),
-        (home.join("sessions"), 3),
-    ];
-    while let Some((folder, depth)) = folders.pop() {
-        let entries = match fs::read_dir(&folder) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
-            entries => entries?,
-        };
-        let mut inside = Vec::new();
-        for entry in entries {
-            let path = entry?.path();
-            let name = path.file_name().unwrap_or_default().to_string_lossy();
-            if depth == 0 && name.ends_with(&end) {
-                return Ok(Some(path));
-            }
-            if depth > 0 && path.is_dir() {
-                inside.push((path, depth - 1));
-            }
-        }
-        // The newest day comes last, and so is looked at first.
-        inside.sort();
-        folders.extend(inside);
-    }
-    Ok(None)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -426,25 +393,5 @@ mod tests {
         assert_eq!(opened.files[1].hunks[0].lines, ["+1", "+2"]);
         assert_eq!(opened.files[2].hunks[0].lines, ["-1"]);
         assert!(opened.input.is_none() && opened.output.is_none());
-    }
-
-    #[test]
-    fn it_finds_the_file_by_its_id() {
-        let home = std::env::temp_dir().join(format!("dcf-{}", std::process::id()));
-        let day = home.join("sessions/2026/12/24");
-        fs::create_dir_all(&day).expect("a folder");
-        fs::create_dir_all(home.join("sessions/2026/12/25")).expect("a folder");
-        fs::create_dir_all(home.join("archived_sessions")).expect("a folder");
-        let here = day.join("rollout-2026-12-24T10-00-00-aa-1.jsonl");
-        let old = home.join("archived_sessions/rollout-2026-01-01T10-00-00-aa-2.jsonl");
-        for file in [&here, &old] {
-            fs::write(file, "").expect("a file");
-        }
-        let find = |id: &str| file_of(&home, id).expect("readable");
-        assert_eq!(find("aa-1"), Some(here));
-        assert_eq!(find("aa-2"), Some(old));
-        assert_eq!(find("aa-3"), None);
-        assert_eq!(file_of(Path::new("/no/such"), "aa-1").expect("fine"), None);
-        fs::remove_dir_all(home).expect("removed");
     }
 }

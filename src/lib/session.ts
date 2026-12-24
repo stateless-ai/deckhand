@@ -105,7 +105,7 @@ export type GitWarning = z.infer<typeof gitWarningSchema>;
 
 /** Where a session runs that Deckhand did not start. */
 const placeSchema = z.object({
-  kind: z.enum(["terminal", "editor", "claude", "app"]),
+  kind: z.enum(["terminal", "editor", "claude", "codex", "app"]),
   /** The app's name, such as "Ghostty". */
   app: z.string(),
 });

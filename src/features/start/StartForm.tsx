@@ -5,7 +5,7 @@ import {
   loadStartForm,
   problemFrom,
   type StartForm as StartFormData,
-  startItemInClaude,
+  startItemInDesktop,
   startOnItem,
 } from "../../lib/agents";
 import { formatWait } from "../../lib/format";
@@ -78,13 +78,14 @@ export function StartForm({
   }
 
   const tool = chosen ?? form?.tools[0] ?? null;
-  const canUseClaude = form?.hasClaudeDesktop ?? false;
-  const where = placeFor(chosenWhere, tool, canUseClaude);
+  const desktops = form?.desktops ?? [];
+  const where = placeFor(chosenWhere, tool, desktops);
   const isIssue = row.branch === null;
-  // Codex's own conversations are not known yet, and Claude desktop only gets
-  // new ones.
-  const canResume = tool === "claude" && where === "deckhand";
-  const earlier = canResume ? (form?.conversations ?? []) : [];
+  // The desktop apps only get new ones.
+  const earlier =
+    where === "deckhand"
+      ? (form?.conversations ?? []).filter((one) => one.tool === tool)
+      : [];
   const resumed = earlier.some(({ id }) => id === conversation)
     ? conversation
     : null;
@@ -116,8 +117,12 @@ export function StartForm({
         tool !== null && (
           <>
             <ToolChoice tools={form.tools} value={tool} onChange={setChosen} />
-            {tool === "claude" && canUseClaude && (
-              <WhereChoice value={where} onChange={setChosenWhere} />
+            {desktops.includes(tool) && (
+              <WhereChoice
+                tool={tool}
+                value={where}
+                onChange={setChosenWhere}
+              />
             )}
             {earlier.length > 0 && (
               <fieldset className="flex max-h-40 flex-col gap-1 overflow-y-auto text-small">
@@ -195,8 +200,8 @@ export function StartForm({
             onClick={() => {
               if (form.folder !== null && tool !== null) {
                 attempt("Starting…", async () => {
-                  if (where === "claude") {
-                    await startItemInClaude(row, { branch, prompt });
+                  if (where === "desktop") {
+                    await startItemInDesktop(row, { tool, branch, prompt });
                     onCancel();
                     return;
                   }
