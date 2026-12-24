@@ -1,7 +1,8 @@
-const comingSoon = "Coming in a later version";
-
-export function EmptyState(props: { onTryDemo: () => void }) {
-  const { onTryDemo } = props;
+export function EmptyState(props: {
+  onTryDemo: () => void;
+  onStart: () => void;
+}) {
+  const { onTryDemo, onStart } = props;
   return (
     <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
       <h2 className="text-title">No sessions yet</h2>
@@ -18,9 +19,8 @@ export function EmptyState(props: { onTryDemo: () => void }) {
         </button>
         <button
           type="button"
-          aria-disabled="true"
-          title={comingSoon}
-          className="cursor-not-allowed rounded-card border border-line px-3 py-1.5 text-body text-ink-faint"
+          onClick={onStart}
+          className="rounded-card border border-line bg-raised px-3 py-1.5 text-body text-ink"
         >
           Start an agent
         </button>

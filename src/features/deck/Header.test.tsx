@@ -18,7 +18,7 @@ function session(status: Status, id: string): Session {
     reason: null,
     needsYouSince: null,
     message: null,
-    runsInDeckhand: false,
+    agent: null,
     subagents: [],
     pullRequest: null,
     issue: null,
@@ -45,8 +45,9 @@ it("shows the counts for a mixed list", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={noop}
-      isWorkOpen={false}
-      onToggleWork={noop}
+      panel={null}
+      onToggle={noop}
+      startButton={null}
       workButton={null}
     />,
   );
@@ -63,8 +64,9 @@ it("says “1 needs you” for exactly one, with zero for the rest", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={noop}
-      isWorkOpen={false}
-      onToggleWork={noop}
+      panel={null}
+      onToggle={noop}
+      startButton={null}
       workButton={null}
     />,
   );
@@ -81,8 +83,9 @@ it("shows zero counts for an empty list", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={noop}
-      isWorkOpen={false}
-      onToggleWork={noop}
+      panel={null}
+      onToggle={noop}
+      startButton={null}
       workButton={null}
     />,
   );
@@ -99,8 +102,9 @@ it("labels the data as demo only when it is demo mode", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={noop}
-      isWorkOpen={false}
-      onToggleWork={noop}
+      panel={null}
+      onToggle={noop}
+      startButton={null}
       workButton={null}
     />,
   );
@@ -112,8 +116,9 @@ it("labels the data as demo only when it is demo mode", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={noop}
-      isWorkOpen={false}
-      onToggleWork={noop}
+      panel={null}
+      onToggle={noop}
+      startButton={null}
       workButton={null}
     />,
   );
@@ -129,8 +134,9 @@ it("checks the current column count and reports a new choice", () => {
       columns={3}
       onColumnsChange={onColumnsChange}
       onLeaveDemo={noop}
-      isWorkOpen={false}
-      onToggleWork={noop}
+      panel={null}
+      onToggle={noop}
+      startButton={null}
       workButton={null}
     />,
   );
@@ -139,30 +145,54 @@ it("checks the current column count and reports a new choice", () => {
   expect(onColumnsChange).toHaveBeenCalledWith(4);
 });
 
-it.each(["New agent", "Settings"])(
-  "%s is aria-disabled with a hint",
-  (label) => {
-    render(
-      <Header
-        sessions={[]}
-        isDemo={false}
-        columns={3}
-        onColumnsChange={noop}
-        onLeaveDemo={noop}
-        isWorkOpen={false}
-        onToggleWork={noop}
-        workButton={null}
-      />,
-    );
-    const button = screen.getByRole("button", { name: label });
-    expect(button).toHaveAttribute("aria-disabled", "true");
-    expect(button).toHaveAttribute("title", "Coming in a later version");
-  },
-);
+it("Settings is aria-disabled with a hint", () => {
+  render(
+    <Header
+      sessions={[]}
+      isDemo={false}
+      columns={3}
+      onColumnsChange={noop}
+      onLeaveDemo={noop}
+      panel={null}
+      onToggle={noop}
+      startButton={null}
+      workButton={null}
+    />,
+  );
+  const button = screen.getByRole("button", { name: "Settings" });
+  expect(button).toHaveAttribute("aria-disabled", "true");
+  expect(button).toHaveAttribute("title", "Coming in a later version");
+});
 
-it("invites demo mode, defers starting agents, and tries demo once", () => {
+it("opens New agent, but not in the demo", () => {
+  const onToggle = vi.fn();
+  const header = (isDemo: boolean) => (
+    <Header
+      sessions={[]}
+      isDemo={isDemo}
+      columns={3}
+      onColumnsChange={noop}
+      onLeaveDemo={noop}
+      panel="start"
+      onToggle={onToggle}
+      startButton={null}
+      workButton={null}
+    />
+  );
+  const { rerender } = render(header(false));
+  const button = screen.getByRole("button", { name: "New agent" });
+  expect(button).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(button);
+  expect(onToggle.mock.calls).toEqual([["start"]]);
+  rerender(header(true));
+  const inDemo = screen.getByRole("button", { name: "New agent" });
+  expect(inDemo).toHaveAttribute("aria-disabled", "true");
+});
+
+it("invites demo mode and starting an agent", () => {
   const onTryDemo = vi.fn();
-  render(<EmptyState onTryDemo={onTryDemo} />);
+  const onStart = vi.fn();
+  render(<EmptyState onStart={onStart} onTryDemo={onTryDemo} />);
   expect(
     screen.getByRole("heading", { level: 2, name: "No sessions yet" }),
   ).toBeInTheDocument();
@@ -173,9 +203,8 @@ it("invites demo mode, defers starting agents, and tries demo once", () => {
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Try demo mode" }));
   expect(onTryDemo).toHaveBeenCalledOnce();
-  const start = screen.getByRole("button", { name: "Start an agent" });
-  expect(start).toHaveAttribute("aria-disabled", "true");
-  expect(start).toHaveAttribute("title", "Coming in a later version");
+  fireEvent.click(screen.getByRole("button", { name: "Start an agent" }));
+  expect(onStart).toHaveBeenCalledOnce();
 });
 
 it("offers to leave demo mode, only while it is on", () => {
@@ -187,8 +216,9 @@ it("offers to leave demo mode, only while it is on", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={onLeaveDemo}
-      isWorkOpen={false}
-      onToggleWork={noop}
+      panel={null}
+      onToggle={noop}
+      startButton={null}
       workButton={null}
     />
   );
@@ -208,8 +238,9 @@ it("opens My work, but not in the demo", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={noop}
-      isWorkOpen={false}
-      onToggleWork={onToggleWork}
+      panel={null}
+      onToggle={onToggleWork}
+      startButton={null}
       workButton={null}
     />
   );

@@ -1,5 +1,6 @@
-//! Finding the user's `git` and `gh`, and running them with a time limit.
+//! Finding the user's tools, and running them with a time limit.
 
+use std::ffi::OsString;
 use std::fmt;
 use std::io::{self, Read, Write};
 use std::os::unix::fs::PermissionsExt;
@@ -20,7 +21,19 @@ const MAX_OUTPUT: u64 = 16 * 1024 * 1024;
 pub struct Tools {
     pub git: Option<PathBuf>,
     pub gh: Option<PathBuf>,
+    pub tmux: Option<PathBuf>,
+    /// Whether the user's shell knows them, also as an alias or a function.
+    pub has_claude: bool,
+    pub has_codex: bool,
+    /// The user's own `PATH`, for tools that start other tools.
+    pub path: Option<OsString>,
 }
+
+/// Every line but the paths starts with a mark, so greetings are not mistaken.
+const QUESTIONS: &str = "echo; command -v git; command -v gh; command -v tmux; \
+     command -v claude >/dev/null && echo deckhand:claude; \
+     command -v codex >/dev/null && echo deckhand:codex; \
+     echo \"deckhand:path=$PATH\"";
 
 #[derive(Debug)]
 pub enum Failure {
@@ -64,19 +77,36 @@ pub enum Late {
 /// Asks the user's shell where the tools are, because an app opened from
 /// Finder does not get the user's PATH.
 pub fn find() -> Tools {
-    let shell = std::env::var_os("SHELL").unwrap_or_else(|| "/bin/zsh".into());
-    let answer = ask_shell(&shell).unwrap_or_else(|error| {
-        eprintln!("The shell did not say where git and gh are: {error}");
+    let answer = ask_shell(&user_shell()).unwrap_or_else(|error| {
+        eprintln!("The shell did not say where the tools are: {error}");
         String::new()
     });
     let git = pick(&answer, "git").filter(|path| is_real_git(path));
-    let gh = pick(&answer, "gh");
-    Tools { git, gh }
+    let said = |mark: &str| answer.lines().any(|line| line.trim() == mark);
+    let path = answer
+        .lines()
+        .rev()
+        .find_map(|line| line.trim().strip_prefix("deckhand:path="));
+    Tools {
+        git,
+        gh: pick(&answer, "gh"),
+        tmux: pick(&answer, "tmux"),
+        has_claude: said("deckhand:claude"),
+        has_codex: said("deckhand:codex"),
+        path: path.filter(|path| !path.is_empty()).map(Into::into),
+    }
+}
+
+/// The shell the user works in.
+pub fn user_shell() -> OsString {
+    std::env::var_os("SHELL")
+        .filter(|shell| !shell.is_empty())
+        .unwrap_or_else(|| "/bin/zsh".into())
 }
 
 fn ask_shell(shell: &std::ffi::OsStr) -> Result<String, Failure> {
     let mut command = Command::new(shell);
-    command.args(["-ilc", "echo; command -v git; command -v gh"]);
+    command.args(["-ilc", QUESTIONS]);
     let answer = run(command, &[], SHELL_LIMIT, Late::Stop)?;
     Ok(String::from_utf8_lossy(&answer.stdout).into_owned())
 }
@@ -265,6 +295,8 @@ mod tests {
         assert_eq!(pick("bin/sh\n/etc/hosts\n", "no-such-tool"), None);
         // Said nothing, but it is in a usual place.
         assert_eq!(pick("", "env"), Some("/usr/bin/env".into()));
-        assert!(find().git.is_some());
+        let tools = find();
+        assert!(tools.git.is_some());
+        assert!(tools.path.is_some_and(|path| !path.is_empty()));
     }
 }

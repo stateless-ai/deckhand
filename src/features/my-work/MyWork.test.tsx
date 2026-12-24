@@ -65,7 +65,14 @@ function answer(lists: Partial<Record<WorkGroup, Work | WorkRow[] | Trouble>>) {
 }
 
 function show(sessions: Session[] = [], onClose = noop, onGo = vi.fn()) {
-  render(<MyWork sessions={sessions} onClose={onClose} onGoToAgent={onGo} />);
+  render(
+    <MyWork
+      sessions={sessions}
+      onClose={onClose}
+      onGoToAgent={onGo}
+      onStarted={noop}
+    />,
+  );
 }
 
 const group = (name: string) => screen.findByRole("region", { name });
@@ -179,8 +186,7 @@ it("goes to the agent that already works on it", async () => {
   expect(onGo.mock.calls).toEqual([[second.id], [first.id]]);
   expect(onClose).toHaveBeenCalledTimes(2);
   const start = screen.getByRole("button", { name: "Start agent" });
-  expect(start).toHaveAttribute("aria-disabled", "true");
-  expect(start).toHaveAttribute("title", "Coming in a later version");
+  expect(start).toHaveAttribute("aria-expanded", "false");
 });
 
 it("refreshes every list", async () => {

@@ -3,6 +3,7 @@
 use serde::Serialize;
 
 use super::event::{Nanos, Tool};
+use crate::agents::id::AgentId;
 
 /// Milliseconds since the epoch, as JavaScript counts.
 pub type Millis = u64;
@@ -136,6 +137,15 @@ pub struct Details {
     pub github_as_of: Option<Millis>,
 }
 
+/// The terminal in a card.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentView {
+    pub id: AgentId,
+    /// It ended with an error. Its last screen is still there.
+    pub has_ended: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Card {
@@ -149,7 +159,8 @@ pub struct Card {
     pub reason: Option<String>,
     pub needs_you_since: Option<Millis>,
     pub message: Option<String>,
-    pub runs_in_deckhand: bool,
+    /// Set for agents that run in Deckhand, with their terminal.
+    pub agent: Option<AgentView>,
     pub subagents: Vec<SubagentRow>,
     pub pull_request: Option<PullRequest>,
     pub issue: Option<Issue>,

@@ -86,6 +86,7 @@ impl HookInput {
                 .map(|text| cut_middle(text, MAX_MESSAGE)),
             scripted: false,
             desktop: false,
+            deckhand_id: None,
             background: self
                 .background_tasks
                 .iter()

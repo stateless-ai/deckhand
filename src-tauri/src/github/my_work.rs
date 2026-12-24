@@ -104,6 +104,15 @@ pub fn load(gh: Option<&Path>, group: Group, settings: &Settings) -> Result<Work
     read(ask(gh, QUERY, &json!({ "q": search }))?, settings)
 }
 
+/// The account `gh` is signed in to.
+pub fn login(gh: Option<&Path>) -> Result<String, Trouble> {
+    let answer = ask(gh, "query{viewer{login}}", &json!({}))?;
+    let login = answer.pointer("/viewer/login").and_then(Value::as_str);
+    login
+        .map(str::to_owned)
+        .ok_or_else(|| Trouble::Other("GitHub did not say who you are".into()))
+}
+
 fn read(mut data: Value, settings: &Settings) -> Result<Work, Trouble> {
     let search = data.get_mut("search").map(Value::take).unwrap_or_default();
     let search: Search = serde_json::from_value(search).map_err(|error| {

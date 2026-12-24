@@ -73,6 +73,9 @@ pub struct Message {
     /// Runs in the Claude desktop app, which has alerts of its own.
     #[serde(default)]
     pub desktop: bool,
+    /// Set when Deckhand started the agent, or an agent above this one.
+    #[serde(default)]
+    pub deckhand_id: Option<String>,
 }
 
 /// Where Deckhand listens. `DECKHAND_SOCKET` overrides it, for tests.

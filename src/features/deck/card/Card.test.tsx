@@ -17,7 +17,7 @@ function make(overrides: Partial<Session> = {}): Session {
     reason: null,
     needsYouSince: null,
     message: null,
-    runsInDeckhand: false,
+    agent: null,
     subagents: [],
     pullRequest: null,
     issue: null,
@@ -81,10 +81,7 @@ it("a message containing markup is shown as text and creates no img element", ()
 
 it("a session running in Deckhand shows its message as normal text", () => {
   render(
-    <Card
-      session={make({ message: "$ ls", runsInDeckhand: true })}
-      onClose={vi.fn()}
-    />,
+    <Card session={make({ message: "$ ls", agent: null })} onClose={vi.fn()} />,
   );
   expect(screen.getByText("$ ls")).toBeInTheDocument();
   expect(screen.queryByText("Terminal preview")).not.toBeInTheDocument();

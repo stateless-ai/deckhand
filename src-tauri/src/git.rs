@@ -13,8 +13,10 @@ const LIMIT: Duration = Duration::from_secs(10);
 /// How many changed files are shown by name.
 const NAMED_FILES: usize = 5;
 
+const LIST_CONFIG: [&str; 5] = ["config", "--list", "--show-scope", "--includes", "-z"];
+
 /// Point Git at another repo than the folder's own.
-const MISLEADING: [&str; 8] = [
+pub const MISLEADING: [&str; 8] = [
     "GIT_DIR",
     "GIT_WORK_TREE",
     "GIT_COMMON_DIR",
@@ -43,27 +45,46 @@ pub struct Folder {
     pub repo: Option<Repo>,
 }
 
+/// A Git command that asks nothing, downloads nothing and stays out of the way.
+fn quiet(git: &Path, folder: &Path, switched: &[(String, String)]) -> Command {
+    let mut command = Command::new(git);
+    command.arg("--no-pager").arg("-C").arg(folder);
+    for name in MISLEADING {
+        command.env_remove(name);
+    }
+    command
+        // Messages in English, and never a question.
+        .envs([("LC_ALL", "C"), ("GIT_TERMINAL_PROMPT", "0")])
+        // Never in the way of the agent's own Git commands.
+        .env("GIT_OPTIONAL_LOCKS", "0")
+        // Never downloads what is missing in a partial clone.
+        .env("GIT_NO_LAZY_FETCH", "1")
+        .env("GIT_CONFIG_COUNT", switched.len().to_string());
+    for (index, (key, value)) in switched.iter().enumerate() {
+        command.env(format!("GIT_CONFIG_KEY_{index}"), key);
+        command.env(format!("GIT_CONFIG_VALUE_{index}"), value);
+    }
+    command
+}
+
+/// The remotes of a repo that are on github.com, by name.
+pub fn remotes(git: &Path, folder: &Path) -> Result<Vec<(String, Repo)>, Failure> {
+    let mut command = quiet(git, folder, &[]);
+    command.args(LIST_CONFIG);
+    let answer = run(command, &[], LIMIT, Late::Stop)?;
+    let config = Config::read(&String::from_utf8_lossy(&answer.stdout));
+    let known = config.remotes().filter_map(|name| {
+        let address = config.get(&format!("remote.{name}.url"))?;
+        Some((name.to_owned(), repo_from(address)?))
+    });
+    Ok(known.collect())
+}
+
 /// None when the folder is gone or not in a repo.
 pub fn look(git: &Path, folder: &Path) -> Result<Option<Folder>, Failure> {
     let ask = |arguments: &[&str], switched: &[(String, String)]| {
-        let mut command = Command::new(git);
-        command.arg("--no-pager").arg("-C").arg(folder);
+        let mut command = quiet(git, folder, switched);
         command.args(arguments);
-        for name in MISLEADING {
-            command.env_remove(name);
-        }
-        command
-            // Messages in English, and never a question.
-            .envs([("LC_ALL", "C"), ("GIT_TERMINAL_PROMPT", "0")])
-            // Never in the way of the agent's own Git commands.
-            .env("GIT_OPTIONAL_LOCKS", "0")
-            // Never downloads what is missing in a partial clone.
-            .env("GIT_NO_LAZY_FETCH", "1")
-            .env("GIT_CONFIG_COUNT", switched.len().to_string());
-        for (index, (key, value)) in switched.iter().enumerate() {
-            command.env(format!("GIT_CONFIG_KEY_{index}"), key);
-            command.env(format!("GIT_CONFIG_VALUE_{index}"), value);
-        }
         let answer = run(command, &[], LIMIT, Late::Stop)?;
         let text = String::from_utf8_lossy(&answer.stdout).into_owned();
         if answer.code != Some(0) {
@@ -77,11 +98,7 @@ pub fn look(git: &Path, folder: &Path) -> Result<Option<Folder>, Failure> {
         Ok::<_, Failure>(Some(text))
     };
 
-    let Some(config) = ask(
-        &["config", "--list", "--show-scope", "--includes", "-z"],
-        &[],
-    )?
-    else {
+    let Some(config) = ask(&LIST_CONFIG, &[])? else {
         return Ok(None);
     };
     let config = Config::read(&config);

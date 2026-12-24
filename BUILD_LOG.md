@@ -150,3 +150,25 @@ Started 2026-12-24. Claude wrote what decides about alerts, everything that talk
 - The first test app was refused by macOS. It ran from a temporary folder and had only the signature the linker adds. Both matter.
 
 **Not tried yet:** a real alert and a click on one. Only the owner can click "Allow" when macOS asks.
+
+## Slice 9: start agents
+
+Started 2026-12-24. Claude wrote tmux, the terminal, everything that starts a process, the link between agents and cards, and the forms.
+
+**Qwen**
+
+| Task                                       | Result                                                                                |
+| ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| 15: skill calls for Codex                  | Lost the character after each skill and did not compile. Claude fixed it              |
+| 16: a repo name or address                 | One small mistake that did not compile, otherwise kept                                |
+| 17: branch name, and filling in a template | The branch name was right. The template never replaced anything, so Claude rewrote it |
+
+**What Claude got wrong**
+
+- It began with the layout of the cards before the plan was approved.
+- The first plan installed tmux when an agent was started. The owner wanted it in the setup.
+- The first layouts cut text in the middle of a line, and then were too tight.
+- Reading the tmux settings a second time failed, because tmux forgets an empty key table. A test with a real tmux found it.
+- One slow terminal could have held up typing in all others. Found while reading the code again, and tested since.
+- It allowed prompts of 100,000 characters. tmux refuses them above about 16,000.
+- While testing it copied a line of text over what the owner had on the clipboard.

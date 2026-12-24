@@ -183,7 +183,16 @@ mod tests {
     fn a_leftover_socket_is_replaced_and_one_in_use_is_not() {
         let path = socket("left");
         drop(bind(&path).expect("a socket"));
-        let _running = bind(&path).expect("the leftover is replaced");
+        // A program that another test starts at the same instant can inherit
+        // the socket, and holds it until it ends.
+        let began = Instant::now();
+        let _running = loop {
+            match bind(&path) {
+                Ok(listener) => break listener,
+                Err(error) => assert!(began.elapsed() < SOON, "not replaced: {error}"),
+            }
+            thread::sleep(Duration::from_millis(20));
+        };
         let second = bind(&path).expect_err("it is in use");
         assert_eq!(second.kind(), ErrorKind::AddrInUse);
     }

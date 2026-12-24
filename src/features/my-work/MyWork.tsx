@@ -103,10 +103,13 @@ export function MyWork({
   sessions,
   onClose,
   onGoToAgent,
+  onStarted,
 }: {
   sessions: readonly Session[];
   onClose: () => void;
   onGoToAgent: (id: string) => void;
+  /** An agent was started from here. */
+  onStarted: (agent: string) => void;
 }) {
   const mine = useWork("mine");
   const reviews = useWork("reviews");
@@ -132,6 +135,7 @@ export function MyWork({
                 onClose();
                 onGoToAgent(id);
               }}
+              onStarted={onStarted}
             />
           );
         })}

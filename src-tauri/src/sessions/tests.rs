@@ -18,6 +18,7 @@ fn event(at: Nanos, kind: EventKind) -> Event {
         turn: Some("t1".into()),
         process: Some(PROCESS),
         is_desktop: false,
+        started_as: None,
         agent: None,
         kind,
     }
@@ -962,4 +963,178 @@ fn a_goodbye_that_arrives_late_still_counts() {
     deck.notice_gone(6 * SECOND, |_| Some(false));
     deck.apply(&event(5, EventKind::SessionEnd));
     assert!(deck.cards().is_empty());
+}
+
+mod in_deckhand {
+    use super::*;
+    use crate::agents::id::AgentId;
+    use crate::agents::tmux::{Pane, PaneState};
+
+    const NESTED: Process = Process { pid: 9, started: 2 };
+
+    fn id() -> AgentId {
+        AgentId::read("abcd1234").expect("an id")
+    }
+
+    fn started(event: Event) -> Event {
+        let started_as = Some(id());
+        Event {
+            started_as,
+            ..event
+        }
+    }
+
+    fn pane(state: PaneState) -> Vec<Pane> {
+        vec![Pane {
+            id: id(),
+            tool: Tool::Claude,
+            folder: "/Users/me/project".into(),
+            created: 1,
+            state,
+        }]
+    }
+
+    fn running() -> Deck {
+        let mut deck = Deck::default();
+        let folder = "/Users/me/project".to_owned();
+        deck.add_agent(id(), Tool::Claude, folder, 0);
+        deck
+    }
+
+    fn begin(source: StartSource) -> EventKind {
+        EventKind::SessionStart(source)
+    }
+
+    #[test]
+    fn its_card_is_there_before_it_reports_and_stays_the_same() {
+        let mut deck = running();
+        let before = only(&deck);
+        assert_eq!(before.status, Status::Starting);
+        assert_eq!(before.title, "project");
+        // tmux may be asked before it knows the new one.
+        deck.update_agents(Vec::new());
+        assert_eq!(only(&deck), before);
+
+        deck.apply(&started(event(1, begin(StartSource::Startup))));
+        deck.apply(&started(event(2, EventKind::Prompt)));
+        let card = only(&deck);
+        assert_eq!(
+            (card.id.as_str(), card.status),
+            (before.id.as_str(), Status::Working)
+        );
+        assert_eq!(card.agent, before.agent);
+        assert_eq!(deck.card_of("s1"), card.id);
+        assert_eq!(deck.card_of("other"), "other");
+    }
+
+    #[test]
+    fn clearing_keeps_the_card() {
+        let mut deck = running();
+        deck.apply(&started(event(1, EventKind::Prompt)));
+        let before = only(&deck);
+        deck.apply(&started(event(2, EventKind::SessionEnd)));
+        assert_eq!(only(&deck).id, before.id);
+        let next = started(event(3, begin(StartSource::Clear)));
+        deck.apply(&in_session("s2", next));
+        let card = only(&deck);
+        assert_eq!((card.id, card.agent), (before.id, before.agent));
+    }
+
+    #[test]
+    fn a_resumed_conversation_shows_at_once_and_does_not_expire() {
+        let mut deck = running();
+        deck.apply(&started(event(1, begin(StartSource::Resume))));
+        assert!(only(&deck).agent.is_some());
+        deck.apply(&started(event(2, EventKind::Prompt)));
+        deck.apply(&started(event(3, stop("Done."))));
+        deck.tick(24 * 60 * MINUTE);
+        assert_eq!(only(&deck).status, Status::Finished);
+    }
+
+    #[test]
+    fn an_agent_inside_it_does_not_take_the_card() {
+        let mut deck = running();
+        deck.apply(&started(event(1, EventKind::Prompt)));
+        let nested = in_session("s2", started(event(2, EventKind::Prompt)));
+        deck.apply(&Event {
+            process: Some(NESTED),
+            ..nested
+        });
+        let cards = deck.cards();
+        assert_eq!(cards.len(), 2);
+        let owners: Vec<_> = cards.iter().filter(|card| card.agent.is_some()).collect();
+        assert_eq!(owners.len(), 1);
+        assert_eq!(owners[0].id, deck.card_of("s1"));
+    }
+
+    #[test]
+    fn it_is_found_again_after_a_restart() {
+        let mut deck = running();
+        deck.apply(&started(event(1, EventKind::Prompt)));
+        let id = only(&deck).id;
+        let mut deck = Deck::from_saved(deck.to_save());
+        // The agent goes on before tmux has answered.
+        deck.apply(&started(event(2, stop("Done."))));
+        assert_eq!(only(&deck).agent, None);
+        deck.update_agents(pane(PaneState::Running));
+        assert_eq!(only(&deck).id, id);
+        let nested = in_session("s2", started(event(3, EventKind::Prompt)));
+        deck.apply(&Event {
+            process: Some(NESTED),
+            ..nested
+        });
+        assert_eq!(deck.card_of("s2"), "s2");
+    }
+
+    #[test]
+    fn its_card_goes_when_it_ends_and_stays_when_it_fails() {
+        let mut deck = running();
+        deck.update_agents(pane(PaneState::Failed { code: Some(127) }));
+        let card = only(&deck);
+        assert_eq!(card.status, Status::Error);
+        assert_eq!(
+            card.reason.as_deref(),
+            Some("Ended with an error (code 127)")
+        );
+        assert!(card.agent.is_some_and(|agent| agent.has_ended));
+
+        let mut deck = running();
+        deck.update_agents(pane(PaneState::Running));
+        deck.apply(&started(event(1, EventKind::Prompt)));
+        deck.apply(&started(event(2, EventKind::SessionEnd)));
+        deck.update_agents(Vec::new());
+        assert!(deck.cards().is_empty());
+    }
+
+    #[test]
+    fn quitting_leaves_nothing_behind() {
+        let mut deck = running();
+        deck.apply(&started(event(1, EventKind::Prompt)));
+        deck.agent_quit(&id(), 5 * SECOND);
+        assert!(deck.cards().is_empty());
+        // What it reported on its way out.
+        deck.apply(&started(event(4, stop("Done."))));
+        assert!(deck.cards().is_empty());
+        assert!(!deck.has_agents());
+    }
+
+    #[test]
+    fn a_folder_is_busy_while_an_agent_is_open_in_it() {
+        let at = |cwd: &str| {
+            let cwd = cwd.to_owned();
+            after([Event {
+                cwd,
+                ..event(1, EventKind::Prompt)
+            }])
+        };
+        let folder = std::path::Path::new("/Users/me/project");
+        assert!(at("/Users/me/project").is_busy(folder));
+        assert!(at("/Users/me/project/src").is_busy(folder));
+        assert!(!at("/Users/me/project-two").is_busy(folder));
+        assert!(!at("/Users/me/project/.claude/worktrees/x").is_busy(folder));
+        assert!(running().is_busy(folder));
+        let mut closed = at("/Users/me/project");
+        closed.close("s1");
+        assert!(closed.is_busy(folder), "it still runs");
+    }
 }

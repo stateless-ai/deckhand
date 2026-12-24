@@ -7,6 +7,7 @@ import {
 } from "../../lib/my-work";
 import type { PullRequest } from "../../lib/session";
 import { PullRequestDetails } from "../deck/card/details";
+import { StartForm } from "../start/StartForm";
 import { troubleText } from "./trouble";
 
 const FRESH_MS = 2 * 60_000;
@@ -78,12 +79,15 @@ export function WorkRow({
   row,
   agentId,
   onGoToAgent,
+  onStarted,
 }: {
   row: WorkRowData;
   /** The card that already works on it. */
   agentId: string | null;
   onGoToAgent: (id: string) => void;
+  onStarted: (agent: string) => void;
 }): ReactNode {
+  const [isStarting, setStarting] = useState(false);
   const { branch } = row;
   const kind = row.kind ?? row.labels.join(", ");
   return (
@@ -106,9 +110,9 @@ export function WorkRow({
           {agentId === null ? (
             <button
               type="button"
-              aria-disabled="true"
-              title="Coming in a later version"
-              className={`${action} cursor-not-allowed text-ink-faint`}
+              aria-expanded={isStarting}
+              onClick={() => setStarting((open) => !open)}
+              className={`${action} text-ink`}
             >
               Start agent
             </button>
@@ -146,6 +150,13 @@ export function WorkRow({
           </>
         )}
       </div>
+      {isStarting && agentId === null && (
+        <StartForm
+          row={row}
+          onCancel={() => setStarting(false)}
+          onStarted={onStarted}
+        />
+      )}
     </li>
   );
 }

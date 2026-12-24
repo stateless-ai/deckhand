@@ -1,7 +1,11 @@
+import { useState } from "react";
+import { problemFrom, quitAgent } from "../../../lib/agents";
 import { formatWait } from "../../../lib/format";
 import type { Session } from "../../../lib/session";
 import { useNow } from "../../../lib/use-now";
+import { AgentBody } from "./AgentBody";
 import { Chips } from "./Chips";
+import { QuitQuestion } from "./QuitQuestion";
 import { StatusBadge } from "./StatusBadge";
 import { SubagentList } from "./SubagentList";
 
@@ -17,9 +21,16 @@ const tool: Record<Session["tool"], { label: string; color: string }> = {
 
 export function Card(props: {
   session: Session;
+  isExpanded?: boolean;
+  onExpand?: (isExpanded: boolean) => void;
+  /** The keyboard should go back from the terminal to the card. */
+  onLeaveTerminal?: () => void;
   onClose: (id: string) => void;
 }) {
-  const { session, onClose } = props;
+  const { session, onClose, isExpanded = false, onExpand } = props;
+  const { onLeaveTerminal = () => {} } = props;
+  const [quitting, setQuitting] = useState<"no" | "asked" | "yes">("no");
+  const [problem, setProblem] = useState<string | null>(null);
   const {
     id,
     tool: toolName,
@@ -31,6 +42,7 @@ export function Card(props: {
     reason,
     needsYouSince,
     message,
+    agent,
     subagents,
     pullRequest,
     issue,
@@ -51,6 +63,23 @@ export function Card(props: {
         ? "text-error"
         : "text-ink-soft";
 
+  function quit(agentId: string) {
+    if (quitting === "yes") return;
+    setQuitting("yes");
+    setProblem(null);
+    // The card leaves by itself when the agent has quit.
+    quitAgent(agentId).catch((error: unknown) => {
+      setProblem(problemFrom(error));
+      setQuitting("no");
+    });
+  }
+
+  function close() {
+    if (agent === null) onClose(id);
+    else if (agent.hasEnded) quit(agent.id);
+    else setQuitting((now) => (now === "no" ? "asked" : now));
+  }
+
   return (
     <article
       aria-label={title}
@@ -69,10 +98,24 @@ export function Card(props: {
         )}
         <span className="ml-auto flex shrink-0 items-center gap-2">
           <StatusBadge status={status} needsYouSince={needsYouSince} />
+          {agent !== null && onExpand && (
+            <button
+              type="button"
+              aria-expanded={isExpanded}
+              onClick={() => onExpand(!isExpanded)}
+              className="rounded-card text-small text-ink-soft"
+            >
+              {isExpanded ? "Shrink" : "Expand"}
+            </button>
+          )}
           <button
             type="button"
-            aria-label={`Remove card: ${title}`}
-            onClick={() => onClose(id)}
+            aria-label={
+              agent === null || agent.hasEnded
+                ? `Remove card: ${title}`
+                : `Quit agent: ${title}`
+            }
+            onClick={close}
             className="rounded-card text-body text-ink-soft"
           >
             ×
@@ -80,36 +123,74 @@ export function Card(props: {
         </span>
       </div>
 
-      <h2 className="mt-2 truncate font-semibold text-title" title={path}>
-        {title}
-      </h2>
-      <div className="truncate text-small text-ink-soft">{folder}</div>
+      {agent !== null ? (
+        <AgentBody
+          agent={agent.id}
+          title={title}
+          path={path}
+          folder={folder}
+          reason={reason}
+          reasonColor={reasonColor}
+          problem={problem}
+          question={
+            quitting !== "no" &&
+            !agent.hasEnded && (
+              <QuitQuestion
+                title={title}
+                isQuitting={quitting === "yes"}
+                onQuit={() => quit(agent.id)}
+                onCancel={() => setQuitting("no")}
+              />
+            )
+          }
+          onLeaveTerminal={onLeaveTerminal}
+        />
+      ) : (
+        <>
+          <h2
+            className="mt-2 shrink-0 truncate font-semibold text-title"
+            title={path}
+          >
+            {title}
+          </h2>
+          <div className="shrink-0 truncate text-small text-ink-soft">
+            {folder}
+          </div>
 
-      {reason !== null && (
-        <p className={`mt-1 truncate text-body ${reasonColor}`}>{reason}</p>
+          {reason !== null && (
+            <p className={`mt-1 shrink-0 truncate text-body ${reasonColor}`}>
+              {reason}
+            </p>
+          )}
+
+          <div
+            className={`mt-2 min-h-0 flex-1 overflow-hidden ${dimmed ? "opacity-75" : ""}`}
+          >
+            {message !== null ? (
+              <div
+                dir="auto"
+                className={`${clamp} max-h-[round(down,100%,1lh)] break-words text-body`}
+              >
+                {message}
+              </div>
+            ) : (
+              <div className="text-body text-ink-soft">
+                {status === "starting"
+                  ? "Nothing asked yet"
+                  : "No messages yet"}
+              </div>
+            )}
+          </div>
+
+          {subagents.length > 0 && (
+            <div className="mt-2 max-h-1/2 shrink-0 overflow-y-auto">
+              <SubagentList subagents={subagents} />
+            </div>
+          )}
+        </>
       )}
 
-      <div
-        className={`mt-2 min-h-0 flex-1 overflow-hidden ${dimmed ? "opacity-75" : ""}`}
-      >
-        {message !== null ? (
-          <div dir="auto" className={`${clamp} break-words text-body`}>
-            {message}
-          </div>
-        ) : (
-          <div className="text-body text-ink-soft">
-            {status === "starting" ? "Nothing asked yet" : "No messages yet"}
-          </div>
-        )}
-      </div>
-
-      {subagents.length > 0 && (
-        <div className="mt-2 max-h-1/2 shrink-0 overflow-y-auto">
-          <SubagentList subagents={subagents} />
-        </div>
-      )}
-
-      <div className="mt-2 flex min-w-0 items-center gap-2">
+      <div className="mt-2 flex min-w-0 shrink-0 items-center gap-2">
         <Chips
           pullRequest={pullRequest}
           branch={branch}

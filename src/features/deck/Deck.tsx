@@ -7,28 +7,18 @@ import {
   useState,
 } from "react";
 import { DetailsContext } from "../../components/HoverLink";
+import { cardOf } from "../../lib/agents";
 import type { Session } from "../../lib/session";
 import { MyWork } from "../my-work/MyWork";
+import { StartPanel } from "../start/StartPanel";
 import { Card } from "./card/Card";
+import { gridStyle, useCardGrid } from "./card-grid";
 import { EmptyState } from "./EmptyState";
-import { type ColumnCount, Header } from "./Header";
+import { type ColumnCount, Header, type Panel } from "./Header";
 import { isArrowKey, nextIndex } from "./navigation";
 import { useDeckOrder } from "./use-deck-order";
 import { usePointerHold } from "./use-pointer-hold";
 import { useSlide } from "./use-slide";
-
-// The chosen number is the most that is shown. Narrow windows get fewer. Four
-// must fit the size the window opens at, or the switch looks broken.
-const columnClasses: Record<ColumnCount, string> = {
-  2: "grid-cols-1 min-[600px]:grid-cols-2",
-  3: "grid-cols-1 min-[600px]:grid-cols-2 min-[860px]:grid-cols-3",
-  4: "grid-cols-1 min-[600px]:grid-cols-2 min-[860px]:grid-cols-3 min-[1120px]:grid-cols-4",
-};
-
-function shownColumns(list: HTMLElement): number {
-  const tracks = getComputedStyle(list).gridTemplateColumns;
-  return Math.max(1, tracks.split(" ").filter(Boolean).length);
-}
 
 export function Deck({
   sessions,
@@ -48,10 +38,11 @@ export function Deck({
   onTryDemo: () => void;
   onLeaveDemo: () => void;
 }) {
-  const [columns, setColumns] = useState<ColumnCount>(3);
+  const [mostColumns, setMostColumns] = useState<ColumnCount>(4);
   const pointer = usePointerHold();
   const [focusInside, setFocusInside] = useState(false);
   const [current, setCurrent] = useState<string | null>(null);
+  const room = useRef<HTMLElement>(null);
   const list = useRef<HTMLUListElement>(null);
 
   // Open details point at a card, so that card must not move away.
@@ -65,28 +56,38 @@ export function Deck({
     sessions,
     pointer.held || focusInside || openDetails > 0,
   );
+  const grid = useCardGrid(room, cards.length, mostColumns);
   useSlide(list, cards.map(({ id }) => id).join("\n"));
 
-  const [isWorkOpen, setWorkOpen] = useState(false);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const startButton = useRef<HTMLButtonElement>(null);
   const workButton = useRef<HTMLButtonElement>(null);
-  const workPanel = useRef<HTMLDivElement>(null);
+  const openPanel = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  /** The card of an agent that was just started. */
+  const [started, setStarted] = useState<string | null>(null);
+
+  const closePanel = useCallback(() => {
+    setPanel(null);
+    const button = panel === "start" ? startButton : workButton;
+    button.current?.focus();
+  }, [panel]);
 
   useEffect(() => {
-    if (!isWorkOpen) return;
-    workPanel.current?.focus();
+    if (panel === null) return;
+    openPanel.current?.focus();
     const onPointerDown = ({ target }: PointerEvent) => {
       if (!(target instanceof Element)) return;
       const isInside =
-        workPanel.current?.contains(target) ||
+        openPanel.current?.contains(target) ||
+        startButton.current?.contains(target) ||
         workButton.current?.contains(target) ||
         // Details open outside the panel, although they belong to it.
         target.closest("[role=tooltip]");
-      if (!isInside) setWorkOpen(false);
+      if (!isInside) setPanel(null);
     };
     const onKeyDown = ({ key }: globalThis.KeyboardEvent) => {
-      if (key !== "Escape") return;
-      setWorkOpen(false);
-      workButton.current?.focus();
+      if (key === "Escape") closePanel();
     };
     window.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
@@ -94,26 +95,58 @@ export function Deck({
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [isWorkOpen]);
+  }, [panel, closePanel]);
 
-  function closeWork() {
-    setWorkOpen(false);
-    workButton.current?.focus();
+  useEffect(() => {
+    if (isDemo) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      const { key, target, metaKey, ctrlKey, altKey } = event;
+      if (key.toLowerCase() !== "n" || metaKey || ctrlKey || altKey) return;
+      // Letters typed into a field or a terminal belong there.
+      const isTyping =
+        target instanceof Element && target.closest("input, textarea");
+      if (isTyping) return;
+      event.preventDefault();
+      setPanel("start");
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isDemo]);
+
+  function goToStarted(agent: string) {
+    setPanel(null);
+    setStarted(cardOf(agent));
   }
 
-  function goToCard(id: string) {
+  function findCard(id: string): HTMLElement | null {
     const card = list.current?.querySelector(`[data-id="${CSS.escape(id)}"]`);
-    if (!(card instanceof HTMLElement)) return;
+    return card instanceof HTMLElement ? card : null;
+  }
+
+  // The card can arrive a moment after the agent has started.
+  useEffect(() => {
+    if (started === null) return;
+    const card = findCard(started);
+    if (!card) return;
     card.scrollIntoView({ block: "nearest" });
-    card.focus({ preventScroll: true });
+    card.querySelector("textarea")?.focus({ preventScroll: true });
+    setStarted(null);
+  });
+
+  function goToCard(id: string) {
+    const card = findCard(id);
+    card?.scrollIntoView({ block: "nearest" });
+    card?.focus({ preventScroll: true });
   }
 
   useEffect(() => {
     if (wanted === null || isDemo) return;
-    setWorkOpen(false);
+    setPanel(null);
     goToCard(wanted);
     onShown?.();
   });
+
+  const isLarge = ({ id, agent }: Session) => id === expanded && agent !== null;
 
   // Exactly one card is in the Tab order. Arrow keys move between them.
   const currentIndex = Math.max(
@@ -126,12 +159,7 @@ export function Deck({
     if (event.target !== event.currentTarget || !isArrowKey(event.key)) return;
     event.preventDefault();
     if (!list.current) return;
-    const next = nextIndex(
-      event.key,
-      index,
-      cards.length,
-      shownColumns(list.current),
-    );
+    const next = nextIndex(event.key, index, cards.length, grid.columns);
     const card = list.current.children[next];
     if (card instanceof HTMLElement) card.focus();
   }
@@ -157,31 +185,38 @@ export function Deck({
         sessions={sessions}
         isDemo={isDemo}
         onLeaveDemo={onLeaveDemo}
-        columns={columns}
-        onColumnsChange={setColumns}
-        isWorkOpen={isWorkOpen}
-        onToggleWork={() => setWorkOpen((open) => !open)}
+        columns={mostColumns}
+        onColumnsChange={setMostColumns}
+        panel={panel}
+        onToggle={(next) => setPanel((open) => (open === next ? null : next))}
+        startButton={startButton}
         workButton={workButton}
       />
-      {isWorkOpen && !isDemo && (
+      {panel !== null && !isDemo && (
         // Takes no room, so the cards behind it stay where they are.
         <div className="relative z-5 h-0">
           <div
-            ref={workPanel}
+            ref={openPanel}
             tabIndex={-1}
             className="absolute top-1 right-(--deck-gap) flex max-h-[calc(100vh-5rem)] max-w-[calc(100vw-1rem)] outline-none"
           >
-            <MyWork
-              sessions={sessions}
-              onClose={closeWork}
-              onGoToAgent={goToCard}
-            />
+            {panel === "work" ? (
+              <MyWork
+                sessions={sessions}
+                onClose={closePanel}
+                onGoToAgent={goToCard}
+                onStarted={goToStarted}
+              />
+            ) : (
+              <StartPanel onClose={closePanel} onStarted={goToStarted} />
+            )}
           </div>
         </div>
       )}
       {/* These sit on main, not the list, because the list goes away when the
           last card closes and would never report that the pointer left. */}
       <main
+        ref={room}
         className="min-h-0 flex-1 overflow-y-auto p-(--deck-gap)"
         onPointerMove={pointer.hold}
         onPointerLeave={pointer.release}
@@ -193,12 +228,17 @@ export function Deck({
       >
         <DetailsContext value={countDetails}>
           {cards.length === 0 ? (
-            <EmptyState onTryDemo={onTryDemo} />
+            <EmptyState
+              onTryDemo={onTryDemo}
+              onStart={() => setPanel("start")}
+            />
           ) : (
             <ul
               ref={list}
               aria-label="Sessions"
-              className={`grid auto-rows-(--card-height) gap-(--deck-gap) ${columnClasses[columns]}`}
+              // All cards are the same size and fill the window together.
+              className="grid gap-(--deck-gap)"
+              style={gridStyle(grid)}
             >
               {cards.map((session, index) => (
                 <li
@@ -209,7 +249,23 @@ export function Deck({
                   onFocus={() => setCurrent(session.id)}
                   onKeyDown={(event) => onKeyDown(event, index)}
                 >
-                  <Card session={session} onClose={(id) => close(id, index)} />
+                  <div
+                    className={
+                      isLarge(session)
+                        ? "fixed inset-4 z-20 rounded-session shadow-xl"
+                        : "h-full"
+                    }
+                  >
+                    <Card
+                      session={session}
+                      isExpanded={isLarge(session)}
+                      onExpand={(large) =>
+                        setExpanded(large ? session.id : null)
+                      }
+                      onLeaveTerminal={() => goToCard(session.id)}
+                      onClose={(id) => close(id, index)}
+                    />
+                  </div>
                 </li>
               ))}
             </ul>

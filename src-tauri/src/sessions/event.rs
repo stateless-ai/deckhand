@@ -2,6 +2,8 @@
 
 pub use deckhand_protocol::{Call, Process, Tool};
 
+use crate::agents::id::AgentId;
+
 /// Nanoseconds since the epoch.
 pub type Nanos = u64;
 
@@ -81,6 +83,8 @@ pub struct Event {
     pub process: Option<Process>,
     /// Runs in the Claude desktop app.
     pub is_desktop: bool,
+    /// The agent Deckhand started, if it is this one or runs inside it.
+    pub started_as: Option<AgentId>,
     pub agent: Option<Agent>,
     pub kind: EventKind,
 }

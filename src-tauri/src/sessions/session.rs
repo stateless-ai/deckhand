@@ -5,7 +5,12 @@ use std::borrow::Cow;
 use serde::{Deserialize, Serialize};
 
 use super::card::{Card, Details, Status, SubagentRow, millis};
+use crate::agents::id::AgentId;
+
 use super::event::{Call, Event, Nanos, Process, Tool};
+
+/// Where Claude Code puts its worktrees, inside the project.
+pub const WORKTREES: &str = "/.claude/worktrees/";
 
 /// Where the session's main turn stands. What blocks it is kept separately.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -112,6 +117,9 @@ pub struct Session {
     /// Since when it has worked without the user: their last prompt or answer.
     #[serde(default)]
     pub alone_since: Option<Nanos>,
+    /// The agent Deckhand started, whose terminal belongs on this card.
+    #[serde(default)]
+    pub agent: Option<AgentId>,
     /// Set after a restart, while nobody knows whether this is still true.
     pub reconnecting: Option<Reconnecting>,
 }
@@ -120,6 +128,14 @@ pub struct Session {
 pub struct Reconnecting {
     /// When to forget the session. None while its process is known to run.
     pub until: Option<Nanos>,
+}
+
+/// The project's folder, without the path to it.
+pub fn folder_name(path: &str) -> &str {
+    // A worktree made by Claude Code is named after its task, not the project.
+    let project = path.split(WORKTREES).next();
+    let folder = project.and_then(|path| path.rsplit('/').find(|part| !part.is_empty()));
+    folder.unwrap_or(path)
 }
 
 impl Session {
@@ -145,6 +161,7 @@ impl Session {
             hidden: None,
             is_desktop: event.is_desktop,
             alone_since: Some(event.at),
+            agent: None,
             reconnecting: None,
         }
     }
@@ -212,12 +229,8 @@ impl Session {
         }
     }
 
-    /// The project's folder, without the path to it.
     pub fn folder(&self) -> &str {
-        // A worktree made by Claude Code is named after its task, not the project.
-        let project = self.cwd.split("/.claude/worktrees/").next();
-        let folder = project.and_then(|path| path.rsplit('/').find(|part| !part.is_empty()));
-        folder.unwrap_or(&self.cwd)
+        folder_name(&self.cwd)
     }
 
     /// The card as the window shows it, or None while it is hidden.
@@ -239,8 +252,7 @@ impl Session {
             reason: self.reason(),
             needs_you_since: self.needs_you_since().map(millis),
             message: self.message.clone(),
-            // Agents started by Deckhand arrive in slice 9.
-            runs_in_deckhand: false,
+            agent: None,
             subagents: self.subagents.iter().map(|sub| self.row(sub)).collect(),
             pull_request: details.pull_request.clone(),
             issue: details.issue.clone(),
