@@ -70,7 +70,8 @@ No new dependencies. `serde_json` gets its option for keeping the order of keys.
 - A second start wrote nothing, and a broken file stayed as it was
 - Test copies are debug builds, and any copy with `DECKHAND_SOCKET` set. They change settings only in a folder named in `DECKHAND_CLAUDE_FOLDER`. Starting with `--demo` changes none either
 - The finished app was opened on the owner's Mac and connected itself. The other settings and their order stayed, and the backup matched. All six events of a real terminal session reached the app. The owner chose not to test this slice, so Claude did this check instead
-- Not looked at: the cards in the window, and a session started from the Claude desktop app's own window
+- In the app's window, a terminal session that was open before the app had its card, with the right status
+- Not tried: a session started from the Claude desktop app's own window
 
 Known limits:
 

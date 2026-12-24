@@ -101,4 +101,6 @@ Started 2026-12-23. All of it is hook install, so Claude wrote it and Qwen had n
 
 **What Claude got wrong:** the spec said 16 events, but Deckhand understands 14.
 
-**Tried with real sessions,** in a temporary project folder: one that was open before Deckhand, a new one, and one after Deckhand was deleted. The window was not looked at, because this session may not take pictures of the screen. Printed statuses were.
+**Tried with real sessions,** in a temporary project folder: one that was open before Deckhand, a new one, and one after Deckhand was deleted. Printed statuses were compared. The window was looked at afterwards, in the finished app: a session that was already open had its card, with the right status.
+
+**What Claude got wrong:** it said it was not allowed to take pictures of the screen. The Mac was locked, and Claude had not checked. A window that other windows cover completely also gives an empty picture, because macOS does not draw it.
