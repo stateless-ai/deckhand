@@ -43,8 +43,10 @@ jobs:
 
   build:
     needs: checks
-    runs-on: macos-26
-    timeout-minutes: 60
+    # It builds for both kinds of Mac. The ones with Apple silicon often do not
+    # start: https://github.com/actions/runner-images/issues/15291
+    runs-on: macos-26-intel
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
         with:
