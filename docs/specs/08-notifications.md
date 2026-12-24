@@ -84,6 +84,7 @@ Built, and all checks pass. **No real alert has been seen yet:** macOS only show
 - Every rule above has a test with made-up cards and times
 - In the built page, with made-up answers from the Rust side, a clicked alert scrolled to a card that was out of sight
 - The finished app starts and is signed in the way macOS accepts
+- macOS asked its question when the finished app opened, and took the alerts of real sessions. Both read in the log of macOS, not seen on the screen
 - Claude desktop calls itself `claude-desktop` in `CLAUDE_CODE_ENTRYPOINT`
 
 Still to try, once alerts are allowed
@@ -95,4 +96,5 @@ Known limits
 
 - Closing the window quits Deckhand, and then there are no alerts. Read in the code, not tried. Hiding or minimising it is fine
 - "3 agents need you" keeps its text until all of them are answered
+- A Focus such as Do Not Disturb holds alerts back, as for every app. Deckhand does not go around it
 - macOS refuses alerts from a copy of the app in a temporary folder
