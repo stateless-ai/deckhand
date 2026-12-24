@@ -53,11 +53,18 @@ Codex sessions get the same cards as Claude Code: they show up by themselves, wi
 
 These need the owner's "Trust all" first, because only then do the real hooks run.
 
-- Whether the desktop app runs these hooks, and whether it asks for its own OK
 - Codex can run its sessions in a shared background program. Then the hook does not say which terminal it is. Plan: find the `codex` in a terminal in the same folder. When that is not clear, the card names the folder and brings nothing forward on a guess
 - The Codex extension in VS Code, which is not installed here
 
 What cannot be reached is written in `docs/codex-gaps.md`.
+
+## Found out on 2026-12-24, with the real app (26.1218)
+
+- The desktop app runs these hooks, once they were trusted in a terminal. No question about them was found in the app itself. Its engine lists untrusted hooks and leaves them out
+- `codex://threads/<id>` opens that session. `codex://threads/new` with `mode=codex`, `path` and `prompt` opens a new one with the folder and the prompt filled in. It was opened without the mode while the app was closed, and nobody saw a prompt filled in then
+- Two sessions in the app, in one process, keep a card each
+- The owner wants the OK for the hooks to be a step of the setup. That is the next pull request
+- Not seen yet: a permission request in the app
 
 ## Not in this slice
 

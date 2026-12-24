@@ -75,7 +75,8 @@ pub fn session_link(id: &str) -> Result<String, String> {
 
 /// Opens a new session with the prompt filled in. The user sends it.
 pub fn new_link(folder: &str, prompt: &str) -> Result<String, String> {
-    let mut with = vec![("path", folder)];
+    // Without the mode it can become a chat that belongs to no folder.
+    let mut with = vec![("mode", "codex"), ("path", folder)];
     if !prompt.trim().is_empty() {
         with.push(("prompt", prompt));
     }
@@ -135,7 +136,11 @@ mod tests {
         let made = new_link("/code/a b", "Fix it & go").expect("a link");
         let url = Url::parse(&made).expect("a link");
         let with: Vec<_> = url.query_pairs().into_owned().collect();
-        let expected = [("path", "/code/a b"), ("prompt", "Fix it & go")];
+        let expected = [
+            ("mode", "codex"),
+            ("path", "/code/a b"),
+            ("prompt", "Fix it & go"),
+        ];
         assert_eq!(
             with,
             expected.map(|(name, value)| (name.to_owned(), value.to_owned()))
