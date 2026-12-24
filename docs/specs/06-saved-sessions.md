@@ -80,11 +80,8 @@ One new dependency, already in the original spec: `rusqlite`, with SQLite built 
 - A killed session was noticed after 4 seconds. Closing a terminal window counts as quitting normally, so the card goes at once
 - Every recording gives the same cards with a restart at any point in it
 - The desktop app kept the processes of its sessions for hours, so the rule for "Ended unexpectedly" did not have to change
-- Checked through the saved statuses, not in the window. The Mac was locked, and a locked Mac gives no pictures
+- In the window, after a restart: a working card, a finished one, and one that says "Ended unexpectedly", all as they should be
 
-Still to do, once the Mac is unlocked:
-
-- Look at the window after a restart
-- A session from the Claude desktop app's own window
+Still to do: a session from the Claude desktop app's own window. It needs the owner to allow control of that app.
 
 Known limit: events are caught up only from sessions that use the reporter of this version. Deckhand replaces the old one when it starts.
