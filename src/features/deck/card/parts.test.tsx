@@ -152,8 +152,11 @@ it("shows pull request details on hover, and closes them on Escape", async () =>
   ]) {
     expect(details).toHaveTextContent(text);
   }
-  fireEvent.keyDown(window, { key: "Escape" });
-  expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  // It listens for keys a moment after it shows.
+  await waitFor(() => {
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
 });
 
 it("stays open while the pointer is on the details", async () => {
