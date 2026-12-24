@@ -89,3 +89,21 @@ No new dependencies.
 - A repo with a pull request, one without, and being signed out all show the right thing
 - Left-out orgs never appear, and bot reviews never count as approvals
 - Every case above passes, and what could not be tried is written down
+
+## Result, 2026-12-23
+
+- In the window: a card on a branch with a pull request, one on `main` of the same repo without one, a folder that is not a repo, and a branch with unsaved work and its details. Signed out, the cards keep branch and reminder, and My work says so once, with `gh auth login`
+- My work with the real account: rows and counts match GitHub, each list arrives by itself, a pull request's details load on hover, and "Go to agent" closes the panel and scrolls to a card that was partly out of sight
+- Most of this was seen in a copy of the app with made-up sessions and real Git repos. That copy ignored clicks from outside its window, for the reason below. The finished app showed this repo's card with its pull request, and the panel opening
+- The panel that closed by itself was not a mistake in Deckhand. The tool that Claude clicks with sends a second click, about 0.4 seconds later, to a point outside the window. The panel closes on a click elsewhere, as it should. With those clicks ignored it stayed open, and a real click was not followed by a second one. Nothing was changed
+- Without the window: real answers for a public pull request, and counts of My work with an owner left out, and offline
+
+Not seen in the window: an issue's link and details, because the account has no issues, a click that opens the browser, and the messages for a missing `gh`, no network and the limit. Tests cover those.
+
+Known limits
+
+- After "Go to agent", nothing marks the card it went to. With several cards in view one has to look for it
+- My work shows the first 100 of each list
+- SSH host aliases such as `git@work:owner/repo` are not recognised as GitHub
+- A sign-in that exists only as `GH_TOKEN` in the shell's settings is not seen by an app opened from Finder
+- macOS may ask once whether Deckhand may read a folder such as Documents, when a session runs there
