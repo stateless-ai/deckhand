@@ -64,4 +64,5 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 
 ## Open
 
-- Whether Codex gets installed for testing. Needed by slice 4.
+- Whether and when Codex gets installed for testing.
+- A session started from the Claude desktop app's own window has not been tried yet, above all its permission prompts. Left open when slice 3 was merged.
