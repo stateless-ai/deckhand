@@ -45,6 +45,7 @@ it("has the terminal first, and no list of what is installed", async () => {
     "Repo folders",
     "GitHub orgs",
     "Prompts",
+    "Files",
     "Look",
   ]);
   expect(core.of("get_tools")).toHaveLength(0);
@@ -95,6 +96,27 @@ it("adds and removes orgs, or says why not", async () => {
   await add("a b");
   expect(screen.getByText("This can only have names")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Remove a b" })).toBeNull();
+});
+
+it("saves the app that opens files, or says why not", async () => {
+  const core = await open();
+  await screen.findByRole("option", { name: "Two" });
+  const select = screen.getByRole("combobox", { name: "Open files with" });
+  await act(async () =>
+    fireEvent.change(select, { target: { value: "b.two" } }),
+  );
+  core.edit({ openFilesWith: "b.two" });
+  await vi.waitFor(() => expect(select).toHaveDisplayValue("Two"));
+  await act(async () => fireEvent.change(select, { target: { value: "" } }));
+  expect(core.of("change_setting")).toEqual([
+    { key: "openFilesWith", value: "b.two" },
+    { key: "openFilesWith", value: null },
+  ]);
+  core.refuse("change_setting", "The disk is full");
+  await act(async () =>
+    fireEvent.change(select, { target: { value: "a.one" } }),
+  );
+  expect(screen.getByText("The disk is full")).toBeInTheDocument();
 });
 
 it("goes back when a choice was not saved", async () => {

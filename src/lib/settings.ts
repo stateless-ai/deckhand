@@ -24,6 +24,8 @@ const settingsSchema = z.object({
   pullRequestPrompt: z.string(),
   terminal: z.enum(["ghostty", "terminal", "iterm", "custom"]).nullable(),
   terminalCommand: z.string().nullable(),
+  /** The app that opens files, as macOS names it. Null is the Mac's choice. */
+  openFilesWith: z.string().nullable(),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
@@ -100,6 +102,18 @@ export async function loadTools(): Promise<InstalledTool[]> {
 
 export async function openSettings(): Promise<void> {
   await invoke("open_settings");
+}
+
+const fileAppSchema = z.object({
+  /** How macOS names it, such as com.example.editor. */
+  id: z.string(),
+  name: z.string(),
+});
+export type FileApp = z.infer<typeof fileAppSchema>;
+
+/** The apps on this Mac that can open the settings file. */
+export async function loadFileApps(): Promise<FileApp[]> {
+  return z.array(fileAppSchema).parse(await invoke("get_file_apps"));
 }
 
 export async function openSettingsFile(): Promise<void> {

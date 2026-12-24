@@ -52,6 +52,7 @@ commands.allow = [
 identifier = "settings"
 description = "What only the Settings window can do"
 commands.allow = [
+  "get_file_apps",
   "open_settings_file",
   "show_setup",
 ]

@@ -15,6 +15,7 @@ use serde_json::{Map, Value};
 use crate::connect::file;
 use crate::connect::problem::Problem;
 use crate::git::is_name;
+use crate::places::apps::is_app_id;
 use crate::places::custom;
 use crate::places::terminals::Choice;
 
@@ -49,6 +50,8 @@ pub struct Settings {
     pub terminal: Option<Choice>,
     /// For `custom`: any program, with `{command}` where the agent goes.
     pub terminal_command: Option<String>,
+    /// The app that opens files, as macOS names it. None is the Mac's choice.
+    pub open_files_with: Option<String>,
     /// False while the first steps are not finished. Missing in files from
     /// before there were any.
     pub setup_done: Option<bool>,
@@ -66,6 +69,7 @@ impl Default for Settings {
             pull_request_prompt: "Continue the work on this pull request: {url}".to_owned(),
             terminal: None,
             terminal_command: None,
+            open_files_with: None,
             setup_done: None,
         }
     }
@@ -129,6 +133,14 @@ fn check(settings: &Settings) -> Result<(), Mistake> {
     if settings.github_orgs.iter().any(|org| !is_name(org)) {
         let why = "can only have names as GitHub writes them, such as some-org";
         return Err(("githubOrgs", why.into()));
+    }
+    if settings
+        .open_files_with
+        .as_deref()
+        .is_some_and(|id| !is_app_id(id))
+    {
+        let why = "has to be an app as macOS names it, such as com.apple.TextEdit";
+        return Err(("openFilesWith", why.into()));
     }
     if settings.agents.is_empty() {
         return Err(("agents", "needs at least one".into()));
@@ -391,6 +403,7 @@ mod tests {
         for (key, value, why) in [
             ("columns", 9.into(), "This has to be 2, 3 or 4"),
             ("githubOrgs", vec!["a b"].into(), "This can only have names"),
+            ("openFilesWith", "-a x".into(), "This has to be an app"),
             ("agents", Value::Array(vec![]), "This needs at least one"),
             ("agents", vec!["cursor"].into(), "cannot be used"),
             ("columns", "x".into(), "cannot be used"),

@@ -11,6 +11,7 @@ export function settings(over: Partial<Settings> = {}): Settings {
     pullRequestPrompt: "Continue {url}",
     terminal: null,
     terminalCommand: null,
+    openFilesWith: null,
     ...over,
   };
 }
@@ -51,6 +52,11 @@ export function fakeSettings(over: Partial<Settings> = {}) {
         return [
           { id: "ghostty", name: "Ghostty" },
           { id: "terminal", name: "Terminal" },
+        ];
+      case "get_file_apps":
+        return [
+          { id: "a.one", name: "One" },
+          { id: "b.two", name: "Two" },
         ];
       case "get_tools":
         return [

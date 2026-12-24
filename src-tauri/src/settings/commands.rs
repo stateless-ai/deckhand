@@ -20,7 +20,7 @@ use crate::details::is_own_page;
 use crate::github::my_work;
 use crate::live::facts::{Facts, settings};
 use crate::live::{LiveDeck, change};
-use crate::places::apps::open_text;
+use crate::places::apps::{self, FileApp};
 use crate::tools::check::{self, Installed};
 
 pub const LABEL: &str = "settings";
@@ -29,13 +29,14 @@ pub const LABEL: &str = "settings";
 const LOOK: Duration = Duration::from_millis(500);
 
 /// The settings that the window may change.
-const KEYS: [&str; 8] = [
+const KEYS: [&str; 9] = [
     "theme",
     "columns",
     "agents",
     "githubOrgs",
     "issuePrompt",
     "pullRequestPrompt",
+    "openFilesWith",
     "terminal",
     "terminalCommand",
 ];
@@ -217,9 +218,17 @@ pub fn get_tools(app: AppHandle) -> Vec<Installed> {
     check::list(&tools, &versions, account)
 }
 
+/// The apps that can open the settings file.
 #[tauri::command(async)]
-pub fn open_settings_file() -> Result<(), String> {
-    open_text(&super::file(&folder()?)?)
+pub fn get_file_apps() -> Result<Vec<FileApp>, String> {
+    Ok(apps::that_open(&super::file(&folder()?)?))
+}
+
+#[tauri::command(async)]
+pub fn open_settings_file(app: AppHandle) -> Result<(), String> {
+    // A file with a mistake has to open too, or it could not be corrected.
+    let editor = settings(&app).unwrap_or_default().open_files_with;
+    apps::open_file(&super::file(&folder()?)?, editor.as_deref())
 }
 
 /// Shows the first steps again.
