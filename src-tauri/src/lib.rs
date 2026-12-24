@@ -33,6 +33,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(live::LiveDeck::default())
+        .manage(ingest::shared::CodexTerminals::default())
         .manage(terminal::Terminals::default())
         .manage(details::Details::default())
         .manage(settings::commands::Watch::default())

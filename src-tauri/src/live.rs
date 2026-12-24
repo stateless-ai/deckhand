@@ -20,6 +20,7 @@ use crate::agents::Agents;
 use crate::alerts::{Alerts, mac};
 use crate::connect;
 use crate::demo::script::script;
+use crate::ingest::shared::CodexTerminals;
 use crate::ingest::{codex, listener, mapping};
 use crate::places::{apps, host};
 use crate::sessions::card::Card;
@@ -272,7 +273,7 @@ pub fn follow_sessions(app: &AppHandle) -> bool {
             };
             if codex::may_have_failed(&message) {
                 watch_failure(&app, message);
-            } else if let Some(event) = mapping::event_from(message) {
+            } else if let Some(event) = placed(&app, message) {
                 take(&app, &event);
                 watcher.unpark();
             }
@@ -282,8 +283,12 @@ pub fn follow_sessions(app: &AppHandle) -> bool {
 }
 
 /// None when it does not matter for any card.
-fn event_of(message: Message) -> Option<Event> {
-    mapping::event_from(codex::complete(message)?)
+fn event_of(app: &AppHandle, message: Message) -> Option<Event> {
+    placed(app, codex::complete(message)?)
+}
+
+fn placed(app: &AppHandle, message: Message) -> Option<Event> {
+    mapping::event_from(app.state::<CodexTerminals>().place(message))
 }
 
 fn take(app: &AppHandle, event: &Event) {
@@ -306,7 +311,7 @@ fn watch_failure(app: &AppHandle, message: Message) {
                 return;
             };
             if !codex::may_have_failed(&message) {
-                if let Some(event) = mapping::event_from(message) {
+                if let Some(event) = placed(&app, message) {
                     take(&app, &event);
                 }
                 return;
@@ -355,7 +360,7 @@ fn restore(app: &AppHandle, folder: &Path) {
     let saved = saved.unwrap_or_default();
     let needs_setup = settings::needs_setup(folder, !saved.is_empty());
     let mut deck = Deck::from_saved(saved);
-    let is_complete = catch_up(folder, &mut deck);
+    let is_complete = catch_up(app, folder, &mut deck);
     deck.settle(now(), is_complete, is_running);
     let saver = store.map(|store| {
         let app = app.clone();
@@ -375,11 +380,12 @@ fn restore(app: &AppHandle, folder: &Path) {
 }
 
 /// Applies what was missed. False when that was not everything.
-fn catch_up(folder: &Path, deck: &mut Deck) -> bool {
+fn catch_up(app: &AppHandle, folder: &Path, deck: &mut Deck) -> bool {
     match missed::take(folder) {
         Ok(None) => true,
         Ok(Some(missed)) => {
-            for event in missed.messages.into_iter().filter_map(event_of) {
+            let messages = missed.messages.into_iter();
+            for event in messages.filter_map(|one| event_of(app, one)) {
                 deck.apply(&event);
             }
             missed.is_complete
@@ -410,8 +416,13 @@ fn watch_time(app: &AppHandle, folder: &Path) {
             });
             let had_missed = missed.is_some();
             let messages = missed.map(|missed| missed.messages).unwrap_or_default();
+            // Not while the deck is locked, because it looks at processes and files.
+            let events: Vec<Event> = messages
+                .into_iter()
+                .filter_map(|message| event_of(&app, message))
+                .collect();
             log_failure(change(&app, |decks| {
-                for event in messages.into_iter().filter_map(event_of) {
+                for event in events {
                     decks.real.apply(&event);
                 }
                 decks.real.notice_gone(now(), is_running);
@@ -446,7 +457,8 @@ fn watch_commands(app: &AppHandle) -> Thread {
                 continue;
             }
             for (id, agent, command) in waiting {
-                if let Some(started) = has_started(agent, &command) {
+                let runner = app.state::<CodexTerminals>().runner_of(&id, agent);
+                if let Some(started) = has_started(runner, &command) {
                     log_failure(change(&app, |decks| {
                         decks.real.approve(&id, &command, started);
                     }));
