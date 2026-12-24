@@ -101,21 +101,10 @@ impl Tmux {
         folder: &Path,
         chosen_socket: Option<OsString>,
     ) -> io::Result<Self> {
-        let config = folder.join(CONFIG_FILE);
-        if fs::read(&config).ok().as_deref() != Some(CONFIG.as_bytes()) {
-            fs::write(&config, CONFIG)?;
+        let tmux = Self::at(program, folder, chosen_socket);
+        if fs::read(&tmux.config).ok().as_deref() != Some(CONFIG.as_bytes()) {
+            fs::write(&tmux.config, CONFIG)?;
         }
-        let server = match &chosen_socket {
-            Some(_) => ["-S".into(), folder.join("tmux.sock").into()],
-            None => ["-L".into(), "deckhand".into()],
-        };
-        let tmux = Self {
-            program,
-            config,
-            script: folder.join(SCRIPT_FILE),
-            server,
-            socket: chosen_socket,
-        };
         let script = tmux.script_text().ok_or_else(|| {
             io::Error::new(io::ErrorKind::InvalidData, "a folder's name is not text")
         })?;
@@ -124,6 +113,21 @@ impl Tmux {
         }
         fs::set_permissions(&tmux.script, fs::Permissions::from_mode(0o700))?;
         Ok(tmux)
+    }
+
+    /// The same without writing anything, for looking only.
+    pub fn at(program: PathBuf, folder: &Path, chosen_socket: Option<OsString>) -> Self {
+        let server = match &chosen_socket {
+            Some(_) => ["-S".into(), folder.join("tmux.sock").into()],
+            None => ["-L".into(), "deckhand".into()],
+        };
+        Self {
+            program,
+            config: folder.join(CONFIG_FILE),
+            script: folder.join(SCRIPT_FILE),
+            server,
+            socket: chosen_socket,
+        }
     }
 
     pub fn start(&self, start: &Start) -> Result<(), String> {

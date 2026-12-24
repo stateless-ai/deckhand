@@ -3,7 +3,7 @@
 use super::*;
 use serde_json::{Value, json};
 use std::cell::Cell;
-use std::fs::Permissions;
+use std::fs::{self, Permissions};
 use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 
 /// A home folder of its own for each test.
@@ -125,7 +125,7 @@ fn everything_else_stays_and_is_backed_up() {
         assert_eq!(mode & 0o777, 0o640);
     }
 
-    home.0.disconnect().expect("disconnected");
+    take_out(&home.0.claude).expect("disconnected");
     let original: Value = serde_json::from_str(own).expect("valid");
     assert_eq!(home.json().to_string(), original.to_string());
     // No temporary files, only the settings and two backups.
@@ -243,16 +243,30 @@ fn a_file_that_never_stops_changing() {
 }
 
 #[test]
-fn once_taken_out_it_stays_out() {
+fn taking_out_twice_and_without_settings() {
     let home = Home::with("out", r#"{"a":1}"#);
+    assert!(!may_have_entries(&home.0.claude));
     home.0.connect().expect("connected");
-    home.0.disconnect().expect("disconnected");
-    assert!(!home.0.data.join(REPORTER).exists());
-    let text = home.text();
-    home.0.connect().expect("nothing to do");
-    assert_eq!(home.text(), text);
+    assert!(may_have_entries(&home.0.claude));
+    take_out(&home.0.claude).expect("taken out");
+    assert!(!may_have_entries(&home.0.claude));
     assert_eq!(home.json(), json!({ "a": 1 }));
-    home.0.disconnect().expect("nothing to do");
+    let files = home.files();
+    take_out(&home.0.claude).expect("nothing to do");
+    assert_eq!(home.files(), files);
+
+    let missing = Home::new("out-missing");
+    take_out(&missing.0.claude).expect("nothing to do");
+    assert!(missing.files().is_empty());
+}
+
+#[test]
+fn settings_that_cannot_be_read_stop_taking_out() {
+    let home = Home::with("out-broken", "{ oops");
+    assert!(may_have_entries(&home.0.claude));
+    let error = take_out(&home.0.claude).expect_err("it must refuse");
+    assert!(error.contains("not valid JSON"), "{error}");
+    assert_eq!(home.text(), "{ oops");
 }
 
 #[test]
@@ -260,7 +274,7 @@ fn a_home_folder_with_unusual_characters() {
     let home = Home::with("it's a \"höme\" $x", "{}");
     home.0.connect().expect("connected");
     assert!(home.is_connected());
-    home.0.disconnect().expect("disconnected");
+    take_out(&home.0.claude).expect("disconnected");
     assert_eq!(home.json(), json!({}));
 }
 

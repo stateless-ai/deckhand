@@ -42,6 +42,13 @@ pub fn change_own(
     change_with(path, false, edit)
 }
 
+/// Reads the file without changing it.
+pub fn look<T>(path: &Path, see: impl FnOnce(&Value) -> T) -> Result<T, Problem> {
+    let original = read(path)?;
+    let contents = original.map(|file| file.contents).unwrap_or_default();
+    Ok(see(&parse(&contents)?))
+}
+
 fn change_with(
     path: &Path,
     keeps_old: bool,

@@ -8,8 +8,7 @@ pub mod problem;
 
 use std::env;
 use std::ffi::OsString;
-use std::fs::{self, DirBuilder};
-use std::io::ErrorKind;
+use std::fs::DirBuilder;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 
@@ -20,9 +19,7 @@ use problem::Problem;
 /// The name of the program in the app, and of its copy in the data folder.
 const REPORTER: &str = "deckhand-report";
 
-/// Its presence means the user took the entries out, so they are not added
-/// again.
-const TAKEN_OUT: &str = "claude-code-taken-out";
+const SETTINGS: &str = "settings.json";
 
 /// Where everything is.
 struct Places {
@@ -36,8 +33,8 @@ struct Places {
     company_blocks: fn() -> bool,
 }
 
-/// Adds the entries, unless they are there or the user took them out. The error
-/// says why sessions cannot be shown.
+/// Adds the entries, unless they are there. The error says why sessions cannot
+/// be shown.
 pub fn connect() -> Result<(), String> {
     match places() {
         Some(places) => places.connect(),
@@ -48,19 +45,22 @@ pub fn connect() -> Result<(), String> {
     }
 }
 
-/// Takes the entries out again, for good.
-pub fn disconnect() -> Result<(), String> {
-    match places() {
-        Some(places) => places.disconnect(),
-        None => Ok(()),
-    }
+/// Takes Deckhand's entries out of the settings in Claude Code's folder.
+pub fn take_out(claude: &Path) -> Result<(), String> {
+    let file = claude.join(SETTINGS);
+    file::change(&file, entries::removed).map_err(|problem| problem.text(&short(&file)))
+}
+
+/// Whether Deckhand has entries there. Settings that cannot be read may.
+pub fn may_have_entries(claude: &Path) -> bool {
+    file::look(&claude.join(SETTINGS), |settings| {
+        !matches!(entries::removed(settings), Ok(None))
+    })
+    .unwrap_or(true)
 }
 
 impl Places {
     fn connect(&self) -> Result<(), String> {
-        if self.data.join(TAKEN_OUT).exists() {
-            return Ok(());
-        }
         self.add().map_err(|problem| self.explain(&problem))
     }
 
@@ -84,32 +84,22 @@ impl Places {
         })
     }
 
-    fn disconnect(&self) -> Result<(), String> {
-        file::change(&self.settings(), entries::removed)
-            .map_err(|problem| self.explain(&problem))?;
-        fs::write(self.data.join(TAKEN_OUT), "")
-            .map_err(|error| format!("it will not be remembered ({error})"))?;
-        // Running sessions may still call it for a moment. The entries say
-        // nothing when it is gone.
-        match fs::remove_file(self.data.join(REPORTER)) {
-            Err(error) if error.kind() != ErrorKind::NotFound => Err(error.to_string()),
-            _ => Ok(()),
-        }
-    }
-
     fn settings(&self) -> PathBuf {
-        self.claude.join("settings.json")
+        self.claude.join(SETTINGS)
     }
 
     fn explain(&self, problem: &Problem) -> String {
-        let file = self.settings();
-        let home = env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-        let short = file.strip_prefix(&home).ok();
-        problem.text(&short.map_or_else(
-            || file.display().to_string(),
-            |rest| format!("~/{}", rest.display()),
-        ))
+        problem.text(&short(&self.settings()))
     }
+}
+
+/// The path as the user knows it, from the home folder on.
+pub fn short(path: &Path) -> String {
+    let home = env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    path.strip_prefix(&home).map_or_else(
+        |_| path.display().to_string(),
+        |rest| format!("~/{}", rest.display()),
+    )
 }
 
 /// None for a copy of the app that must not touch the real settings.

@@ -1,6 +1,6 @@
 # Slice 13: setup, README, security and releases
 
-Status: plan, waiting for approval
+Status: approved 2026-12-24, being built
 
 Someone who finds the repo can install Deckhand with one command or one download, understand it from the README, and take it out again without a trace.
 
