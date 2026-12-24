@@ -55,6 +55,9 @@ jobs:
           cache: pnpm
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        with:
+          # Compiling takes most of the time, also for the next try.
+          cache-on-failure: true
       - uses: actions/cache@v6
         id: tmux
         with:

@@ -262,4 +262,5 @@ Started 2026-12-24. Claude wrote the setup script, taking Deckhand out, the chec
 - Two messages in the log could have quoted the title of an issue. Found while writing the security page.
 - The first recording of the demo showed only the menu bar.
 - `setup.sh` passed its tests with stand-ins, but the first real run found no compiler, updated Rust and stopped: Homebrew puts `rustup` on the PATH, but not `rustc`. The tests have that case now.
-- Running the checks at the same time made two unsteady tests visible. One was a stand-in in the details window's test, and is fixed. The other was one of the Rust tests. It failed once and not in 14 further runs, and its name was cut off. `pnpm check` keeps the whole output of a failure since then.
+- Running the checks at the same time made two unsteady tests visible. One was a stand-in in the details window's test. The other was only found on GitHub's slower Mac: the tests ran an unoptimized reporter, which did not get through 3 MB before its limit of 250 ms. The real one needs 8 ms, and the tests use one like it now.
+- Claude waited 12 minutes for `brew install tmux` on GitHub before the owner said that it looked stuck. Homebrew compiled everything there. A small script does it in under two minutes, once.
