@@ -12,8 +12,9 @@ use serde_json::Value;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use super::{Look, Settings};
+use super::{AgentName, Look, Settings};
 use crate::DECK;
+use crate::agents::commands::installed;
 use crate::agents::repos;
 use crate::alerts::mac;
 use crate::details::is_own_page;
@@ -206,6 +207,13 @@ pub fn remove_repo_folder(app: AppHandle, folder: String) -> Result<(), String> 
     use_saved(&app).map(|_| ())
 }
 
+/// The agents that are on this Mac.
+#[tauri::command(async)]
+pub fn get_agents(app: AppHandle) -> Vec<AgentName> {
+    let tools = app.state::<Facts>();
+    installed(&tools.tools_with(|tools| tools.has_claude && tools.has_codex))
+}
+
 /// Looks for the user's tools again.
 #[tauri::command(async)]
 pub fn get_tools(app: AppHandle) -> Vec<Installed> {
@@ -215,7 +223,7 @@ pub fn get_tools(app: AppHandle) -> Vec<Installed> {
         .gh
         .as_ref()
         .map(|gh| my_work::login(Some(gh.as_path())));
-    check::list(&tools, &versions, account)
+    check::list(&tools, &installed(&tools), &versions, account)
 }
 
 /// The apps that can open the settings file.

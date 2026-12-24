@@ -4,7 +4,7 @@ export function settings(over: Partial<Settings> = {}): Settings {
   return {
     theme: "system",
     columns: 4,
-    agents: ["claude", "codex"],
+    agents: ["claude", "claudeDesktop", "codex", "codexDesktop"],
     repoFolders: [],
     githubOrgs: [],
     issuePrompt: "Implement {url}",
@@ -53,6 +53,8 @@ export function fakeSettings(over: Partial<Settings> = {}) {
           { id: "ghostty", name: "Ghostty" },
           { id: "terminal", name: "Terminal" },
         ];
+      case "get_agents":
+        return ["claude", "claudeDesktop", "codex"];
       case "get_file_apps":
         return [
           { id: "a.one", name: "One" },

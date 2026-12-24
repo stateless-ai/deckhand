@@ -327,3 +327,17 @@ Started 2026-12-24.
 | Task                             | Result                                                                                                 |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | 27: the question inside a script | Did not compile, because a `return` was missing, and keys in quotes were missed. Claude corrected both |
+
+## Slice 16e: the desktop apps apart from the terminal versions
+
+Started 2026-12-24. Claude wrote the settings in Rust, what can be started where, and the names on the cards.
+
+**Qwen**
+
+| Task                                       | Result                |
+| ------------------------------------------ | --------------------- |
+| 33: four checkmarks instead of two, tested | Right, used as it was |
+
+**What Claude got wrong**
+
+- It put the terminal version and the desktop app behind one checkmark, and said so nowhere. The owner had to ask, and then found the same on the cards.

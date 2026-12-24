@@ -42,6 +42,7 @@ commands.allow = [
   "add_repo_folder",
   "get_repo_folders",
   "remove_repo_folder",
+  "get_agents",
   "get_tools",
   "get_terminals",
   "watch_settings",

@@ -7,6 +7,7 @@ use serde::Serialize;
 
 use super::{Late, SHELL_LIMIT, Tools, run, user_shell};
 use crate::github::ask::Trouble;
+use crate::settings::AgentName;
 
 /// Older ones do not know one of the events Deckhand asks for, and say so each
 /// time a session starts.
@@ -15,11 +16,18 @@ const CLAUDE: [u32; 3] = [2, 1, 335];
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Installed {
-    id: &'static str,
+    id: Id,
     is_found: bool,
     about: Option<String>,
     note: Option<String>,
     command: Option<&'static str>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+enum Id {
+    Agent(AgentName),
+    Tool(&'static str),
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -71,6 +79,7 @@ fn numbers(version: &str) -> Option<[u32; 3]> {
 /// `account` is None without `gh`.
 pub fn list(
     tools: &Tools,
+    agents: &[AgentName],
     versions: &Versions,
     account: Option<Result<String, Trouble>>,
 ) -> Vec<Installed> {
@@ -105,7 +114,7 @@ pub fn list(
         (true, false) => (None, None),
     };
     let claude = Installed {
-        id: "claude",
+        id: Id::Agent(AgentName::Claude),
         is_found: tools.has_claude,
         about: version(&versions.claude),
         note: note.map(str::to_owned),
@@ -114,7 +123,7 @@ pub fn list(
 
     let no_tmux = tools.tmux.is_none();
     let tmux = Installed {
-        id: "tmux",
+        id: Id::Tool("tmux"),
         is_found: !no_tmux,
         about: path(&tools.tmux),
         note: brewed("Without it no agent can start in Deckhand").filter(|_| no_tmux),
@@ -123,7 +132,7 @@ pub fn list(
 
     let no_git = tools.git.is_none();
     let git = Installed {
-        id: "git",
+        id: Id::Tool("git"),
         is_found: !no_git,
         about: path(&tools.git),
         note: no_git.then(|| "Without it cards show no branch and no unsaved work".to_owned()),
@@ -149,7 +158,7 @@ pub fn list(
         ),
     };
     let gh = Installed {
-        id: "gh",
+        id: Id::Tool("gh"),
         is_found: tools.gh.is_some(),
         about,
         note,
@@ -158,13 +167,32 @@ pub fn list(
 
     let no_codex = !tools.has_codex;
     let codex = Installed {
-        id: "codex",
+        id: Id::Agent(AgentName::Codex),
         is_found: !no_codex,
         about: version(&versions.codex),
         note: brewed("You only need it if you use Codex").filter(|_| no_codex),
         command: no_codex.then_some("brew install --cask codex"),
     };
-    vec![claude, tmux, git, gh, codex]
+    let desktop = |name| {
+        let is_found = agents.contains(&name);
+        let note = "You only need it if you want sessions in the desktop app";
+        Installed {
+            id: Id::Agent(name),
+            is_found,
+            about: None,
+            note: (!is_found).then(|| note.to_owned()),
+            command: None,
+        }
+    };
+    vec![
+        claude,
+        desktop(AgentName::ClaudeDesktop),
+        codex,
+        desktop(AgentName::CodexDesktop),
+        tmux,
+        git,
+        gh,
+    ]
 }
 
 #[cfg(test)]
@@ -189,6 +217,12 @@ mod tests {
         }
     }
 
+    fn is_desktop(tool: &Installed) -> bool {
+        [AgentName::ClaudeDesktop, AgentName::CodexDesktop]
+            .map(Id::Agent)
+            .contains(&tool.id)
+    }
+
     #[test]
     fn it_reads_versions_among_other_words() {
         let found = versions("2.1.358 (Claude Code)");
@@ -200,35 +234,54 @@ mod tests {
 
     #[test]
     fn all_is_well_when_everything_is_there() {
-        let list = list(&all(), &versions("2.1.335"), Some(Ok("sam".into())));
-        assert_eq!(list.len(), 5);
+        let list = list(
+            &all(),
+            &AgentName::ALL,
+            &versions("2.1.335"),
+            Some(Ok("sam".into())),
+        );
+        assert_eq!(list.len(), 7);
         for tool in &list {
             assert!(tool.is_found && tool.note.is_none() && tool.command.is_none());
-            assert!(tool.about.is_some(), "{tool:?}");
+            // Only the desktop apps do not say more.
+            assert_eq!(tool.about.is_none(), is_desktop(tool), "{tool:?}");
         }
-        assert_eq!(list[3].about.as_deref(), Some("Signed in as sam"));
+        assert_eq!(list[6].about.as_deref(), Some("Signed in as sam"));
     }
 
     #[test]
     fn it_says_what_is_missing_and_what_to_type() {
-        let none = list(&Tools::default(), &Versions::default(), None);
+        let none = list(&Tools::default(), &[], &Versions::default(), None);
         for tool in &none {
             assert!(!tool.is_found && tool.about.is_none());
-            assert!(tool.note.is_some() && tool.command.is_some(), "{tool:?}");
+            assert!(
+                tool.note.is_some() && tool.command.is_none() == is_desktop(tool),
+                "{tool:?}"
+            );
         }
         let needs_brew = |tool: &Installed| tool.note.as_ref().unwrap().contains("brew.sh");
         assert_eq!(
             none.iter().map(needs_brew).collect::<Vec<_>>(),
-            [false, true, false, true, true]
+            [false, false, true, false, true, false, true]
         );
 
-        let old = list(&all(), &versions("2.1.99"), Some(Err(Trouble::SignedOut)));
+        let old = list(
+            &all(),
+            &AgentName::ALL,
+            &versions("2.1.99"),
+            Some(Err(Trouble::SignedOut)),
+        );
         assert_eq!(old[0].command, Some("claude update"));
-        assert_eq!(old[3].command, Some("gh auth login"));
-        let offline = list(&all(), &versions("3.0.0"), Some(Err(Trouble::Offline)));
+        assert_eq!(old[6].command, Some("gh auth login"));
+        let offline = list(
+            &all(),
+            &AgentName::ALL,
+            &versions("3.0.0"),
+            Some(Err(Trouble::Offline)),
+        );
         assert_eq!(offline[0].note, None);
         assert_eq!(
-            (offline[3].command, offline[3].note.is_some()),
+            (offline[6].command, offline[6].note.is_some()),
             (None, true)
         );
     }

@@ -31,6 +31,7 @@ export type Page = z.infer<typeof pageSchema>;
 const headSchema = sessionSchema
   .pick({
     tool: true,
+    place: true,
     model: true,
     title: true,
     path: true,

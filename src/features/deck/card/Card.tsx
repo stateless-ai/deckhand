@@ -4,7 +4,7 @@ import { CloseIcon, ExpandIcon, ShrinkIcon } from "../../../components/icons";
 import { problemFrom, quitAgent } from "../../../lib/agents";
 import { formatWait } from "../../../lib/format";
 import type { Session } from "../../../lib/session";
-import { toolLook } from "../../../lib/tool-look";
+import { agentName, toolLook } from "../../../lib/tool-look";
 import { useNow } from "../../../lib/use-now";
 import { AgentBody } from "./AgentBody";
 import { CardTitle } from "./CardTitle";
@@ -107,7 +107,7 @@ export function Card(props: {
         <span
           className={`shrink-0 font-semibold text-body ${toolLook[tool].color}`}
         >
-          {toolLook[tool].label}
+          {agentName(tool, session.place)}
         </span>
         {model !== null && (
           <span className="min-w-0 truncate text-small text-ink-soft">

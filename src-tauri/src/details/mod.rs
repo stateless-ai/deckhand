@@ -21,6 +21,7 @@ use tauri::{AppHandle, Manager, State, Url, WebviewUrl, WebviewWindow, WebviewWi
 use crate::agents::shell::is_conversation;
 use crate::connect::{claude_home, codex_home};
 use crate::live::LiveDeck;
+use crate::places::Place;
 use crate::sessions::card::{Card, Millis, Status};
 use crate::sessions::event::Tool;
 use changes::Opened;
@@ -53,6 +54,8 @@ struct Viewer {
 struct Head {
     session: String,
     tool: Tool,
+    /// Where it runs, when Deckhand did not start it.
+    place: Option<Place>,
     model: Option<String>,
     title: String,
     path: String,
@@ -106,6 +109,7 @@ impl Head {
         Self {
             session: session.to_owned(),
             tool: card.tool,
+            place: card.place,
             model: card.model,
             title: card.title,
             path: card.path,

@@ -53,7 +53,7 @@ export function StartPanel({
 
   const tool = chosen ?? options?.tools[0] ?? null;
   const desktops = options?.desktops ?? [];
-  const where = placeFor(chosenWhere, tool, desktops);
+  const where = placeFor(chosenWhere, tool, options);
 
   /** Stays open with the prompt when something fails. */
   async function attempt(what: string, work: () => Promise<void>) {
@@ -119,6 +119,7 @@ export function StartPanel({
             {desktops.includes(tool) && (
               <WhereChoice
                 tool={tool}
+                hasTerminal={options.terminals.includes(tool)}
                 value={where}
                 onChange={setChosenWhere}
               />

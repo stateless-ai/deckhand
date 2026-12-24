@@ -37,6 +37,7 @@ const form: StartFormData = {
   tools: ["claude", "codex"],
   problem: null,
   desktops: ["claude"],
+  terminals: ["claude", "codex"],
   folder: "/code/one",
   hasRepoFolder: true,
   branch: "issue-7-broken",

@@ -6,7 +6,7 @@ import {
   type Update,
   watchDetails,
 } from "../../lib/details";
-import { toolLook } from "../../lib/tool-look";
+import { agentName, toolLook } from "../../lib/tool-look";
 import { StatusBadge } from "../deck/card/StatusBadge";
 import { type Shown, withOlder, withUpdate } from "./conversation";
 import { Timeline } from "./Timeline";
@@ -92,7 +92,7 @@ export function DetailsWindow() {
 }
 
 function Top({ head }: { head: Head }) {
-  const { tool, model, title, path, branch, session } = head;
+  const { tool, place, model, title, path, branch, session } = head;
   const { status, reason, needsYouSince, hasEnded } = head;
   return (
     <header className="shrink-0 border-line border-b bg-card px-4 py-3">
@@ -100,7 +100,7 @@ function Top({ head }: { head: Head }) {
         <span
           className={`shrink-0 font-semibold text-body ${toolLook[tool].color}`}
         >
-          {toolLook[tool].label}
+          {agentName(tool, place)}
         </span>
         {model !== null && (
           <span className="min-w-0 truncate text-ink-soft text-small">
