@@ -1,6 +1,6 @@
 # Slice 12: settings and first start
 
-Status: waiting for approval
+Status: approved 2026-12-24
 
 Everything that can be chosen gets a place in the app, and someone who opens Deckhand for the first time is led to their first card.
 
