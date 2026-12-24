@@ -307,3 +307,23 @@ Started 2026-12-24. Claude wrote the settings in Rust, the search for a repo on 
 
 - It put the owner's list for Settings on hold and offered to work on Codex instead. The owner had to ask why.
 - It wrote the tests of the alert texts itself, which belong to Qwen.
+
+## Slice 14c: the terminal of a session in Codex's background program
+
+Started 2026-12-24. Claude wrote the search for the process and the connection to the cards. Tried with three real sessions in terminals, one of them in the background program.
+
+**Qwen**
+
+| Task                                    | Result                                                                                                                            |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| 32: which terminal a session belongs to | No file at the first try, and none after more than four minutes at the second. Claude stopped it and wrote it from the same table |
+
+## Slice 14d: what Codex asked
+
+Started 2026-12-24.
+
+**Qwen**
+
+| Task                             | Result                                                                                                 |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 27: the question inside a script | Did not compile, because a `return` was missing, and keys in quotes were missed. Claude corrected both |

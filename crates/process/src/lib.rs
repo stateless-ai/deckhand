@@ -127,6 +127,40 @@ pub fn arguments_of(process: Process) -> Option<Vec<OsString>> {
     Some(rest.map(OsString::from_vec).collect())
 }
 
+/// The processes of this name that run in a terminal.
+pub fn in_terminals(name: &str) -> Vec<Process> {
+    let is_one = |found: &Info| found.name == name && has_terminal(found);
+    everything()
+        .into_iter()
+        .filter_map(|pid| Some((pid, info(pid).filter(is_one)?.started)))
+        .map(|(pid, started)| Process { pid, started })
+        .collect()
+}
+
+fn everything() -> Vec<u32> {
+    // SAFETY: without a buffer, it only says how many there are.
+    let count = unsafe { libc::proc_listallpids(ptr::null_mut(), 0) };
+    // Some may start in the meantime.
+    let mut found = vec![0 as libc::pid_t; usize::try_from(count).unwrap_or(0) + 64];
+    let Ok(size) = libc::c_int::try_from(size_of_val(found.as_slice())) else {
+        return Vec::new();
+    };
+    // SAFETY: the buffer is as large as `size` says.
+    let count = unsafe { libc::proc_listallpids(found.as_mut_ptr().cast(), size) };
+    found.truncate(usize::try_from(count).unwrap_or(0));
+    let pids = found.into_iter();
+    pids.filter_map(|pid| u32::try_from(pid).ok()).collect()
+}
+
+/// One variable that this very process was started with. No other one leaves
+/// this function, because they can hold secrets.
+pub fn variable_of(process: Process, name: &str) -> Option<String> {
+    if info(process.pid)?.started != process.started {
+        return None;
+    }
+    only_variable(&started_with(process.pid)?, name)
+}
+
 /// The folder this very process is in.
 pub fn folder_of(process: Process) -> Option<PathBuf> {
     if info(process.pid)?.started != process.started {
@@ -326,6 +360,11 @@ fn children(parent: u32) -> Vec<u32> {
 /// A process's command line, with its name first. Its environment, which can hold
 /// secrets, comes after the arguments and is cut off.
 fn arguments(pid: u32) -> Option<Vec<Vec<u8>>> {
+    only_arguments(&started_with(pid)?)
+}
+
+/// The arguments and the environment of a process, as macOS keeps them.
+fn started_with(pid: u32) -> Option<Vec<u8>> {
     let mut name = [
         libc::CTL_KERN,
         libc::KERN_PROCARGS2,
@@ -363,19 +402,32 @@ fn arguments(pid: u32) -> Option<Vec<Vec<u8>>> {
         return None;
     }
     found.truncate(size);
-    only_arguments(&found)
+    Some(found)
 }
 
 /// The layout is: the number of arguments, the program's path, zeroes, then
 /// the arguments and the environment, each ended by a zero.
 fn only_arguments(found: &[u8]) -> Option<Vec<Vec<u8>>> {
+    let (count, parts) = parts(found)?;
+    Some(parts.take(count).map(<[u8]>::to_vec).collect())
+}
+
+fn only_variable(found: &[u8], name: &str) -> Option<String> {
+    let (count, parts) = parts(found)?;
+    let value = parts
+        .skip(count)
+        .find_map(|one| one.strip_prefix(name.as_bytes())?.strip_prefix(b"="))?;
+    String::from_utf8(value.to_vec()).ok()
+}
+
+/// How many arguments there are, and all parts from the first argument on.
+fn parts(found: &[u8]) -> Option<(usize, impl Iterator<Item = &[u8]>)> {
     let (count, rest) = found.split_first_chunk::<4>()?;
     let count = usize::try_from(i32::from_ne_bytes(*count)).ok()?;
     let path_end = rest.iter().position(|byte| *byte == 0)?;
     let rest = rest.get(path_end..)?;
     let first = rest.iter().position(|byte| *byte != 0)?;
-    let parts = rest.get(first..)?.split(|byte| *byte == 0).take(count);
-    Some(parts.map(<[u8]>::to_vec).collect())
+    Some((count, rest.get(first..)?.split(|byte| *byte == 0)))
 }
 
 fn info(pid: u32) -> Option<Info> {
@@ -459,6 +511,22 @@ mod tests {
             .args(["-c", script])
             .spawn()
             .expect("a shell")
+    }
+
+    #[test]
+    fn a_variable_is_not_an_argument() {
+        let mut found = 2_i32.to_ne_bytes().to_vec();
+        found.extend(b"/bin/x\0\0\0x\0ID=argument\0OTHER=1\0ID=a=b\0IDS=2\0");
+        assert_eq!(only_variable(&found, "ID").as_deref(), Some("a=b"));
+        assert_eq!(only_variable(&found, "NONE"), None);
+        let arguments = only_arguments(&found).expect("arguments");
+        assert_eq!(arguments, [b"x".to_vec(), b"ID=argument".to_vec()]);
+    }
+
+    #[test]
+    fn lists_every_process() {
+        assert!(everything().contains(&std::process::id()));
+        assert!(in_terminals("no-such-program").is_empty());
     }
 
     #[test]
