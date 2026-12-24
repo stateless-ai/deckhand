@@ -202,6 +202,95 @@ mod tests {
         fs::remove_dir_all(root).expect("removed");
     }
 
+    /// A folder with a program in it that stands in for `gh`.
+    fn with_gh(name: &str, script: &str) -> (PathBuf, Tools) {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("dclone-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("code")).expect("a folder");
+        let gh = root.join("gh");
+        fs::write(&gh, format!("#!/bin/sh\n{script}\n")).expect("written");
+        fs::set_permissions(&gh, fs::Permissions::from_mode(0o755)).expect("a program");
+        let tools = Tools {
+            gh: Some(gh),
+            ..Tools::default()
+        };
+        (root, tools)
+    }
+
+    fn shop() -> Repo {
+        Repo {
+            owner: "acme".into(),
+            name: "shop".into(),
+        }
+    }
+
+    #[test]
+    fn it_clones_into_the_first_folder() {
+        let script = r#"echo "$1 $2 $3" > "$(dirname "$0")/asked"; mkdir "$4""#;
+        let (root, tools) = with_gh("good", script);
+        let folders = [root.join("code").to_str().expect("text").to_owned()];
+        let target = root.join("code/shop");
+        assert_eq!(clone(&tools, &folders, &shop()), Ok(target.clone()));
+        assert!(target.is_dir());
+        let asked = fs::read_to_string(root.join("asked")).expect("it was asked");
+        assert_eq!(asked, "repo clone acme/shop\n");
+        // What is there is never written over.
+        let problem = clone(&tools, &folders, &shop()).expect_err("it is there");
+        assert!(
+            problem.starts_with("There is already a shop in"),
+            "{problem}"
+        );
+        fs::remove_dir_all(root).expect("removed");
+    }
+
+    #[test]
+    fn it_says_why_nothing_was_cloned() {
+        let (root, tools) = with_gh("bad", "echo 'GraphQL: no such repo' >&2; exit 1");
+        let code = [root.join("code").to_str().expect("text").to_owned()];
+        let gone = [root.join("gone").to_str().expect("text").to_owned()];
+        let why = |tools: &Tools, folders: &[String]| {
+            clone(tools, folders, &shop()).expect_err("it was not cloned")
+        };
+        assert_eq!(why(&tools, &[]), "Choose a folder for your repos first");
+        assert_eq!(why(&tools, &gone), format!("{} does not exist", gone[0]));
+        assert_eq!(
+            why(&tools, &code),
+            "acme/shop was not cloned: GraphQL: no such repo"
+        );
+        let without = Tools::default();
+        assert_eq!(why(&without, &code), "Git was not found on this Mac");
+        fs::remove_dir_all(root).expect("removed");
+    }
+
+    #[test]
+    fn a_repo_is_found_by_its_remote_and_not_by_its_folder() {
+        let root = std::env::temp_dir().join(format!("dfind-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let git = Path::new("/usr/bin/git");
+        for (folder, remote, address) in [
+            ("shop", "origin", "https://github.com/tide/shop.git"),
+            ("my-copy", "upstream", "git@github.com:Acme/Shop.git"),
+        ] {
+            let folder = root.join(folder);
+            fs::create_dir_all(&folder).expect("a folder");
+            for arguments in [&["init", "-q"][..], &["remote", "add", remote, address][..]] {
+                let mut command = Command::new(git);
+                command.args(arguments).current_dir(&folder);
+                assert!(command.status().expect("git runs").success());
+            }
+        }
+        let folders = [root.to_str().expect("text").to_owned()];
+        let expected = Some((root.join("my-copy"), "upstream".to_owned()));
+        assert_eq!(find(git, &folders, &shop()), expected);
+        let other = Repo {
+            owner: "acme".into(),
+            name: "blog".into(),
+        };
+        assert_eq!(find(git, &folders, &other), None);
+        fs::remove_dir_all(root).expect("removed");
+    }
+
     #[test]
     fn home_is_a_tilde() {
         let home = PathBuf::from(std::env::var_os("HOME").expect("a home"));

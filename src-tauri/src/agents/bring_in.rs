@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -25,7 +25,10 @@ use crate::places::apps::{Known, identify};
 use crate::places::codex::file_of;
 use crate::places::tab::Tab;
 use crate::places::{Host, host};
+use crate::sessions::deck::Whereabouts;
 use crate::sessions::event::Tool;
+
+const ENDED: &str = "This session has ended";
 
 /// How long the old copy may take to end.
 const END_LIMIT: Duration = Duration::from_secs(5);
@@ -70,15 +73,8 @@ fn look_at(app: &AppHandle, card: &str) -> Result<Found, String> {
         decks.real.whereabouts(card)
     };
     let found = found.ok_or("This session is not known any more")?;
-    if found.agent.is_some() {
-        return Err("It runs in Deckhand already".to_owned());
-    }
-    if !is_conversation(&found.session) {
-        return Err("This session cannot be moved".to_owned());
-    }
-    let ended = "This session has ended";
-    let process = found.process.ok_or(ended)?;
-    let at = surroundings(process).ok_or(ended)?;
+    let process = process_to_move(&found)?;
+    let at = surroundings(process).ok_or(ENDED)?;
     let is_desktop = matches!(
         host(&at.above, identify),
         Some(Host::App {
@@ -89,23 +85,17 @@ fn look_at(app: &AppHandle, card: &str) -> Result<Found, String> {
     if at.tty.is_none() || is_desktop {
         return Err("It does not run in a terminal".to_owned());
     }
-    let sort = match found.tool {
-        Tool::Claude => options::sort,
-        Tool::Codex => codex::sort,
-    };
-    let options = arguments_of(process).and_then(|all| sorted(all, sort));
-    if options.as_ref().is_some_and(|options| options.is_print) {
-        return Err("It only gives one answer and ends, so it cannot be moved".to_owned());
-    }
-    let length = |options: &Options| options.kept.iter().map(String::len).sum::<usize>();
-    if options.as_ref().is_some_and(|all| length(all) > MAX_PROMPT) {
-        return Err("The options it was started with are too long to take along".to_owned());
-    }
+    let options = options_to_take(found.tool, arguments_of(process))?;
     let own = PathBuf::from(&found.folder);
     let folder = match found.tool {
-        Tool::Claude => folder_with(folder_of(process).into_iter().chain([own]), &found.session)?,
+        Tool::Claude => {
+            let claude = claude_home().ok_or("The folder of Claude Code was not found")?;
+            let folders = folder_of(process).into_iter().chain([own]);
+            folder_with(&claude, folders, &found.session)?
+        }
         Tool::Codex => {
-            is_saved_by_codex(&found.session)?;
+            let home = codex_home().ok_or("The folder of Codex was not found")?;
+            is_saved_by_codex(&home, &found.session)?;
             own
         }
     };
@@ -120,6 +110,39 @@ fn look_at(app: &AppHandle, card: &str) -> Result<Found, String> {
     })
 }
 
+/// The one to end, or why this session cannot be moved.
+fn process_to_move(found: &Whereabouts) -> Result<Process, String> {
+    if found.agent.is_some() {
+        return Err("It runs in Deckhand already".to_owned());
+    }
+    if !is_conversation(&found.session) {
+        return Err("This session cannot be moved".to_owned());
+    }
+    found.process.ok_or_else(|| ENDED.to_owned())
+}
+
+/// What it is started with again. None when Deckhand cannot see what it was
+/// started with.
+fn options_to_take(
+    tool: Tool,
+    arguments: Option<Vec<OsString>>,
+) -> Result<Option<Options>, String> {
+    let sort = match tool {
+        Tool::Claude => options::sort,
+        Tool::Codex => codex::sort,
+    };
+    let Some(options) = arguments.and_then(|all| sorted(all, sort)) else {
+        return Ok(None);
+    };
+    if options.is_print {
+        return Err("It only gives one answer and ends, so it cannot be moved".to_owned());
+    }
+    if options.kept.iter().map(String::len).sum::<usize>() > MAX_PROMPT {
+        return Err("The options it was started with are too long to take along".to_owned());
+    }
+    Ok(Some(options))
+}
+
 /// None when one of them is not text, because then it cannot be read.
 fn sorted(arguments: Vec<OsString>, sort: fn(&[String]) -> Options) -> Option<Options> {
     let arguments: Option<Vec<String>> = arguments
@@ -130,11 +153,14 @@ fn sorted(arguments: Vec<OsString>, sort: fn(&[String]) -> Options) -> Option<Op
 }
 
 /// The folder where Claude Code finds this conversation again.
-fn folder_with(folders: impl Iterator<Item = PathBuf>, id: &str) -> Result<PathBuf, String> {
-    let claude = claude_home().ok_or("The folder of Claude Code was not found")?;
+fn folder_with(
+    claude: &Path,
+    folders: impl Iterator<Item = PathBuf>,
+    id: &str,
+) -> Result<PathBuf, String> {
     let mut is_elsewhere = false;
     for folder in folders {
-        match saved(&claude, &folder, id) {
+        match saved(claude, &folder, id) {
             Ok(Saved::Here) => return Ok(folder),
             Ok(Saved::Elsewhere) => is_elsewhere = true,
             Ok(Saved::Nowhere) => {}
@@ -149,9 +175,8 @@ fn folder_with(folders: impl Iterator<Item = PathBuf>, id: &str) -> Result<PathB
 }
 
 /// Codex finds its conversations from every folder.
-fn is_saved_by_codex(id: &str) -> Result<(), String> {
-    let home = codex_home().ok_or("The folder of Codex was not found")?;
-    match file_of(&home, id) {
+fn is_saved_by_codex(home: &Path, id: &str) -> Result<(), String> {
+    match file_of(home, id) {
         Ok(Some(_)) => Ok(()),
         Ok(None) => Err("Nothing was asked in it yet, so there is nothing to move".to_owned()),
         Err(error) => Err(format!("Its conversation cannot be read: {error}")),
@@ -177,7 +202,17 @@ pub fn bring_in(app: AppHandle, card: String) -> Result<AgentId, String> {
     if !is_first.map_err(|error| error.to_string())? {
         return Err("It is being moved already".to_owned());
     }
-    let result = carry_over(&app, found);
+    let result = carry_over(found, END_LIMIT, |found, begin| {
+        launch(&app, found.tool, &found.folder, begin, Some(&found.session))
+    })
+    .map(|(agent, tab)| {
+        if let Some(tab) = tab {
+            let tabs = app.state::<Tabs>();
+            let mut tabs = tabs.0.lock().unwrap_or_else(PoisonError::into_inner);
+            tabs.insert(agent.clone(), tab);
+        }
+        agent
+    });
     log_failure(change(&app, |decks| {
         decks.real.release(&session, result.is_ok());
         // Its card says at once that the old copy is gone.
@@ -186,30 +221,31 @@ pub fn bring_in(app: AppHandle, card: String) -> Result<AgentId, String> {
     result
 }
 
-fn carry_over(app: &AppHandle, found: Found) -> Result<AgentId, String> {
+/// Ends the old copy, and only then starts the new one. Returns the tab the old
+/// one was in, too.
+fn carry_over(
+    mut found: Found,
+    limit: Duration,
+    launch: impl FnOnce(&Found, &Begin) -> Result<AgentId, String>,
+) -> Result<(AgentId, Option<Tab>), String> {
     let (name, again) = match found.tool {
         Tool::Claude => ("Claude Code", format!("claude --resume {}", found.session)),
         Tool::Codex => ("Codex", format!("codex resume {}", found.session)),
     };
     ask_to_end(found.process)
         .map_err(|error| format!("{name} could not be asked to quit: {error}"))?;
-    if !has_ended(found.process, END_LIMIT) {
+    if !has_ended(found.process, limit) {
         return Err(format!(
             "{name} did not quit, so nothing was moved. To quit it yourself, type /exit there. To go on later, type: {again}"
         ));
     }
     let begin = Begin::Resume {
         id: found.session.clone(),
-        options: found.options.map(|all| all.kept).unwrap_or_default(),
+        options: found.options.take().map(|all| all.kept).unwrap_or_default(),
     };
-    let agent = launch(app, found.tool, &found.folder, &begin, Some(&found.session))
+    let agent = launch(&found, &begin)
         .map_err(|problem| format!("{problem}. To go on in the old tab, type: {again}"))?;
-    if let Some(tab) = found.tab {
-        let tabs = app.state::<Tabs>();
-        let mut tabs = tabs.0.lock().unwrap_or_else(PoisonError::into_inner);
-        tabs.insert(agent.clone(), tab);
-    }
-    Ok(agent)
+    Ok((agent, found.tab))
 }
 
 /// Waits for it. What macOS does not know counts as still running.
@@ -259,6 +295,9 @@ pub fn show_in_old_tab(app: AppHandle, agent: String) -> Result<Option<String>, 
 }
 
 #[cfg(test)]
+mod decisions;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::process::Command;
@@ -282,6 +321,79 @@ mod tests {
         child.kill().expect("it still runs");
         child.wait().expect("it ends");
         assert!(has_ended(process, Duration::ZERO));
+    }
+
+    const ID: &str = "11111111-2222-3333-4444-555555555555";
+
+    /// A session of this script. It is ended for good with the returned child.
+    fn session(tool: Tool, script: &str) -> (std::process::Child, Found) {
+        let mut child = Command::new("/bin/sh")
+            .args(["-c", &format!("{script} echo ready; sleep 5; true")])
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .expect("a shell");
+        let mut ready = [0; 5];
+        let mut output = child.stdout.take().expect("its output");
+        std::io::Read::read_exact(&mut output, &mut ready).expect("it has begun");
+        let found = Found {
+            tool,
+            session: ID.to_owned(),
+            process: deckhand_process::with_id(child.id()).expect("it runs"),
+            folder: "/code/shop".into(),
+            options: Some(Options {
+                kept: vec!["--model".into(), "x".into()],
+                ..Options::default()
+            }),
+            tab: None,
+        };
+        (child, found)
+    }
+
+    #[test]
+    fn the_new_one_starts_only_when_the_old_one_is_gone() {
+        let (mut child, found) = session(Tool::Claude, "");
+        let old = found.process;
+        // Nobody else collects it, so it would stay as a zombie.
+        let waits = thread::spawn(move || child.wait());
+        let agent = AgentId::random();
+        let result = carry_over(found, END_LIMIT, |found, begin| {
+            assert_eq!(is_running(old), Some(false), "never two of them");
+            assert_eq!(found.folder, Path::new("/code/shop"));
+            let options = vec!["--model".to_owned(), "x".to_owned()];
+            let id = ID.to_owned();
+            assert_eq!(*begin, Begin::Resume { id, options });
+            Ok(agent.clone())
+        });
+        assert_eq!(result.expect("moved").0, agent);
+        waits.join().expect("no panic").expect("it ended");
+    }
+
+    #[test]
+    fn nothing_starts_when_the_old_one_refuses() {
+        let (mut child, found) = session(Tool::Codex, "trap '' TERM;");
+        let result = carry_over(found, Duration::from_millis(200), |_, _| {
+            panic!("there would be two of them")
+        });
+        let problem = result.err().expect("not moved");
+        assert!(problem.starts_with("Codex did not quit"), "{problem}");
+        assert!(
+            problem.ends_with(&format!("codex resume {ID}")),
+            "{problem}"
+        );
+        child.kill().expect("it still runs");
+        child.wait().expect("it ends");
+    }
+
+    #[test]
+    fn it_says_how_to_go_on_when_the_new_one_does_not_start() {
+        let (mut child, found) = session(Tool::Claude, "");
+        let waits = thread::spawn(move || child.wait());
+        let result = carry_over(found, END_LIMIT, |_, _| Err("tmux is missing".to_owned()));
+        assert_eq!(
+            result.err().expect("not moved"),
+            format!("tmux is missing. To go on in the old tab, type: claude --resume {ID}")
+        );
+        waits.join().expect("no panic").expect("it ended");
     }
 
     #[test]
