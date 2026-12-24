@@ -137,3 +137,14 @@ fn neighbours_that_arrive_swapped_change_nothing_after() {
         }
     }
 }
+
+/// As when a project's own settings call the reporter too.
+#[test]
+fn events_that_arrive_twice_change_nothing() {
+    for ((name, json), _) in recordings() {
+        let events = events(json);
+        let twice = play(events.iter().flat_map(|event| [event, event]));
+        let second: Vec<_> = twice.into_iter().skip(1).step_by(2).collect();
+        assert_eq!(second, play(&events), "{name}");
+    }
+}

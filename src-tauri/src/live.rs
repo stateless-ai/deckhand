@@ -10,6 +10,7 @@ use deckhand_protocol::socket_path;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::connect;
 use crate::demo::script::script;
 use crate::ingest::{listener, mapping};
 use crate::sessions::card::Card;
@@ -116,11 +117,23 @@ fn now() -> Nanos {
     Nanos::try_from(since_epoch.as_nanos()).unwrap_or(Nanos::MAX)
 }
 
-/// Follows real sessions for as long as the app runs.
-pub fn follow_sessions(app: &AppHandle) {
+/// Makes Claude Code report its sessions, or says why that is not possible.
+pub fn connect(app: &AppHandle) {
+    let app = app.clone();
+    thread::spawn(move || {
+        if let Err(problem) = connect::connect() {
+            eprintln!("Cannot connect to Claude Code: {problem}");
+            log_failure(change(&app, |decks| decks.problem = Some(problem)));
+        }
+    });
+}
+
+/// Follows real sessions for as long as the app runs. False when it cannot.
+pub fn follow_sessions(app: &AppHandle) -> bool {
     let bound = socket_path()
         .ok_or_else(|| io::Error::other("there is no home folder"))
         .and_then(|path| listener::bind(&path));
+    let is_bound = bound.is_ok();
     match bound {
         Ok(socket) => {
             let app = app.clone();
@@ -147,6 +160,7 @@ pub fn follow_sessions(app: &AppHandle) {
             log_failure(change(&app, |decks| decks.real.tick(now())));
         }
     });
+    is_bound
 }
 
 /// Notices when a command the user approved starts. Sleeps while none waits,

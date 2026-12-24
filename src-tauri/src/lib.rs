@@ -1,3 +1,4 @@
+pub mod connect;
 pub mod demo;
 pub mod ingest;
 pub mod live;
@@ -21,8 +22,11 @@ pub fn run() {
                 .get_webview_window("main")
                 .ok_or("tauri.conf.json defines no main window")?;
             window.set_title(&app.package_info().name)?;
-            live::follow_sessions(app.handle());
-            if std::env::args().skip(1).any(|arg| arg == "--demo") {
+            let is_demo = std::env::args().skip(1).any(|arg| arg == "--demo");
+            if live::follow_sessions(app.handle()) && !is_demo {
+                live::connect(app.handle());
+            }
+            if is_demo {
                 live::play_demo(app.handle())?;
             }
             Ok(())

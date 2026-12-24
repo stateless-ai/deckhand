@@ -1,6 +1,6 @@
 # Slice 5: connect Deckhand to Claude Code
 
-Status: waiting for approval
+Status: approved 2026-12-23, together with the change to the owner's settings
 
 Until now only sessions in one test folder show up. After this slice, opening Deckhand is enough: every Claude Code session on this Mac shows up by itself.
 
@@ -16,12 +16,16 @@ Taking the entries out again is built and tested here, and gets its place in Set
 
 ## What gets added
 
-One entry for each of the 16 events Deckhand listens to. Each runs the small reporter from slice 3, which tells Deckhand what happened. It always succeeds, prints nothing and cannot block, approve or change anything Claude does. `WorktreeCreate` is never used, because a hook there replaces what Claude Code does itself.
+One entry for each of the 14 events Deckhand listens to. Each runs the small reporter from slice 3, which tells Deckhand what happened. It always succeeds, prints nothing and cannot block, approve or change anything Claude does. `WorktreeCreate` is never used, because a hook there replaces what Claude Code does itself.
+
+Claude Code does not wait for the reporter, except for `Interrupt`, where it ignores that wish, and `SessionEnd`, where nothing would be left to wait. Each entry has a time limit of 1 second. More than 1.5 would let every hook at the end of a session take longer.
+
+The entry is a line for the shell, `'…/deckhand-report' --tool claude 2>/dev/null || true`. A direct call without a shell would show an error in every session once the reporter is gone. The path is the only part that varies, and it is quoted.
 
 ## Keeping the settings file safe
 
 1. A file that is not valid JSON is left alone
-2. A dated backup is saved next to it first
+2. A dated backup is saved next to it first, as `settings.json.deckhand-backup-…`. For a linked file it goes beside the link, because the real one is often in a repository
 3. Every other setting, its order and the user's own hooks stay. Only spacing can change
 4. The new version is written beside the old one, read back, checked, and then swapped in. Permissions stay the same, and a linked file stays linked
 5. If the file changed in the meantime, Deckhand starts again from the new version
@@ -46,8 +50,10 @@ If hooks are switched off in the user's or a company's settings, Deckhand says s
 
 ## Files
 
-    src-tauri/src/connect/    reading and changing the settings
-    src/features/deck/        the line that says why sessions cannot show up
+    src-tauri/src/connect/       reading and changing the settings
+    src-tauri/tauri.conf.json    puts the reporter in the app
+
+The line that says why sessions cannot show up was already there since slice 3.
 
 No new dependencies. `serde_json` gets its option for keeping the order of keys. The reporter relies on sorted keys to pair requests, so it sorts them itself from then on, with a test.
 
@@ -55,3 +61,18 @@ No new dependencies. `serde_json` gets its option for keeping the order of keys.
 
 - Every case above passes
 - The owner has opened Deckhand and sees their own sessions, terminal and desktop app
+
+## Result, 2026-12-23
+
+- In real Claude Code, with settings in a temporary project folder: a session that was already open got its card on its next prompt, without a restart. A new one went from "Starting" to "Finished", with an approved command in between. `/clear` and quitting removed its card
+- With the app, its reporter and its socket gone, a session went on without an error
+- The whole hook takes about 5 ms
+- A second start wrote nothing, and a broken file stayed as it was
+- Test copies are debug builds, and any copy with `DECKHAND_SOCKET` set. They change settings only in a folder named in `DECKHAND_CLAUDE_FOLDER`. Starting with `--demo` changes none either
+
+Known limits:
+
+- Taking an entry out by hand does not last: Deckhand adds it again when it starts. Only taking them out through Deckhand is remembered
+- Settings an organization sends from claude.ai are not noticed, because where Claude Code keeps them is not documented
+- Claude Code before 2.1.335 does not know `Interrupt` and warns about it when a session starts. The tool check (12) should look at the version
+- After fixing a broken settings file, Deckhand has to be opened again

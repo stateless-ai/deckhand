@@ -92,3 +92,13 @@ Started 2026-12-23.
 **Found by the recordings:** when a question's permission request arrived before the question itself, its card kept saying "Needs you" after the answer. The two are sent milliseconds apart, so it could happen. Events written by hand had missed it.
 
 **Tried with real sessions:** a slow and a quick command approved, an edit approved, and a request refused, all through the real app. Its window was not looked at, because the Mac was locked. Printed statuses were.
+
+## Slice 5: connect to Claude Code
+
+Started 2026-12-23. All of it is hook install, so Claude wrote it and Qwen had no task.
+
+**Safety rules broken on purpose:** 13 of 14 were noticed by a test. The other is a second look at the file after the backup is written, for a change within those few milliseconds. It stays, untested.
+
+**What Claude got wrong:** the spec said 16 events, but Deckhand understands 14.
+
+**Tried with real sessions,** in a temporary project folder: one that was open before Deckhand, a new one, and one after Deckhand was deleted. The window was not looked at, because this session may not take pictures of the screen. Printed statuses were.

@@ -99,11 +99,32 @@ pub fn is_scripted(entrypoint: &str) -> bool {
     entrypoint == "sdk-cli"
 }
 
-/// The same input gives the same fingerprint. Object keys are already sorted.
+/// The same input gives the same fingerprint, whatever the order of its keys.
 fn fingerprint(input: &Value) -> String {
     let mut hasher = DefaultHasher::new();
-    input.to_string().hash(&mut hasher);
+    hash_sorted(input, &mut hasher);
     format!("{:016x}", hasher.finish())
+}
+
+fn hash_sorted(value: &Value, hasher: &mut DefaultHasher) {
+    match value {
+        Value::Object(fields) => {
+            let mut fields: Vec<_> = fields.iter().collect();
+            fields.sort_unstable_by_key(|(key, _)| *key);
+            ("object", fields.len()).hash(hasher);
+            for (key, value) in fields {
+                key.hash(hasher);
+                hash_sorted(value, hasher);
+            }
+        }
+        Value::Array(items) => {
+            ("array", items.len()).hash(hasher);
+            for item in items {
+                hash_sorted(item, hasher);
+            }
+        }
+        plain => plain.to_string().hash(hasher),
+    }
 }
 
 fn cut(mut text: String, max: usize) -> String {
@@ -170,6 +191,17 @@ mod tests {
         assert!(start.is_some());
         assert_eq!(start, same);
         assert_ne!(start, other);
+        let nested = |text: &str| {
+            fingerprint(
+                "PreToolUse",
+                serde_json::from_str(text).expect("valid JSON"),
+            )
+        };
+        let edits = nested(r#"{"edits":[{"old":"a","new":"b"},{"old":"c","new":"d"}]}"#);
+        let keys_moved = nested(r#"{"edits":[{"new":"b","old":"a"},{"new":"d","old":"c"}]}"#);
+        let items_moved = nested(r#"{"edits":[{"old":"c","new":"d"},{"old":"a","new":"b"}]}"#);
+        assert_eq!(edits, keys_moved);
+        assert_ne!(edits, items_moved);
     }
 
     #[test]

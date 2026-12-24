@@ -30,6 +30,8 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 
 - Claude Code ignores `async` on `Interrupt`, and Codex always runs `SessionEnd` synchronously.
 - Sessions show up by themselves. Deckhand adds its hooks when it starts, after a backup, without a button or a preview. This replaces "show exactly what will be added before writing".
+- Only the finished app changes the real settings. Debug builds and copies with `DECKHAND_SOCKET` set leave them alone.
+- Entries taken out through Deckhand stay out. Entries deleted by hand come back at the next start.
 - Settings files with comments or broken JSON: stop and change nothing.
 - Codex's `config.toml` is edited only to remove its own notifications, after showing the change and making a backup.
 - Respect `CODEX_HOME`.

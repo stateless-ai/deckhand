@@ -17,7 +17,7 @@ deckhand-process = { path = "../crates/process" }
 deckhand-protocol = { path = "../crates/protocol" }
 libc = "0.2"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
 tauri = { version = "2.13", features = [] }
 tauri-plugin-opener = "2"
 
