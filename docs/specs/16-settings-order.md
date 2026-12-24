@@ -10,5 +10,6 @@ One small pull request each:
 - **B: checkmarks for the agents in use**
 - **C: GitHub org as a list**
 - **D: the app that opens files**
+- **E: the desktop apps apart from the terminal versions**, in the agents and in what is installed. Added after the owner missed them
 
 Nothing is lost: an older `settings.json` goes on working. Its one `githubOwner` becomes the first org.

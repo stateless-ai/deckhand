@@ -52,6 +52,13 @@ it("shows tool, model, title, folder, branch, status, reason and message", () =>
   expect(screen.getByText("Do the thing")).toBeInTheDocument();
 });
 
+it("says when a session runs in the desktop app", () => {
+  const place = { kind: "claude", app: "Claude" } as const;
+  render(<Card session={make({ place })} onClose={vi.fn()} />);
+  expect(screen.getByText("Claude desktop")).toBeInTheDocument();
+  expect(screen.queryByText("Claude Code")).toBeNull();
+});
+
 it("model null, branch null and message null leave no null text", () => {
   const { container } = render(
     <Card

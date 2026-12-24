@@ -31,6 +31,7 @@ const options: StartOptions = {
   tools: ["claude", "codex"],
   problem: null,
   desktops: ["claude"],
+  terminals: ["claude", "codex"],
   places: [
     {
       folder: "~/code",
@@ -191,9 +192,24 @@ it("starts Codex in its own app when that is there", async () => {
   });
   show();
   fireEvent.click(await screen.findByRole("radio", { name: "Codex" }));
-  fireEvent.click(screen.getByRole("radio", { name: "In the Codex app" }));
+  fireEvent.click(screen.getByRole("radio", { name: "In Codex desktop" }));
   press("one");
   const sent = { tool: "codex", folder: "/code/one", prompt: "" };
+  await waitFor(() => expect(startInDesktop).toHaveBeenCalledWith(sent));
+  expect(startAgent).not.toHaveBeenCalled();
+});
+
+it("only offers the desktop app when the terminal one is not used", async () => {
+  vi.mocked(loadStartOptions).mockResolvedValue({
+    ...options,
+    tools: ["claude"],
+    terminals: [],
+  });
+  show();
+  expect(await screen.findByText("In Claude desktop")).toBeInTheDocument();
+  expect(screen.queryByRole("radio", { name: "In Deckhand" })).toBeNull();
+  press("one");
+  const sent = { tool: "claude", folder: "/code/one", prompt: "" };
   await waitFor(() => expect(startInDesktop).toHaveBeenCalledWith(sent));
   expect(startAgent).not.toHaveBeenCalled();
 });

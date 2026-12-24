@@ -307,7 +307,9 @@ impl Deck {
     pub fn view_of(&self, session: &str) -> Option<Card> {
         let mut shown = self.sessions.get(session)?.clone();
         shown.hidden = None;
-        shown.card(&self.details.get(session).cloned().unwrap_or_default())
+        let mut card = shown.card(&self.details.get(session).cloned().unwrap_or_default())?;
+        card.place = self.place_of(self.sessions.get(session)?).cloned();
+        Some(card)
     }
 
     /// The state of an agent, or None when there is no such agent any more.

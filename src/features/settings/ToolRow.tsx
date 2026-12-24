@@ -2,15 +2,29 @@ import { useEffect, useRef, useState } from "react";
 import type { InstalledTool } from "../../lib/settings";
 
 const labels: Record<InstalledTool["id"], { name: string; for: string }> = {
-  claude: { name: "Claude Code", for: "The agent on your cards" },
+  claude: { name: "Claude Code", for: "The agent in a terminal or a card" },
+  claudeDesktop: {
+    name: "Claude desktop",
+    for: "The desktop app. Its sessions get cards too",
+  },
   tmux: { name: "tmux", for: "Keeps agents running when Deckhand is closed" },
   git: {
     name: "git",
     for: "Shows branches and work that is not saved yet",
   },
   gh: { name: "GitHub CLI", for: "Shows pull requests, issues and My work" },
-  codex: { name: "Codex", for: "Another agent, if you use it" },
+  codex: { name: "Codex", for: "Another agent in a terminal or a card" },
+  codexDesktop: {
+    name: "Codex desktop",
+    for: "The desktop app. Its sessions get cards too",
+  },
 };
+
+const optional: InstalledTool["id"][] = [
+  "claudeDesktop",
+  "codex",
+  "codexDesktop",
+];
 
 type CopyState = "Copy" | "Copied" | "Not copied";
 
@@ -19,9 +33,9 @@ export function ToolRow({ tool }: { tool: InstalledTool }) {
   const [copy, setCopy] = useState<CopyState>("Copy");
   const timer = useRef<number | undefined>(undefined);
   const command = tool.command;
-  // Codex is a matter of taste, so nothing is wrong without it.
+  // These are a matter of taste, so nothing is wrong without them.
   const isFine = tool.isFound && tool.note === null;
-  const isOptional = !tool.isFound && tool.id === "codex";
+  const isOptional = !tool.isFound && optional.includes(tool.id);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 

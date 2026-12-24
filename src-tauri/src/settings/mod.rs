@@ -31,6 +31,40 @@ pub enum Look {
     Dark,
 }
 
+/// An agent in one of its two forms.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AgentName {
+    Claude,
+    ClaudeDesktop,
+    Codex,
+    CodexDesktop,
+}
+
+impl AgentName {
+    /// In the order they are shown.
+    pub const ALL: [Self; 4] = [
+        Self::Claude,
+        Self::ClaudeDesktop,
+        Self::Codex,
+        Self::CodexDesktop,
+    ];
+
+    pub fn in_terminal(tool: Tool) -> Self {
+        match tool {
+            Tool::Claude => Self::Claude,
+            Tool::Codex => Self::Codex,
+        }
+    }
+
+    pub fn desktop(tool: Tool) -> Self {
+        match tool {
+            Tool::Claude => Self::ClaudeDesktop,
+            Tool::Codex => Self::CodexDesktop,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
@@ -38,7 +72,7 @@ pub struct Settings {
     /// How many cards are beside each other.
     pub columns: u8,
     /// The agents the user has. Only these are offered for a new one.
-    pub agents: Vec<Tool>,
+    pub agents: Vec<AgentName>,
     /// Folders that hold repos, or are one. `~` works.
     pub repo_folders: Vec<String>,
     /// Where a repo is looked for when only its name is typed. The user's own
@@ -62,7 +96,7 @@ impl Default for Settings {
         Self {
             theme: Look::System,
             columns: 4,
-            agents: vec![Tool::Claude, Tool::Codex],
+            agents: AgentName::ALL.to_vec(),
             repo_folders: Vec::new(),
             github_orgs: Vec::new(),
             issue_prompt: "Implement this GitHub issue: {url}".to_owned(),
@@ -244,6 +278,12 @@ pub fn file(folder: &Path) -> Result<PathBuf, String> {
 }
 
 impl Settings {
+    /// In either form.
+    pub fn uses(&self, tool: Tool) -> bool {
+        let forms = [AgentName::in_terminal(tool), AgentName::desktop(tool)];
+        forms.iter().any(|name| self.agents.contains(name))
+    }
+
     /// What this terminal is called. The user's own goes by its program.
     pub fn name_of(&self, terminal: Choice) -> String {
         if let Some(app) = terminal.app() {
@@ -391,12 +431,12 @@ mod tests {
 
         assert_eq!(set("columns", 3.into()), Ok(()));
         assert_eq!(set("theme", "dark".into()), Ok(()));
-        assert_eq!(set("agents", vec!["codex"].into()), Ok(()));
+        assert_eq!(set("agents", vec!["codexDesktop"].into()), Ok(()));
         assert_eq!(set("terminalCommand", "kitty {command}".into()), Ok(()));
         assert_eq!(set("terminal", "custom".into()), Ok(()));
         let saved = read(&folder).expect("valid");
         assert_eq!((saved.columns, saved.theme), (3, Look::Dark));
-        assert_eq!(saved.agents, [Tool::Codex]);
+        assert_eq!(saved.agents, [AgentName::CodexDesktop]);
         assert!(text().contains("\"later\": 1"));
 
         let before = text();

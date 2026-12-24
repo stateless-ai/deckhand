@@ -22,6 +22,7 @@ use crate::live::facts::{Facts, settings};
 use crate::places::apps::{Known, open_link};
 use crate::places::{self, claude};
 use crate::sessions::event::Tool;
+use crate::settings::AgentName;
 use crate::tools::Tools;
 
 /// Bytes. tmux takes about 16,000 for the whole command.
@@ -36,6 +37,8 @@ pub struct Options {
     problem: Option<String>,
     /// Those whose desktop app is here, where a session can start instead.
     desktops: Vec<Tool>,
+    /// Those that can start in Deckhand.
+    terminals: Vec<Tool>,
     places: Vec<Place>,
 }
 
@@ -45,40 +48,54 @@ pub fn get_start_options(app: AppHandle) -> Result<Options, String> {
     let tools = app
         .state::<Facts>()
         .tools_with(|tools| tools.has_claude || tools.has_codex);
-    // In a fixed order, whatever the file says.
-    let used = || {
-        [Tool::Claude, Tool::Codex]
-            .into_iter()
-            .filter(|tool| settings.agents.contains(tool))
+    let here = installed(&tools);
+    let offers = |name| settings.agents.contains(&name) && here.contains(&name);
+    let those = |form: fn(Tool) -> AgentName| -> Vec<Tool> {
+        let both = [Tool::Claude, Tool::Codex].into_iter();
+        both.filter(|tool| offers(form(*tool))).collect()
     };
-    let known: Vec<Tool> = used()
-        .filter(|tool| match tool {
-            Tool::Claude => tools.has_claude,
-            Tool::Codex => tools.has_codex,
-        })
+    let (terminals, desktops) = (those(AgentName::in_terminal), those(AgentName::desktop));
+    let known: Vec<Tool> = [Tool::Claude, Tool::Codex]
+        .into_iter()
+        .filter(|tool| terminals.contains(tool) || desktops.contains(tool))
         .collect();
     let problem = if known.is_empty() {
         Some(none_found(&settings.agents))
+    } else if terminals.is_empty() {
+        // The desktop apps need no tmux.
+        None
     } else {
         app.state::<Agents>().tmux(&app).err()
     };
     Ok(Options {
         tools: known,
         problem,
-        desktops: used()
-            .filter(|tool| desktop(*tool).find().is_some())
-            .collect(),
+        desktops,
+        terminals,
         places: repos::list(&settings.repo_folders),
     })
 }
 
-fn none_found(used: &[Tool]) -> String {
+fn none_found(used: &[AgentName]) -> String {
     match used {
-        [Tool::Claude] => "Claude Code was not found on this Mac",
-        [Tool::Codex] => "Codex was not found on this Mac",
-        _ => "Neither Claude Code nor Codex was found on this Mac",
+        [AgentName::Claude] => "Claude Code was not found on this Mac",
+        [AgentName::ClaudeDesktop] => "Claude desktop was not found on this Mac",
+        [AgentName::Codex] => "Codex was not found on this Mac",
+        [AgentName::CodexDesktop] => "Codex desktop was not found on this Mac",
+        _ => "None of the agents you use was found on this Mac",
     }
     .to_owned()
+}
+
+/// Both forms of each agent, as far as they are on this Mac.
+pub fn installed(tools: &Tools) -> Vec<AgentName> {
+    let is_here = |name: &AgentName| match name {
+        AgentName::Claude => tools.has_claude,
+        AgentName::ClaudeDesktop => Known::Claude.find().is_some(),
+        AgentName::Codex => tools.has_codex,
+        AgentName::CodexDesktop => Known::Codex.find().is_some(),
+    };
+    AgentName::ALL.into_iter().filter(is_here).collect()
 }
 
 /// Lets the user choose a folder. None when they did not.
@@ -162,6 +179,7 @@ pub struct Form {
     tools: Vec<Tool>,
     problem: Option<String>,
     desktops: Vec<Tool>,
+    terminals: Vec<Tool>,
     /// None when the repo is not on this Mac.
     folder: Option<String>,
     has_repo_folder: bool,
@@ -204,7 +222,8 @@ pub fn get_start_form(app: AppHandle, item: Item) -> Result<Form, String> {
         let of_codex = connect::codex_home()
             .map(|home| codex::list(&home, folder, &branch, &open))
             .unwrap_or_default();
-        let uses = |tool| settings.agents.contains(&tool);
+        // They go on in Deckhand.
+        let uses = |tool| settings.agents.contains(&AgentName::in_terminal(tool));
         [
             (uses(Tool::Claude), of_claude),
             (uses(Tool::Codex), of_codex),
@@ -223,6 +242,7 @@ pub fn get_start_form(app: AppHandle, item: Item) -> Result<Form, String> {
         tools: options.tools,
         problem: options.problem,
         desktops: options.desktops,
+        terminals: options.terminals,
         folder,
         has_repo_folder: !settings.repo_folders.is_empty(),
         branch,

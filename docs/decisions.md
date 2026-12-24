@@ -98,7 +98,8 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 
 - Settings have a window of their own. Each change is saved at once, and what cannot be used is not saved and says why. There is no Save button.
 - Since slice 16 the terminal comes first and the look last. What is installed is only shown in the first steps.
-- "Agents you use" decides which agents New agent and My work offer, and whether Deckhand says that Codex waits for an OK. A session of an unchecked agent still gets its card, because showing all sessions is what Deckhand is for. One always stays checked.
+- A card and its conversation say "Claude desktop" or "Codex desktop" when the session runs in the desktop app, and "Claude Code" or "Codex" otherwise. The same names are in Settings and in what is installed.
+- "Agents you use" lists Claude Code, Claude desktop, Codex and Codex desktop, each by itself. New agent and My work offer only the checked ones that are on this Mac. Deckhand says that Codex waits for an OK when either form of it is checked. A session of an unchecked agent still gets its card, because showing all sessions is what Deckhand is for. One always stays checked. What is installed lists the same four.
 - A repo that is typed without its owner is looked for in each GitHub org of the list, from top to bottom, and then in the user's own account. The one `githubOwner` of older settings files is the first org until the list is changed.
 - "Open files with" offers the apps that macOS lists for the settings file. Without a choice it is the Mac's own app for text. An app that is gone stays chosen and is marked, so nothing changes by itself.
 - The file stays `settings.json`, for people who like to edit it. It gets no backup at each change, because only Deckhand and the user write it. The settings of Claude Code still do.

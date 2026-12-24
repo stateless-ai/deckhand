@@ -16,6 +16,8 @@ const optionsSchema = z.object({
   problem: z.string().nullable(),
   /** Those whose desktop app is here, where a session can start instead. */
   desktops: z.array(toolSchema),
+  /** Those that can start in Deckhand. */
+  terminals: z.array(toolSchema),
   places: z.array(placeSchema),
 });
 export type StartOptions = z.infer<typeof optionsSchema>;
@@ -24,6 +26,7 @@ const formSchema = z.object({
   tools: z.array(toolSchema),
   problem: z.string().nullable(),
   desktops: z.array(toolSchema),
+  terminals: z.array(toolSchema),
   /** Null when the repo is not on this Mac. */
   folder: z.string().nullable(),
   hasRepoFolder: z.boolean(),

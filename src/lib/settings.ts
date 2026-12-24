@@ -1,6 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
-import { toolSchema as toolNameSchema } from "./session";
 
 export const themeSchema = z.enum(["system", "light", "dark"]);
 export type Theme = z.infer<typeof themeSchema>;
@@ -12,11 +11,20 @@ export const columnsSchema = z.union([
 ]);
 export type ColumnCount = z.infer<typeof columnsSchema>;
 
+/** Each agent, in a terminal and as a desktop app. */
+export const agentNameSchema = z.enum([
+  "claude",
+  "claudeDesktop",
+  "codex",
+  "codexDesktop",
+]);
+export type AgentName = z.infer<typeof agentNameSchema>;
+
 const settingsSchema = z.object({
   theme: themeSchema,
   columns: columnsSchema,
   /** The agents the user has. Only these are offered for a new one. */
-  agents: z.array(toolNameSchema),
+  agents: z.array(agentNameSchema),
   repoFolders: z.array(z.string()),
   /** Where a repo is looked for when only its name is typed. */
   githubOrgs: z.array(z.string()),
@@ -46,7 +54,7 @@ const folderSchema = z.object({
 export type RepoFolder = z.infer<typeof folderSchema>;
 
 const toolSchema = z.object({
-  id: z.enum(["claude", "tmux", "git", "gh", "codex"]),
+  id: z.enum([...agentNameSchema.options, "tmux", "git", "gh"]),
   isFound: z.boolean(),
   /** Its path or version, or the account it is signed in to. */
   about: z.string().nullable(),
@@ -93,6 +101,11 @@ export async function loadRepoFolders(): Promise<RepoFolder[]> {
 
 export async function removeRepoFolder(folder: string): Promise<void> {
   await invoke("remove_repo_folder", { folder });
+}
+
+/** The agents that are on this Mac. */
+export async function loadAgents(): Promise<AgentName[]> {
+  return z.array(agentNameSchema).parse(await invoke("get_agents"));
 }
 
 /** Looks for all of them again. */

@@ -64,10 +64,14 @@ it("saves which agents are in use, or says why not", async () => {
   const codex = () => screen.getByRole("checkbox", { name: "Codex" });
   await act(async () => fireEvent.click(codex()));
   expect(core.of("change_setting")).toEqual([
-    { key: "agents", value: ["claude"] },
+    { key: "agents", value: ["claude", "claudeDesktop", "codexDesktop"] },
   ]);
   expect(codex()).not.toBeChecked();
-  expect(screen.getByRole("checkbox", { name: "Claude Code" })).toBeDisabled();
+  expect(
+    await screen.findByRole("checkbox", {
+      name: "Codex desktop (not installed)",
+    }),
+  ).toBeChecked();
   core.refuse("change_setting", "The disk is full");
   await act(async () => fireEvent.click(codex()));
   expect(screen.getByText("The disk is full")).toBeInTheDocument();

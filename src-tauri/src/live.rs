@@ -87,7 +87,7 @@ impl Decks {
             needs_setup: self.needs_setup,
             waits_for_codex: self.waits_for_codex
                 && self.demo.is_none()
-                && self.settings.agents.contains(&Tool::Codex),
+                && self.settings.uses(Tool::Codex),
         }
     }
 }

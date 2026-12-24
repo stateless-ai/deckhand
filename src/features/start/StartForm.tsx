@@ -79,7 +79,7 @@ export function StartForm({
 
   const tool = chosen ?? form?.tools[0] ?? null;
   const desktops = form?.desktops ?? [];
-  const where = placeFor(chosenWhere, tool, desktops);
+  const where = placeFor(chosenWhere, tool, form);
   const isIssue = row.branch === null;
   // The desktop apps only get new ones.
   const earlier =
@@ -120,6 +120,7 @@ export function StartForm({
             {desktops.includes(tool) && (
               <WhereChoice
                 tool={tool}
+                hasTerminal={form.terminals.includes(tool)}
                 value={where}
                 onChange={setChosenWhere}
               />

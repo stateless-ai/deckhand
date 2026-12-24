@@ -27,6 +27,7 @@ vi.mock("../../lib/details", () => ({
 const head: Update["head"] = {
   session: "11111111-2222-3333-4444-555555555555",
   tool: "claude",
+  place: null,
   model: "opus",
   title: "Fix the login",
   path: "/code/shop",
