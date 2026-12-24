@@ -31,25 +31,11 @@ impl<T> List<T> {
 pub struct Author {
     #[serde(rename = "__typename")]
     pub kind: String,
-    pub login: String,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct Oid {
-    pub oid: String,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct Opinion {
-    pub state: String,
-    pub author: Option<Author>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct ReviewNode {
-    pub state: String,
     pub author: Option<Author>,
-    pub commit: Option<Oid>,
     pub comments: List<()>,
 }
 

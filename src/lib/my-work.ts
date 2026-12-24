@@ -35,7 +35,6 @@ export const troubleSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("limited") }),
   z.object({ kind: z.literal("offline") }),
   z.object({ kind: z.literal("too_slow") }),
-  z.object({ kind: z.literal("settings"), reason: z.string() }),
   z.object({ kind: z.literal("other"), reason: z.string() }),
 ]);
 export type Trouble = z.infer<typeof troubleSchema>;

@@ -47,17 +47,6 @@ pub enum PullRequestState {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Review {
-    Approved,
-    ChangesRequested,
-    MoreNeeded,
-    Needed,
-    /// Nobody has reviewed it, and the repo does not ask for it.
-    None,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
 pub enum Sync {
     UpToDate,
     Behind,
@@ -72,14 +61,6 @@ pub struct Checks {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BotReview {
-    pub name: String,
-    pub verdict: String,
-    pub older_commit: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct PullRequest {
     pub number: u32,
     pub title: String,
@@ -88,8 +69,6 @@ pub struct PullRequest {
     pub branch: String,
     pub target: String,
     pub checks: Option<Checks>,
-    pub review: Review,
-    pub bots: Vec<BotReview>,
     pub sync: Sync,
     pub comments: u32,
     pub additions: u32,

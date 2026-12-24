@@ -1,20 +1,13 @@
-//! What a card says about a pull request's checks, reviews and comments.
+//! What a card says about a pull request's checks and comments.
 
 use std::collections::BTreeMap;
 
-use super::answer::{Author, CheckNode, CommentNode, List, Opinion, ReviewNode, Rollup};
-use crate::sessions::card::{BotReview, Checks, Review};
+use super::answer::{Author, CheckNode, CommentNode, List, ReviewNode, Rollup};
+use crate::sessions::card::Checks;
 
-/// Whether the author is a bot: its kind is exactly "Bot", or its login is in
-/// `bots`, ignoring ASCII upper and lower case.
-pub fn is_bot(author: Option<&Author>, bots: &[String]) -> bool {
-    let Some(author) = author else {
-        return false;
-    };
-    author.kind == "Bot"
-        || bots
-            .iter()
-            .any(|bot| bot.eq_ignore_ascii_case(&author.login))
+/// Whether GitHub calls the author a bot.
+fn is_bot(author: Option<&Author>) -> bool {
+    author.is_some_and(|author| author.kind == "Bot")
 }
 
 /// The thing two runs of the same check agree on.
@@ -163,81 +156,15 @@ pub fn checks(rollup: Option<&Rollup>) -> Option<Checks> {
     })
 }
 
-pub fn review(decision: Option<&str>, opinions: &List<Opinion>, bots: &[String]) -> Review {
-    let people: Vec<&Opinion> = opinions
-        .iter()
-        .filter(|o| !is_bot(o.author.as_ref(), bots))
-        .collect();
-    if people.iter().any(|o| o.state == "CHANGES_REQUESTED") {
-        return Review::ChangesRequested;
-    }
-    if people.iter().any(|o| o.state == "APPROVED") {
-        return if decision == Some("REVIEW_REQUIRED") {
-            Review::MoreNeeded
-        } else {
-            Review::Approved
-        };
-    }
-    if decision.is_some() {
-        return Review::Needed;
-    }
-    Review::None
-}
-
-pub fn bot_reviews(reviews: &List<ReviewNode>, head: &str, bots: &[String]) -> Vec<BotReview> {
-    // Oldest first, so the last entry for each bot is its last review.
-    let mut last: BTreeMap<String, &ReviewNode> = BTreeMap::new();
-    for review in reviews.iter() {
-        if review.state == "PENDING" {
-            continue;
-        }
-        let Some(author) = review.author.as_ref() else {
-            continue;
-        };
-        if !is_bot(Some(author), bots) {
-            continue;
-        }
-        last.insert(author.login.clone(), review);
-    }
-
-    // The map is keyed by name, so this comes out sorted by name.
-    last.into_iter()
-        .map(|(name, review)| {
-            let verdict = match review.state.as_str() {
-                "APPROVED" => "Approved".to_string(),
-                "CHANGES_REQUESTED" => "Changes requested".to_string(),
-                "DISMISSED" => "Dismissed".to_string(),
-                _ => match review.comments.total {
-                    0 => "Commented".to_string(),
-                    1 => "1 comment".to_string(),
-                    n => format!("{n} comments"),
-                },
-            };
-            let older_commit = review
-                .commit
-                .as_ref()
-                .is_some_and(|commit| commit.oid != head);
-            BotReview {
-                name,
-                verdict,
-                older_commit,
-            }
-        })
-        .collect()
-}
-
-pub fn people_comments(
-    comments: &List<CommentNode>,
-    reviews: &List<ReviewNode>,
-    bots: &[String],
-) -> u32 {
+/// How many comments people wrote, also in the code.
+pub fn people_comments(comments: &List<CommentNode>, reviews: &List<ReviewNode>) -> u32 {
     let in_comments = comments
         .iter()
-        .filter(|comment| !is_bot(comment.author.as_ref(), bots))
+        .filter(|comment| !is_bot(comment.author.as_ref()))
         .fold(0u32, |sum, _| sum.saturating_add(1));
     let in_reviews = reviews
         .iter()
-        .filter(|r| !is_bot(r.author.as_ref(), bots))
+        .filter(|r| !is_bot(r.author.as_ref()))
         .fold(0u32, |sum, review| {
             sum.saturating_add(review.comments.total)
         });
@@ -300,26 +227,8 @@ mod tests {
         }
     }
 
-    fn opinion(state: &str, author: serde_json::Value) -> serde_json::Value {
-        serde_json::json!({"state": state, "author": author})
-    }
-
-    fn review_node(
-        state: &str,
-        author: serde_json::Value,
-        commit: Option<&str>,
-        comments: u32,
-    ) -> serde_json::Value {
-        serde_json::json!({
-            "state": state,
-            "author": author,
-            "commit": commit.map(|c| serde_json::json!({"oid": c})),
-            "comments": {"totalCount": comments, "nodes": []}
-        })
-    }
-
-    fn no_bots() -> Vec<String> {
-        Vec::new()
+    fn review_node(author: serde_json::Value, comments: u32) -> serde_json::Value {
+        serde_json::json!({ "author": author, "comments": { "totalCount": comments } })
     }
 
     #[test]
@@ -623,166 +532,6 @@ mod tests {
     }
 
     #[test]
-    fn changes_requested_wins() {
-        let opinions = list(&[
-            opinion("APPROVED", user("sam")),
-            opinion("CHANGES_REQUESTED", user("ada")),
-        ]);
-        assert_eq!(
-            review(Some("APPROVED"), &opinions, &no_bots()),
-            Review::ChangesRequested
-        );
-    }
-
-    #[test]
-    fn approved_with_review_required_is_more_needed() {
-        let opinions = list(&[opinion("APPROVED", user("sam"))]);
-        assert_eq!(
-            review(Some("REVIEW_REQUIRED"), &opinions, &no_bots()),
-            Review::MoreNeeded
-        );
-    }
-
-    #[test]
-    fn approved_without_review_required_is_approved() {
-        let opinions = list(&[opinion("APPROVED", user("sam"))]);
-        assert_eq!(review(None, &opinions, &no_bots()), Review::Approved);
-    }
-
-    #[test]
-    fn decision_without_opinions_is_needed() {
-        assert_eq!(
-            review(Some("APPROVED"), &list(&[]), &no_bots()),
-            Review::Needed
-        );
-    }
-
-    #[test]
-    fn no_opinions_and_no_decision_is_none() {
-        assert_eq!(review(None, &list(&[]), &no_bots()), Review::None);
-    }
-
-    #[test]
-    fn a_bot_approval_alone_with_a_decision_gives_needed() {
-        let opinions = list(&[opinion("APPROVED", bot("review-bot"))]);
-        assert_eq!(
-            review(Some("APPROVED"), &opinions, &no_bots()),
-            Review::Needed
-        );
-    }
-
-    #[test]
-    fn a_named_bot_with_user_kind_is_filtered_ignoring_case() {
-        let opinions = list(&[opinion("APPROVED", user("SAM"))]);
-        assert_eq!(review(None, &opinions, &["sam".to_string()]), Review::None);
-    }
-
-    #[test]
-    fn a_persons_approval_next_to_a_bot_changes_requested_is_approved() {
-        let opinions = list(&[
-            opinion("CHANGES_REQUESTED", bot("review-bot")),
-            opinion("APPROVED", user("sam")),
-        ]);
-        assert_eq!(review(None, &opinions, &no_bots()), Review::Approved);
-    }
-
-    #[test]
-    fn a_deleted_accounts_approval_counts() {
-        let opinions = list(&[opinion("APPROVED", serde_json::Value::Null)]);
-        assert_eq!(review(None, &opinions, &no_bots()), Review::Approved);
-    }
-
-    #[test]
-    fn only_the_last_review_of_each_bot_counts() {
-        let reviews = list(&[
-            review_node("APPROVED", bot("review-bot"), Some("head"), 0),
-            review_node("CHANGES_REQUESTED", bot("review-bot"), Some("head"), 0),
-        ]);
-        let got = bot_reviews(&reviews, "head", &no_bots());
-        assert_eq!(got.len(), 1);
-        assert_eq!(got[0].name, "review-bot");
-        assert_eq!(got[0].verdict, "Changes requested");
-    }
-
-    #[test]
-    fn a_different_commit_is_older() {
-        let reviews = list(&[review_node("APPROVED", bot("review-bot"), Some("old"), 0)]);
-        let got = bot_reviews(&reviews, "head", &no_bots());
-        assert!(got[0].older_commit);
-    }
-
-    #[test]
-    fn no_commit_is_not_older() {
-        let reviews = list(&[review_node("APPROVED", bot("review-bot"), None, 0)]);
-        let got = bot_reviews(&reviews, "head", &no_bots());
-        assert!(!got[0].older_commit);
-    }
-
-    #[test]
-    fn each_state_gives_its_verdict_text() {
-        let reviews = list(&[
-            review_node("APPROVED", bot("a"), Some("head"), 0),
-            review_node("CHANGES_REQUESTED", bot("b"), Some("head"), 0),
-            review_node("DISMISSED", bot("c"), Some("head"), 0),
-        ]);
-        let got = bot_reviews(&reviews, "head", &no_bots());
-        assert_eq!(
-            got.iter()
-                .map(|b| (b.name.as_str(), b.verdict.as_str()))
-                .collect::<Vec<_>>(),
-            vec![
-                ("a", "Approved"),
-                ("b", "Changes requested"),
-                ("c", "Dismissed"),
-            ]
-        );
-    }
-
-    #[test]
-    fn comment_counts_give_their_verdict_text() {
-        let reviews = list(&[
-            review_node("COMMENTED", bot("a"), Some("head"), 1),
-            review_node("COMMENTED", bot("b"), Some("head"), 3),
-            review_node("COMMENTED", bot("c"), Some("head"), 0),
-        ]);
-        let got = bot_reviews(&reviews, "head", &no_bots());
-        assert_eq!(
-            got.iter()
-                .map(|b| (b.name.as_str(), b.verdict.as_str()))
-                .collect::<Vec<_>>(),
-            vec![("a", "1 comment"), ("b", "3 comments"), ("c", "Commented")]
-        );
-    }
-
-    #[test]
-    fn people_never_appear() {
-        let reviews = list(&[
-            review_node("APPROVED", user("sam"), Some("head"), 0),
-            review_node("APPROVED", bot("review-bot"), Some("head"), 0),
-        ]);
-        let got = bot_reviews(&reviews, "head", &["other".to_string()]);
-        assert_eq!(got.len(), 1);
-        assert_eq!(got[0].name, "review-bot");
-    }
-
-    #[test]
-    fn a_pending_review_is_skipped_so_an_older_one_counts() {
-        let reviews = list(&[
-            review_node("APPROVED", bot("review-bot"), Some("head"), 0),
-            review_node("PENDING", bot("review-bot"), Some("head"), 0),
-        ]);
-        let got = bot_reviews(&reviews, "head", &no_bots());
-        assert_eq!(got.len(), 1);
-        assert_eq!(got[0].verdict, "Approved");
-    }
-
-    #[test]
-    fn only_a_pending_review_gives_nothing() {
-        let reviews = list(&[review_node("PENDING", bot("review-bot"), Some("head"), 0)]);
-        assert!(bot_reviews(&reviews, "head", &no_bots()).is_empty());
-    }
-
-    #[test]
     fn people_comments_counts_people_in_both_lists() {
         let comments = list(&[
             serde_json::json!({"author": user("sam")}),
@@ -790,21 +539,16 @@ mod tests {
             serde_json::json!({"author": user("ada")}),
         ]);
         let reviews = list(&[
-            review_node("COMMENTED", user("sam"), Some("head"), 3),
-            review_node("COMMENTED", bot("review-bot"), Some("head"), 5),
+            review_node(user("sam"), 3),
+            review_node(bot("review-bot"), 5),
         ]);
-        assert_eq!(people_comments(&comments, &reviews, &no_bots()), 5);
+        assert_eq!(people_comments(&comments, &reviews), 5);
     }
 
     #[test]
     fn a_deleted_account_counts_as_a_person() {
         let comments = list(&[serde_json::json!({"author": null})]);
-        let reviews = list(&[review_node(
-            "COMMENTED",
-            serde_json::Value::Null,
-            Some("head"),
-            2,
-        )]);
-        assert_eq!(people_comments(&comments, &reviews, &no_bots()), 3);
+        let reviews = list(&[review_node(serde_json::Value::Null, 2)]);
+        assert_eq!(people_comments(&comments, &reviews), 3);
     }
 }

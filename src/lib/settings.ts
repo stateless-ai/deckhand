@@ -20,9 +20,6 @@ const settingsSchema = z.object({
   pullRequestPrompt: z.string(),
   terminal: z.enum(["ghostty", "terminal", "iterm", "custom"]).nullable(),
   terminalCommand: z.string().nullable(),
-  hide: z.array(z.string()),
-  reviewBots: z.array(z.string()),
-  issueBranch: z.string(),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 

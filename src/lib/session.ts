@@ -51,22 +51,6 @@ export const pullRequestSchema = z.object({
       failing: z.array(z.string()),
     })
     .nullable(),
-  /** People only. Bots are listed separately and never count as approval. */
-  review: z.enum([
-    "approved",
-    "changes_requested",
-    "more_needed",
-    "needed",
-    "none",
-  ]),
-  bots: z.array(
-    z.object({
-      name: z.string(),
-      verdict: z.string(),
-      /** The verdict was for an earlier commit than the current one. */
-      olderCommit: z.boolean(),
-    }),
-  ),
   sync: z.enum(["up_to_date", "behind", "conflicts"]),
   /** From people, not bots. */
   comments: count,

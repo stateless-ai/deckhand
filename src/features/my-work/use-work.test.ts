@@ -57,18 +57,17 @@ it("keeps the last list and its time when GitHub does not answer", async () => {
   });
 });
 
-it.each([
-  { kind: "missing" },
-  { kind: "signed_out" },
-  { kind: "settings", reason: "broken" },
-])("shows no old list when it is $kind", async (trouble) => {
-  load.mockResolvedValueOnce(work).mockRejectedValueOnce(trouble);
-  const { result } = renderHook(() => useWork("issues"));
-  await settle();
-  act(() => result.current.refresh());
-  await settle();
-  expect(result.current).toMatchObject({ work: null, at: null, trouble });
-});
+it.each([{ kind: "missing" }, { kind: "signed_out" }])(
+  "shows no old list when it is $kind",
+  async (trouble) => {
+    load.mockResolvedValueOnce(work).mockRejectedValueOnce(trouble);
+    const { result } = renderHook(() => useWork("issues"));
+    await settle();
+    act(() => result.current.refresh());
+    await settle();
+    expect(result.current).toMatchObject({ work: null, at: null, trouble });
+  },
+);
 
 it("shows something even when the answer makes no sense", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});

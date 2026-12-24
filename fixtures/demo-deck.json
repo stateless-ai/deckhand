@@ -79,14 +79,6 @@
           "total": 8,
           "failing": ["lint", "e2e / safari"]
         },
-        "review": "changes_requested",
-        "bots": [
-          {
-            "name": "review-bot",
-            "verdict": "2 suggestions",
-            "olderCommit": true
-          }
-        ],
         "sync": "behind",
         "comments": 5,
         "additions": 214,
@@ -152,8 +144,6 @@
           "total": 8,
           "failing": []
         },
-        "review": "approved",
-        "bots": [],
         "sync": "up_to_date",
         "comments": 2,
         "additions": 340,
@@ -357,8 +347,6 @@
           "total": 7,
           "failing": []
         },
-        "review": "needed",
-        "bots": [],
         "sync": "conflicts",
         "comments": 1,
         "additions": 1280,

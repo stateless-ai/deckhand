@@ -88,8 +88,6 @@ const pr: PullRequest = {
   branch: "search",
   target: "main",
   checks: { passed: 1, total: 2, failing: ["lint"] },
-  review: "changes_requested",
-  bots: [{ name: "review-bot", verdict: "Looks good", olderCommit: true }],
   sync: "behind",
   comments: 3,
   additions: 10,
@@ -146,9 +144,7 @@ it("shows pull request details on hover, and closes them on Escape", async () =>
     "Add search",
     "search → main",
     "1 failing: lint",
-    "Changes requested",
     "Behind the target branch",
-    "(older commit)",
   ]) {
     expect(details).toHaveTextContent(text);
   }
@@ -284,7 +280,7 @@ it("says how old the details are while GitHub does not answer", async () => {
   render(
     <Chips
       branch={null}
-      pullRequest={{ ...pr, review: "none" }}
+      pullRequest={pr}
       issue={null}
       git={null}
       githubAsOf={asOf}
@@ -293,7 +289,7 @@ it("says how old the details are while GitHub does not answer", async () => {
   fireEvent.pointerEnter(screen.getByRole("link"));
   const details = await screen.findByRole("tooltip");
   expect(details).toHaveTextContent("Last checked 12m ago");
-  expect(details).toHaveTextContent("No reviews yet");
+  expect(details).not.toHaveTextContent(/review/i);
 });
 
 it("leaves out the status of an issue that has none", async () => {

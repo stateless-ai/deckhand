@@ -8,7 +8,6 @@ use serde_json::{Value, json};
 use super::answer::List;
 use super::ask::{Trouble, ask};
 use super::pulls::{is_github_link, repo_named};
-use crate::settings::Settings;
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -92,16 +91,14 @@ const QUERY: &str = "query($q:String!){search(type:ISSUE,query:$q,first:100){iss
     ... on Issue{number title url repository{nameWithOwner} issueType{name} labels(first:10){nodes{name}} \
     issueDependenciesSummary{blockedBy} subIssuesSummary{total}}}}}";
 
-pub fn load(gh: Option<&Path>, group: Group, settings: &Settings) -> Result<Work, Trouble> {
-    // Names to leave out are not part of the search. GitHub then also drops
-    // private repos that have nothing to do with them (seen on 2026-12-23).
+pub fn load(gh: Option<&Path>, group: Group) -> Result<Work, Trouble> {
     let search = match group {
         Group::Mine => "is:pr is:open author:@me",
         Group::Reviews => "is:pr is:open review-requested:@me",
         Group::Issues => "is:issue is:open assignee:@me",
     };
     let search = format!("{search} archived:false sort:updated-desc");
-    read(ask(gh, QUERY, &json!({ "q": search }))?, settings)
+    read(ask(gh, QUERY, &json!({ "q": search }))?)
 }
 
 /// The account `gh` is signed in to.
@@ -113,7 +110,7 @@ pub fn login(gh: Option<&Path>) -> Result<String, Trouble> {
         .ok_or_else(|| Trouble::Other("GitHub did not say who you are".into()))
 }
 
-fn read(mut data: Value, settings: &Settings) -> Result<Work, Trouble> {
+fn read(mut data: Value) -> Result<Work, Trouble> {
     let search = data.get_mut("search").map(Value::take).unwrap_or_default();
     let search: Search = serde_json::from_value(search).map_err(|_| {
         // The error's own text can quote an issue.
@@ -122,9 +119,10 @@ fn read(mut data: Value, settings: &Settings) -> Result<Work, Trouble> {
     })?;
     let more = search.issue_count > search.nodes.len();
     let rows = search.nodes.into_iter().flatten().filter_map(|node| {
-        let repo = repo_named(&node.repository.name_with_owner)?;
+        // A name that is odd never gets into a link or a folder.
+        repo_named(&node.repository.name_with_owner)?;
         let is_parent = node.sub_issues_summary.is_some_and(|sub| sub.total > 0);
-        if is_parent || settings.hides(&repo.owner, &repo.name) || !is_github_link(&node.url) {
+        if is_parent || !is_github_link(&node.url) {
             return None;
         }
         let labels = node.labels.map(|labels| labels.nodes).unwrap_or_default();
@@ -155,13 +153,6 @@ fn read(mut data: Value, settings: &Settings) -> Result<Work, Trouble> {
 mod tests {
     use super::*;
 
-    fn hiding(names: &[&str]) -> Settings {
-        Settings {
-            hide: names.iter().map(|name| (*name).to_owned()).collect(),
-            ..Settings::default()
-        }
-    }
-
     fn node(number: u32, repo: &str) -> Value {
         json!({
             "number": number, "title": "T", "url": format!("https://github.com/{repo}/pull/{number}"),
@@ -169,21 +160,9 @@ mod tests {
         })
     }
 
-    fn numbers(data: Value, settings: &Settings) -> Vec<u32> {
-        let work = read(data, settings).expect("readable");
+    fn numbers(data: Value) -> Vec<u32> {
+        let work = read(data).expect("readable");
         work.rows.iter().map(|row| row.number).collect()
-    }
-
-    #[test]
-    fn left_out_names_never_appear() {
-        let nodes = [
-            node(1, "acme/a"),
-            node(2, "Me/Old"),
-            node(3, "me/new"),
-            Value::Null,
-        ];
-        let data = json!({ "search": { "issueCount": 4, "nodes": nodes } });
-        assert_eq!(numbers(data, &hiding(&["ACME", "me/old"])), [3]);
     }
 
     #[test]
@@ -196,8 +175,8 @@ mod tests {
         });
         let mut parent = issue.clone();
         parent["subIssuesSummary"]["total"] = 3.into();
-        let data = json!({ "search": { "issueCount": 120, "nodes": [parent, issue] } });
-        let work = read(data, &Settings::default()).expect("readable");
+        let data = json!({ "search": { "issueCount": 120, "nodes": [parent, null, issue] } });
+        let work = read(data).expect("readable");
         let row = Row {
             number: 7,
             title: "<b>T</b>".into(),
@@ -217,19 +196,18 @@ mod tests {
         let mut odd = node(1, "me/r");
         odd["url"] = "https://example.com/me/r/pull/1".into();
         let data = json!({ "search": { "issueCount": 1, "nodes": [odd] } });
-        assert!(numbers(data, &Settings::default()).is_empty());
-        assert!(read(json!({ "search": null }), &Settings::default()).is_err());
+        assert!(numbers(data).is_empty());
+        assert!(read(json!({ "search": null })).is_err());
     }
 
     /// Asks the real GitHub: `cargo test counts_real_work -- --ignored --nocapture`.
-    /// Prints no names. `HIDE` holds an owner to leave out.
+    /// Prints no names.
     #[test]
     #[ignore = "needs a network and a signed-in gh"]
     fn it_counts_real_work() {
         let gh = crate::tools::find().gh;
-        let hide = std::env::var("HIDE").unwrap_or_default();
         for group in [Group::Mine, Group::Reviews, Group::Issues] {
-            let work = load(gh.as_deref(), group, &hiding(&[&hide]));
+            let work = load(gh.as_deref(), group);
             let count = work.map(|work| (work.rows.len(), work.more));
             println!("{group:?}: {count:?}");
         }

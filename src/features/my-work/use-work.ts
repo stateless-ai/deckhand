@@ -23,7 +23,7 @@ const empty: WorkState = { work: null, at: null, trouble: null, loading: true };
 
 /** Without gh or a sign-in, an old list would only be misleading. */
 function hidesList({ kind }: Trouble): boolean {
-  return kind === "missing" || kind === "signed_out" || kind === "settings";
+  return kind === "missing" || kind === "signed_out";
 }
 
 /**

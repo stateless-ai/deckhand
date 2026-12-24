@@ -1,6 +1,6 @@
 use super::*;
 use crate::git::Repo;
-use crate::sessions::card::{GitWarning, Issue, Review, Sync};
+use crate::sessions::card::{GitWarning, Issue, Sync};
 
 fn pull(state: PullRequestState) -> PullRequest {
     PullRequest {
@@ -11,8 +11,6 @@ fn pull(state: PullRequestState) -> PullRequest {
         branch: "b".into(),
         target: "main".into(),
         checks: None,
-        review: Review::None,
-        bots: vec![],
         sync: Sync::UpToDate,
         comments: 0,
         additions: 0,
