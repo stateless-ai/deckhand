@@ -15,7 +15,7 @@ import { TextSetting } from "./TextSetting";
 import { ToolList } from "./ToolList";
 import { useSaving } from "./use-saving";
 import { type Change, useSettings } from "./use-settings";
-import { linesOf, orNull } from "./values";
+import { orNull } from "./values";
 
 const themes: readonly { value: Theme; label: string }[] = [
   { value: "system", label: "System" },
@@ -185,30 +185,6 @@ function Sections({
 
       <Section title="Terminal">
         <TerminalChoice settings={settings} change={change} />
-      </Section>
-
-      <Section title="My work">
-        <TextSetting
-          label="Leave out"
-          value={settings.hide.join("\n")}
-          rows={3}
-          placeholder={"some-owner\nowner/repo"}
-          hint="Owners, or repos as owner/repo, one on each line"
-          onSave={(text) => change("hide", linesOf(text))}
-        />
-        <TextSetting
-          label="AI reviewers"
-          value={settings.reviewBots.join("\n")}
-          rows={2}
-          hint="GitHub accounts whose reviews do not count as a person's, one on each line. Accounts that GitHub calls bots never count"
-          onSave={(text) => change("reviewBots", linesOf(text))}
-        />
-        <TextSetting
-          label="Names of branches"
-          value={settings.issueBranch}
-          hint="How a branch names its issue. <number> stands for the issue's number"
-          onSave={(text) => change("issueBranch", text.trim())}
-        />
       </Section>
     </>
   );

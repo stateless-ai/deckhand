@@ -28,8 +28,7 @@ async function open(over: Parameters<typeof fakeSettings>[0] = {}) {
   return core;
 }
 
-const branches = () =>
-  screen.getByRole("textbox", { name: "Names of branches" });
+const owner = () => screen.getByRole("textbox", { name: "GitHub owner" });
 
 function type(field: HTMLElement, text: string) {
   fireEvent.focus(field);
@@ -54,71 +53,70 @@ it("goes back when a choice was not saved", async () => {
 
 it("saves text after a pause, not with each letter", async () => {
   const core = await open();
-  type(branches(), "a-<number>");
+  type(owner(), "a");
   await act(() => vi.advanceTimersByTimeAsync(300));
-  type(branches(), "ab-<number>");
+  type(owner(), "ab");
   await act(() => vi.advanceTimersByTimeAsync(600));
   expect(core.of("change_setting")).toEqual([]);
   await act(() => vi.advanceTimersByTimeAsync(300));
   expect(core.of("change_setting")).toEqual([
-    { key: "issueBranch", value: "ab-<number>" },
+    { key: "githubOwner", value: "ab" },
   ]);
   // Leaving the field does not save it again.
-  await act(async () => fireEvent.blur(branches()));
+  await act(async () => fireEvent.blur(owner()));
   expect(core.of("change_setting")).toHaveLength(1);
 });
 
 it("saves text at once when the field is left", async () => {
   const core = await open();
-  const field = screen.getByRole("textbox", { name: "Leave out" });
-  type(field, "acme\n\n me/old ");
-  await act(async () => fireEvent.blur(field));
+  type(owner(), " acme ");
+  await act(async () => fireEvent.blur(owner()));
   expect(core.of("change_setting")).toEqual([
-    { key: "hide", value: ["acme", "me/old"] },
+    { key: "githubOwner", value: "acme" },
   ]);
-  expect(field).toHaveValue("acme\nme/old");
+  expect(owner()).toHaveValue("acme");
 });
 
 it("keeps what cannot be used in the field, with the reason", async () => {
   const core = await open();
-  core.refuse("change_setting", "This needs <number> in it");
-  type(branches(), "wrong");
-  await act(async () => fireEvent.blur(branches()));
-  expect(screen.getByText("This needs <number> in it")).toBeInTheDocument();
-  expect(branches()).toHaveValue("wrong");
-  expect(branches()).toBeInvalid();
+  core.refuse("change_setting", "This is no name");
+  type(owner(), "wrong");
+  await act(async () => fireEvent.blur(owner()));
+  expect(screen.getByText("This is no name")).toBeInTheDocument();
+  expect(owner()).toHaveValue("wrong");
+  expect(owner()).toBeInvalid();
 
   core.refuse("change_setting", null);
-  type(branches(), "x<number>");
-  await act(async () => fireEvent.blur(branches()));
-  expect(branches()).toBeValid();
-  expect(branches()).toHaveValue("x<number>");
+  type(owner(), "x");
+  await act(async () => fireEvent.blur(owner()));
+  expect(owner()).toBeValid();
+  expect(owner()).toHaveValue("x");
   // It follows the file again.
-  act(() => core.edit({ issueBranch: "y<number>" }));
-  expect(branches()).toHaveValue("y<number>");
+  act(() => core.edit({ githubOwner: "y" }));
+  expect(owner()).toHaveValue("y");
 });
 
 it("shows what is changed by hand, but not over what is being typed", async () => {
   const core = await open();
-  act(() => core.edit({ columns: 2, issueBranch: "hand-<number>" }));
+  act(() => core.edit({ columns: 2, githubOwner: "hand" }));
   expect(screen.getByRole("radio", { name: "2" })).toBeChecked();
-  expect(branches()).toHaveValue("hand-<number>");
-  type(branches(), "mine-<number>");
-  act(() => core.edit({ issueBranch: "again-<number>" }));
-  expect(branches()).toHaveValue("mine-<number>");
+  expect(owner()).toHaveValue("hand");
+  type(owner(), "mine");
+  act(() => core.edit({ githubOwner: "again" }));
+  expect(owner()).toHaveValue("mine");
 });
 
 it("changes nothing while the file has a mistake", async () => {
   const core = await open();
   act(() => core.edit({}, "settings.json has a mistake in line 3, column 1"));
   expect(screen.getByRole("alert")).toHaveTextContent("line 3, column 1");
-  expect(branches()).toBeDisabled();
+  expect(owner()).toBeDisabled();
   expect(screen.getByRole("radio", { name: "Dark" })).toBeDisabled();
   expect(
     screen.getByRole("button", { name: "Open the settings file" }),
   ).toBeEnabled();
   act(() => core.edit({}));
-  expect(branches()).toBeEnabled();
+  expect(owner()).toBeEnabled();
 });
 
 it("adds and removes folders", async () => {

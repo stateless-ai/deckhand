@@ -25,11 +25,6 @@ export function troubleText(trouble: Trouble): {
       return { text: "GitHub cannot be reached.", command: null };
     case "too_slow":
       return { text: "GitHub took too long to answer.", command: null };
-    case "settings":
-      return {
-        text: `Nothing is shown, because ${trouble.reason}.`,
-        command: null,
-      };
     case "other":
       return {
         text: `GitHub did not answer: ${trouble.reason}`,

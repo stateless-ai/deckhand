@@ -8,15 +8,17 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use super::answer::{CommentNode, List, Opinion, ReviewNode, Rollup};
+use super::answer::{CommentNode, List, ReviewNode, Rollup};
 use super::ask::{Trouble, ask};
 use super::summary;
 use crate::git::{Repo, is_name};
 use crate::sessions::card::{Issue, PullRequest, PullRequestState, Sync};
-use crate::settings::Settings;
 
 /// How many branches, pull requests and issues one question asks about.
 const AT_ONCE: usize = 20;
+
+/// How the name of a branch about an issue begins. The issue's number follows.
+pub const ISSUE_BRANCH: &str = "issue-";
 
 /// A branch in a repo on GitHub.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -39,10 +41,9 @@ type Numbered = (Repo, u32);
 const LIST: &str = "nameWithOwner defaultBranchRef{name} parent{nameWithOwner ...pulls} ...pulls";
 const LIST_PULLS: &str = "pullRequests(headRefName:$bN,first:20,orderBy:{field:CREATED_AT,direction:DESC}){nodes{number state createdAt headRepositoryOwner{login}}}";
 
-const PULL: &str = "fragment pull on PullRequest{number title url state isDraft headRefName baseRefName headRefOid mergeable mergeStateStatus reviewDecision additions deletions changedFiles \
-    latestOpinionatedReviews(first:50){nodes{state author{__typename login}}} \
-    reviews(last:100){nodes{state author{__typename login} commit{oid} comments{totalCount}}} \
-    comments(last:100){nodes{author{__typename login}}} \
+const PULL: &str = "fragment pull on PullRequest{number title url state isDraft headRefName baseRefName headRefOid mergeable mergeStateStatus additions deletions changedFiles \
+    reviews(last:100){nodes{author{__typename} comments{totalCount}}} \
+    comments(last:100){nodes{author{__typename}}} \
     commits(last:1){nodes{commit{statusCheckRollup{state contexts(first:100){totalCount nodes{__typename \
     ... on CheckRun{name status conclusion startedAt checkSuite{app{slug} workflowRun{workflow{name}}}} \
     ... on StatusContext{context state createdAt}}}}}}}}";
@@ -97,11 +98,9 @@ struct PullNode {
     head_ref_oid: String,
     mergeable: String,
     merge_state_status: String,
-    review_decision: Option<String>,
     additions: u32,
     deletions: u32,
     changed_files: u32,
-    latest_opinionated_reviews: Option<List<Opinion>>,
     reviews: Option<List<ReviewNode>>,
     comments: List<CommentNode>,
     commits: List<CommitNode>,
@@ -152,7 +151,6 @@ struct Dependencies {
 pub fn find(
     gh: Option<&Path>,
     places: &BTreeSet<Place>,
-    settings: &Settings,
 ) -> Result<BTreeMap<Place, Found>, Trouble> {
     let places: Vec<&Place> = places.iter().collect();
     let mut chosen = Vec::new();
@@ -161,7 +159,7 @@ pub fn find(
         let mut data = ask(gh, &query, &variables)?;
         for (index, place) in some.iter().enumerate() {
             let repo: Option<RepoNode> = part(&mut data, &format!("r{index}"));
-            chosen.push(repo.map_or((None, None), |repo| choose(&repo, place, settings)));
+            chosen.push(repo.map_or((None, None), |repo| choose(&repo, place)));
         }
     }
 
@@ -170,10 +168,8 @@ pub fn find(
         .iter()
         .filter_map(|(_, issue)| issue.clone())
         .collect();
-    let pulls = details(gh, &pulls, "pullRequest", settings, pull_request)?;
-    let issues = details(gh, &issues, "issue", settings, |node: IssueNode, _| {
-        issue(node)
-    })?;
+    let pulls = details(gh, &pulls, "pullRequest", pull_request)?;
+    let issues = details(gh, &issues, "issue", issue)?;
 
     let found = |(pull, number): (Option<Numbered>, Option<Numbered>)| {
         let pull = pull.and_then(|pull| pulls.get(&pull).cloned());
@@ -192,14 +188,9 @@ pub fn find(
 }
 
 /// One pull request, for a list that shows its details on hover.
-pub fn one(
-    gh: Option<&Path>,
-    repo: Repo,
-    number: u32,
-    settings: &Settings,
-) -> Result<Option<PullRequest>, Trouble> {
+pub fn one(gh: Option<&Path>, repo: Repo, number: u32) -> Result<Option<PullRequest>, Trouble> {
     let wanted = BTreeSet::from([(repo, number)]);
-    let found = details(gh, &wanted, "pullRequest", settings, pull_request)?;
+    let found = details(gh, &wanted, "pullRequest", pull_request)?;
     Ok(found.into_values().next().map(|(pull, _)| pull))
 }
 
@@ -235,11 +226,7 @@ fn list_query(places: &[&Place]) -> (String, Value) {
 }
 
 /// Which pull request and which issue belong to the branch.
-fn choose(
-    repo: &RepoNode,
-    place: &Place,
-    settings: &Settings,
-) -> (Option<Numbered>, Option<Numbered>) {
+fn choose(repo: &RepoNode, place: &Place) -> (Option<Numbered>, Option<Numbered>) {
     let default = repo.default_branch_ref.as_ref().map(|branch| &branch.name);
     if default == Some(&place.branch) {
         return (None, None);
@@ -262,10 +249,25 @@ fn choose(
         .max_by_key(|(_, pull)| (pull.state == "OPEN", &pull.created_at))
         .and_then(|(name, pull)| Some((repo_named(name)?, pull.number)));
     let home = parent.map_or(&repo.name_with_owner, |parent| &parent.name_with_owner);
-    let issue = settings
-        .issue_of(&place.branch)
-        .and_then(|number| Some((repo_named(home)?, number)));
+    let issue = issue_of(&place.branch).and_then(|number| Some((repo_named(home)?, number)));
     (pull, issue)
+}
+
+/// The issue a branch is about: `issue-12` or `issue-12-title`, also after a
+/// slash.
+fn issue_of(branch: &str) -> Option<u32> {
+    let starts = branch.match_indices('/').map(|(index, _)| index + 1);
+    [0].into_iter().chain(starts).find_map(|start| {
+        let rest = branch.get(start..)?.strip_prefix(ISSUE_BRANCH)?;
+        let end = rest
+            .find(|letter: char| !letter.is_ascii_digit())
+            .unwrap_or(rest.len());
+        let (number, rest) = rest.split_at(end);
+        if rest.starts_with(|letter: char| letter.is_alphanumeric()) {
+            return None;
+        }
+        number.parse().ok().filter(|number| *number > 0)
+    })
 }
 
 pub fn repo_named(full: &str) -> Option<Repo> {
@@ -282,8 +284,7 @@ fn details<N: DeserializeOwned, T>(
     gh: Option<&Path>,
     wanted: &BTreeSet<Numbered>,
     field: &str,
-    settings: &Settings,
-    read: impl Fn(N, &Settings) -> Option<T>,
+    read: impl Fn(N) -> Option<T>,
 ) -> Result<BTreeMap<Numbered, T>, Trouble> {
     #[derive(Deserialize)]
     struct Holder<N> {
@@ -318,7 +319,7 @@ fn details<N: DeserializeOwned, T>(
         for (index, numbered) in some.iter().enumerate() {
             let holder: Option<Holder<N>> = part(&mut data, &format!("r{index}"));
             let found = holder.and_then(|holder| holder.found);
-            if let Some(found) = found.and_then(|node| read(node, settings)) {
+            if let Some(found) = found.and_then(&read) {
                 all.insert((*numbered).clone(), found);
             }
         }
@@ -331,15 +332,12 @@ pub fn is_github_link(url: &str) -> bool {
 }
 
 /// The pull request as the card shows it, with its newest commit.
-fn pull_request(node: PullNode, settings: &Settings) -> Option<(PullRequest, String)> {
+fn pull_request(node: PullNode) -> Option<(PullRequest, String)> {
     if !is_github_link(&node.url) {
         return None;
     }
-    let bots = &settings.review_bots;
     let none = List::default();
     let reviews = node.reviews.as_ref().unwrap_or(&none);
-    let nobody = List::default();
-    let opinions = node.latest_opinionated_reviews.as_ref().unwrap_or(&nobody);
     let last = node.commits.iter().next_back();
     let rollup = last.and_then(|node| node.commit.status_check_rollup.as_ref());
     let compared = node.base_ref.and_then(|base| base.compare);
@@ -357,8 +355,6 @@ fn pull_request(node: PullNode, settings: &Settings) -> Option<(PullRequest, Str
         branch: node.head_ref_name,
         target: node.base_ref_name,
         checks: summary::checks(rollup),
-        review: summary::review(node.review_decision.as_deref(), opinions, bots),
-        bots: summary::bot_reviews(reviews, &node.head_ref_oid, bots),
         sync: if node.mergeable == "CONFLICTING" {
             Sync::Conflicts
         } else if is_behind || node.merge_state_status == "BEHIND" {
@@ -366,7 +362,7 @@ fn pull_request(node: PullNode, settings: &Settings) -> Option<(PullRequest, Str
         } else {
             Sync::UpToDate
         },
-        comments: summary::people_comments(&node.comments, reviews, bots),
+        comments: summary::people_comments(&node.comments, reviews),
         additions: node.additions,
         deletions: node.deletions,
         files: node.changed_files,

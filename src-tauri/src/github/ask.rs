@@ -25,8 +25,6 @@ pub enum Trouble {
     Limited,
     Offline,
     TooSlow,
-    /// The names to leave out cannot be read, so nothing is shown.
-    Settings(String),
     Other(String),
 }
 

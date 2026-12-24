@@ -10,9 +10,6 @@ export function settings(over: Partial<Settings> = {}): Settings {
     pullRequestPrompt: "Continue {url}",
     terminal: null,
     terminalCommand: null,
-    hide: [],
-    reviewBots: [],
-    issueBranch: "issue-<number>",
     ...over,
   };
 }

@@ -14,14 +14,6 @@ const states: Record<PullRequest["state"], string> = {
   closed: "Closed",
 };
 
-const reviews: Record<PullRequest["review"], [text: string, color: string]> = {
-  approved: ["Approved", good],
-  changes_requested: ["Changes requested", bad],
-  more_needed: ["More approvals needed", warn],
-  needed: ["Review needed", warn],
-  none: ["No reviews yet", ""],
-};
-
 const syncs: Record<PullRequest["sync"], [text: string, color: string]> = {
   up_to_date: ["Up to date", good],
   behind: ["Behind the target branch", warn],
@@ -107,7 +99,6 @@ export function PullRequestDetails({
   pr: PullRequest;
   asOf: number | null;
 }) {
-  const [review, reviewColor] = reviews[pr.review];
   const [sync, syncColor] = syncs[pr.sync];
   const [checks, checksColor] = pr.checks
     ? checksText(pr.checks)
@@ -127,23 +118,10 @@ export function PullRequestDetails({
         {checks}
       </Row>
       {isActive && (
-        <>
-          <Row label="Review" color={reviewColor}>
-            {review}
-          </Row>
-          <Row label="Sync" color={syncColor}>
-            {sync}
-          </Row>
-        </>
-      )}
-      {pr.bots.map((bot) => (
-        <Row key={bot.name} label={bot.name}>
-          {bot.verdict}
-          {bot.olderCommit && (
-            <span className="text-ink-soft"> (older commit)</span>
-          )}
+        <Row label="Sync" color={syncColor}>
+          {sync}
         </Row>
-      ))}
+      )}
       <Row label="Comments">{pr.comments}</Row>
       <Row label="Size">
         <span className={good}>+{pr.additions}</span>{" "}

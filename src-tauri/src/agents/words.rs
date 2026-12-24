@@ -1,5 +1,7 @@
 //! The branch name and the prompt that are suggested for an issue or a pull request.
 
+use crate::github::pulls::ISSUE_BRANCH;
+
 /// What a prompt template can name.
 pub struct Work<'a> {
     pub url: &'a str,
@@ -8,20 +10,13 @@ pub struct Work<'a> {
     pub branch: &'a str,
 }
 
-/// The branch name suggested for an issue or a pull request.
-pub fn branch_name(pattern: &str, number: u32, title: &str) -> String {
-    let start = pattern.replace("<number>", &number.to_string());
+/// The branch name suggested for an issue.
+pub fn branch_name(number: u32, title: &str) -> String {
     let short = short_title(title);
     if short.is_empty() {
-        return start;
-    }
-    if start.is_empty() {
-        return short;
-    }
-    if start.ends_with(['-', '_', '/']) {
-        format!("{start}{short}")
+        format!("{ISSUE_BRANCH}{number}")
     } else {
-        format!("{start}-{short}")
+        format!("{ISSUE_BRANCH}{number}-{short}")
     }
 }
 
@@ -102,7 +97,7 @@ mod tests {
     #[test]
     fn branch_name_appends_plain_title() {
         assert_eq!(
-            branch_name("issue-<number>", 12, "Add rate limits"),
+            branch_name(12, "Add rate limits"),
             "issue-12-add-rate-limits"
         );
     }
@@ -110,34 +105,20 @@ mod tests {
     #[test]
     fn branch_name_collapses_symbols_into_one_dash() {
         assert_eq!(
-            branch_name("issue-<number>", 12, "Fix: \"crash\" on  start!"),
+            branch_name(12, "Fix: \"crash\" on  start!"),
             "issue-12-fix-crash-on-start"
         );
     }
 
     #[test]
-    fn branch_name_without_ascii_keeps_pattern_only() {
-        assert_eq!(branch_name("issue-<number>", 12, "日本語"), "issue-12");
-    }
-
-    #[test]
-    fn branch_name_after_dash_pattern_has_no_extra_dash() {
-        assert_eq!(branch_name("<number>-", 12, "Add it"), "12-add-it");
-    }
-
-    #[test]
-    fn branch_name_after_slash_pattern_has_no_extra_dash() {
-        assert_eq!(branch_name("gh/<number>", 12, "Add it"), "gh/12-add-it");
+    fn branch_name_without_ascii_is_only_the_number() {
+        assert_eq!(branch_name(12, "日本語"), "issue-12");
     }
 
     #[test]
     fn branch_name_takes_whole_words_up_to_limit() {
         assert_eq!(
-            branch_name(
-                "issue-<number>",
-                12,
-                "one two three four five six seven eight nine"
-            ),
+            branch_name(12, "one two three four five six seven eight nine"),
             "issue-12-one-two-three-four-five-six-seven-eight"
         );
     }

@@ -29,7 +29,7 @@ pub const LABEL: &str = "settings";
 const LOOK: Duration = Duration::from_millis(500);
 
 /// The settings that the window may change.
-const KEYS: [&str; 10] = [
+const KEYS: [&str; 7] = [
     "theme",
     "columns",
     "githubOwner",
@@ -37,9 +37,6 @@ const KEYS: [&str; 10] = [
     "pullRequestPrompt",
     "terminal",
     "terminalCommand",
-    "hide",
-    "reviewBots",
-    "issueBranch",
 ];
 
 /// Which run follows the settings for each window. An older one ends by itself,

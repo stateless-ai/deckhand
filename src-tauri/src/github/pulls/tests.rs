@@ -31,7 +31,7 @@ fn chosen(
         "pullRequests": { "nodes": own },
     });
     let repo = serde_json::from_value(repo).expect("readable");
-    choose(&repo, place, &Settings::default())
+    choose(&repo, place)
 }
 
 fn number(own: &[Value], parent: Option<&[Value]>) -> Option<(String, u32)> {
@@ -82,6 +82,28 @@ fn the_issue_is_in_the_original_repo() {
 }
 
 #[test]
+fn it_finds_the_issue_in_a_branch_name() {
+    for (branch, issue) in [
+        ("issue-1", Some(1)),
+        ("issue-12", Some(12)),
+        ("issue-12-rate-limits", Some(12)),
+        ("issue-12_x", Some(12)),
+        ("sam/issue-12-x", Some(12)),
+        ("fix/issue-7/ü", Some(7)),
+        ("issue-12abc", None),
+        ("issue-", None),
+        ("issue-0", None),
+        ("issue-99999999999", None),
+        ("tissue-12", None),
+        ("my-issue-12", None),
+        ("issue12", None),
+        ("main", None),
+    ] {
+        assert_eq!(issue_of(branch), issue, "{branch}");
+    }
+}
+
+#[test]
 fn names_only_travel_as_variables() {
     let odd = place("me", "a\"){evil}");
     let (query, variables) = list_query(&[&odd, &place("you", "b")]);
@@ -95,9 +117,9 @@ fn node(changes: Value) -> Option<(PullRequest, String)> {
     let mut node = json!({
         "number": 12, "title": "T", "url": "https://github.com/me/r/pull/12", "state": "OPEN",
         "isDraft": false, "headRefName": "work", "baseRefName": "main", "headRefOid": "abc",
-        "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "reviewDecision": null,
+        "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN",
         "additions": 1, "deletions": 2, "changedFiles": 3,
-        "latestOpinionatedReviews": { "nodes": [] }, "reviews": { "nodes": [] },
+        "reviews": { "nodes": [] },
         "comments": { "nodes": [{ "author": null }] },
         "commits": { "nodes": [{ "commit": { "statusCheckRollup": null } }] },
         "baseRef": { "compare": { "behindBy": 0 } },
@@ -108,10 +130,7 @@ fn node(changes: Value) -> Option<(PullRequest, String)> {
     for (key, value) in changes {
         node[key] = value;
     }
-    pull_request(
-        serde_json::from_value(node).expect("readable"),
-        &Settings::default(),
-    )
+    pull_request(serde_json::from_value(node).expect("readable"))
 }
 
 #[test]
@@ -126,8 +145,6 @@ fn a_plain_pull_request() {
         branch: "work".into(),
         target: "main".into(),
         checks: None,
-        review: crate::sessions::card::Review::None,
-        bots: vec![],
         sync: Sync::UpToDate,
         comments: 1,
         additions: 1,
@@ -194,7 +211,7 @@ fn it_asks_github() {
     };
     let gone = place("no-such-owner-xyz", "b");
     let places = BTreeSet::from([cli, gone]);
-    let found = find(gh.as_deref(), &places, &Settings::default()).expect("an answer");
+    let found = find(gh.as_deref(), &places).expect("an answer");
     assert_eq!(found.len(), 2);
     println!("{found:#?}");
 }

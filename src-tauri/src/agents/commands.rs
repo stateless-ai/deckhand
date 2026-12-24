@@ -153,7 +153,7 @@ pub fn get_start_form(app: AppHandle, item: Item) -> Result<Form, String> {
     let options = get_start_options(app.clone())?;
     let settings = settings(&app)?;
     let found = local(&app, &settings.repo_folders, &repo_of(&item)?)?;
-    let suggested = || words::branch_name(&settings.issue_branch, item.number, &item.title);
+    let suggested = || words::branch_name(item.number, &item.title);
     let branch = item.branch.clone().unwrap_or_else(suggested);
     let template = if item.branch.is_some() {
         &settings.pull_request_prompt

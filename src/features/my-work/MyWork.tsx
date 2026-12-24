@@ -90,10 +90,7 @@ function Group({
 /** A trouble that stops all lists alike, so it is said once. */
 function sharedTrouble(states: readonly WorkState[]): Trouble | null {
   const first = states[0]?.trouble ?? null;
-  const stopsAll =
-    first?.kind === "missing" ||
-    first?.kind === "signed_out" ||
-    first?.kind === "settings";
+  const stopsAll = first?.kind === "missing" || first?.kind === "signed_out";
   const isShared = states.every(({ trouble }) => trouble?.kind === first?.kind);
   return stopsAll && isShared ? first : null;
 }

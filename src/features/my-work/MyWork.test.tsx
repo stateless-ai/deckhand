@@ -259,8 +259,6 @@ it("says why the details of a pull request are missing", async () => {
 });
 
 it("names the reason when there is one", () => {
-  const reason = "settings.json has a mistake in line 2, column 5";
-  expect(troubleText({ kind: "settings", reason }).text).toContain(reason);
   expect(troubleText({ kind: "other", reason: "Bad Gateway" }).text).toBe(
     "GitHub did not answer: Bad Gateway",
   );

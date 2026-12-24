@@ -298,8 +298,7 @@ fn watch_github(app: &AppHandle, hurries: &Receiver<Hurry>) {
         if !pace.wait(Instant::now()).is_zero() {
             continue;
         }
-        let settings = settings(app).unwrap_or_default();
-        let answer = pulls::find(facts.tools().gh.as_deref(), &places, &settings);
+        let answer = pulls::find(facts.tools().gh.as_deref(), &places);
         pace.asked(Instant::now(), answer.as_ref().err());
         asked = places;
         facts.known().answer(answer, millis(now()));
@@ -330,9 +329,7 @@ pub fn settings(app: &AppHandle) -> Result<Settings, String> {
 
 #[tauri::command(async)]
 pub fn get_my_work(app: AppHandle, group: Group) -> Result<Work, Trouble> {
-    // With broken settings, what should be left out is not known.
-    let settings = settings(&app).map_err(Trouble::Settings)?;
-    my_work::load(app.state::<Facts>().gh().as_deref(), group, &settings)
+    my_work::load(app.state::<Facts>().gh().as_deref(), group)
 }
 
 #[tauri::command(async)]
@@ -341,14 +338,8 @@ pub fn get_pull_request(
     repo: String,
     number: u32,
 ) -> Result<Option<PullRequest>, Trouble> {
-    let settings = settings(&app).unwrap_or_default();
     let repo = repo_named(&repo).ok_or_else(|| Trouble::Other("That is not a repo".into()))?;
-    pulls::one(
-        app.state::<Facts>().gh().as_deref(),
-        repo,
-        number,
-        &settings,
-    )
+    pulls::one(app.state::<Facts>().gh().as_deref(), repo, number)
 }
 
 #[cfg(test)]

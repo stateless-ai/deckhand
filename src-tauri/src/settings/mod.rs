@@ -17,7 +17,6 @@ use crate::places::custom;
 use crate::places::terminals::Choice;
 
 const FILE: &str = "settings.json";
-const NUMBER: &str = "<number>";
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -35,13 +34,6 @@ pub struct Settings {
     pub theme: Look,
     /// How many cards are beside each other.
     pub columns: u8,
-    /// Accounts whose reviews do not count as a person's. Accounts that GitHub
-    /// itself calls bots never count.
-    pub review_bots: Vec<String>,
-    /// How a branch names its issue, such as `issue-<number>`.
-    pub issue_branch: String,
-    /// Owners, or repos as `owner/name`, that My work leaves out.
-    pub hide: Vec<String>,
     /// Folders that hold repos, or are one. `~` works.
     pub repo_folders: Vec<String>,
     /// Whose repo is meant when only its name is typed. Otherwise the user's.
@@ -62,9 +54,6 @@ impl Default for Settings {
         Self {
             theme: Look::System,
             columns: 4,
-            review_bots: Vec::new(),
-            issue_branch: format!("issue-{NUMBER}"),
-            hide: Vec::new(),
             repo_folders: Vec::new(),
             github_owner: None,
             issue_prompt: "Implement this GitHub issue: {url}".to_owned(),
@@ -124,9 +113,6 @@ fn check(settings: &Settings) -> Result<(), Mistake> {
             return Err(("terminalCommand", why.into()));
         }
         None => {}
-    }
-    if !settings.issue_branch.contains(NUMBER) {
-        return Err(("issueBranch", format!("needs {NUMBER} in it")));
     }
     if !(2..=4).contains(&settings.columns) {
         return Err(("columns", "has to be 2, 3 or 4".into()));
@@ -245,37 +231,6 @@ impl Settings {
             .unwrap_or("your terminal")
             .to_owned()
     }
-
-    /// Whether My work leaves this repo out.
-    pub fn hides(&self, owner: &str, name: &str) -> bool {
-        self.hide.iter().any(|entry| match entry.split_once('/') {
-            Some((hidden, repo)) => {
-                hidden.trim().eq_ignore_ascii_case(owner) && repo.trim().eq_ignore_ascii_case(name)
-            }
-            None => entry.trim().eq_ignore_ascii_case(owner),
-        })
-    }
-
-    /// The issue a branch is about. The pattern counts at the start of the
-    /// branch or after a slash, and the number has to end there.
-    pub fn issue_of(&self, branch: &str) -> Option<u32> {
-        let (before, after) = self.issue_branch.split_once(NUMBER)?;
-        let starts = branch.match_indices('/').map(|(index, _)| index + 1);
-        [0].into_iter().chain(starts).find_map(|start| {
-            let rest = branch.get(start..)?.strip_prefix(before)?;
-            let end = rest
-                .find(|letter: char| !letter.is_ascii_digit())
-                .unwrap_or(rest.len());
-            let (number, rest) = rest.split_at(end);
-            let rest = rest.strip_prefix(after)?;
-            // An `after` that ends in a separator already ended the number.
-            let goes_on = |letter: char| letter.is_alphanumeric();
-            if after.is_empty() && rest.starts_with(goes_on) {
-                return None;
-            }
-            number.parse().ok().filter(|number| *number > 0)
-        })
-    }
 }
 
 #[cfg(test)]
@@ -299,22 +254,22 @@ mod tests {
         let nowhere = std::env::temp_dir().join("no-such-folder");
         assert_eq!(read(&nowhere), Ok(Settings::default()));
         assert_eq!(from("{}"), Ok(Settings::default()));
-        let some = from(r#"{ "hide": ["acme"], "later": { "x": 1 } }"#).expect("valid");
-        assert_eq!(some.hide, ["acme"]);
-        assert_eq!(some.issue_branch, "issue-<number>");
+        let some = from(r#"{ "columns": 2, "later": { "x": 1 } }"#).expect("valid");
+        assert_eq!((some.columns, some.theme), (2, Look::System));
         // Files from before still have what is gone, whatever is in it.
-        let old = from(r#"{ "longWorkMinutes": 0, "reminderMinutes": "x" }"#);
+        let old = from(
+            r#"{ "longWorkMinutes": 0, "reminderMinutes": "x", "hide": "acme",
+                 "reviewBots": ["bot"], "issueBranch": "x" }"#,
+        );
         assert_eq!(old, Ok(Settings::default()));
     }
 
     #[test]
     fn a_mistake_is_named_with_its_line() {
-        let problem = from("{\n  \"hide\": [,]\n}").expect_err("broken");
+        let problem = from("{\n  \"repoFolders\": [,]\n}").expect_err("broken");
         assert!(problem.contains("line 2"), "{problem}");
-        let problem = from(r#"{ "hide": "acme" }"#).expect_err("not a list");
+        let problem = from(r#"{ "repoFolders": "code" }"#).expect_err("not a list");
         assert!(problem.contains("line 1"), "{problem}");
-        let problem = from(r#"{ "issueBranch": "issue" }"#).expect_err("no number");
-        assert!(problem.contains("<number>"), "{problem}");
     }
 
     #[test]
@@ -404,7 +359,6 @@ mod tests {
             ("columns", 9.into(), "This has to be 2, 3 or 4"),
             ("columns", "x".into(), "cannot be used"),
             ("theme", "pink".into(), "This has to be system"),
-            ("issueBranch", "issue".into(), "This needs <number>"),
             ("terminalCommand", "kitty".into(), "This cannot be used"),
             ("terminalCommand", Value::Null, "This is missing"),
         ] {
@@ -419,9 +373,9 @@ mod tests {
         // Deckhand's own file needs no backup for each letter typed.
         assert_eq!(fs::read_dir(&folder).expect("a folder").count(), 1);
 
-        fs::write(&file, r#"{ "issueBranch": "x" }"#).expect("written");
+        fs::write(&file, r#"{ "theme": "pink" }"#).expect("written");
         let problem = set("columns", 2.into()).expect_err("another mistake");
-        assert!(problem.starts_with("issueBranch in"), "{problem}");
+        assert!(problem.starts_with("theme in"), "{problem}");
         fs::remove_dir_all(folder).expect("removed");
     }
 
@@ -466,43 +420,5 @@ mod tests {
         let text = fs::read_to_string(folder.join(FILE)).expect("readable");
         assert_eq!(text, "{ oops");
         fs::remove_dir_all(folder).expect("removed");
-    }
-
-    #[test]
-    fn it_hides_owners_and_single_repos() {
-        let settings = from(r#"{ "hide": ["Acme", " me/Old "] }"#).expect("valid");
-        assert!(settings.hides("acme", "anything"));
-        assert!(settings.hides("me", "old"));
-        assert!(!settings.hides("me", "older"));
-        assert!(!settings.hides("acme-labs", "x"));
-    }
-
-    #[test]
-    fn it_finds_the_issue_in_a_branch_name() {
-        let settings = Settings::default();
-        for (branch, issue) in [
-            ("issue-1", Some(1)),
-            ("issue-12", Some(12)),
-            ("issue-12-rate-limits", Some(12)),
-            ("issue-12_x", Some(12)),
-            ("sam/issue-12-x", Some(12)),
-            ("issue-12abc", None),
-            ("issue-", None),
-            ("issue-0", None),
-            ("issue-99999999999", None),
-            ("tissue-12", None),
-            ("my-issue-12", None),
-            ("issue12", None),
-            ("main", None),
-        ] {
-            assert_eq!(settings.issue_of(branch), issue, "{branch}");
-        }
-        let with = |pattern: &str| Settings {
-            issue_branch: pattern.into(),
-            ..Settings::default()
-        };
-        assert_eq!(with("<number>-").issue_of("42-title"), Some(42));
-        assert_eq!(with("<number>-").issue_of("42"), None);
-        assert_eq!(with("gh<number>").issue_of("fix/gh7/ü"), Some(7));
     }
 }
