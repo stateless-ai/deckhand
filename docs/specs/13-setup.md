@@ -33,11 +33,14 @@ Someone who finds the repo can install Deckhand with one command or one download
   - known problems in npm and Rust packages
   - secrets and personal paths, in the files and the whole history
   - the built app opens in demo mode and shows its cards, in a folder of its own
-- They run on this Mac before every push. GitHub Actions stays off and its unused file goes. The owner saw no use in running the same checks twice. If other people send code, it is worth a second look, because their code should not run here unread
+- Our own workflow on GitHub Actions, `ci.yml`, runs the same command on a clean Mac, for each pull request and each push to `main`. It can only read the code and gets no secrets
+- They also run on this Mac before every push. Work does not wait for GitHub, except for a release
+- GitHub Actions is switched on again when the workflow is ready. If GitHub has no free Mac, that is told apart from a real failure
 
 ## Releases
 
-- `pnpm release 0.1.0`, only when the owner names a version. It builds that exact commit of `main` in a fresh copy, after all checks passed there. One failure stops it
+- A second workflow of our own, `release.yml`. It starts only by hand, with a version the owner names, never on a push
+- It runs all checks on that exact commit of `main`, then builds the DMG. One failure stops it
 - It makes a draft on GitHub with the DMG, its checksum and notes from the merged pull requests. Only the owner publishes it
 - The first version is 0.1.0. This slice makes no release by itself
 
@@ -55,17 +58,17 @@ Scanned on 2026-12-24: every version of every file, all commit messages and pull
 
 ## Ways that were considered
 
-- **Checks and releases on GitHub.** A clean Mac each time, but the same checks a second time, and no Macs were free. Not chosen
+- **Checks and releases only on this Mac.** Nothing to wait for, but things can pass here only because they are already installed. Not chosen: our workflows run on GitHub
 - **A signed app.** Opens without a detour, but costs 99 USD a year. Can be added later without changing the rest
 - **Taking out with a script only.** It would need a second version of the careful code that edits Claude Code's settings, and people with the DMG would not have it. Not chosen
 
 ## New tools
 
-`cargo-audit` and `gitleaks`, from Homebrew, only for `pnpm check`. The app gets no new dependency.
+`cargo-audit` and `gitleaks`, from Homebrew, for `pnpm check`, here and on GitHub. The app gets no new dependency.
 
 ## Who builds what
 
-Claude: the setup script, taking out, the release and the security pass. Qwen: the issue templates and small pure functions, if there are any.
+Claude: the setup script, taking out, the workflows and the security pass. Qwen: the issue templates and small pure functions, if there are any.
 
 ## How it is tested
 
@@ -80,5 +83,5 @@ Not tested: a Mac with nothing on it, and older versions of macOS. The README sa
 
 - A fresh clone gets to an open app with one command
 - Nothing of Deckhand is left after taking it out
-- `pnpm check` passes, and a broken test stops a release
+- `pnpm check` passes here and on GitHub, and a broken test stops a release
 - The owner has downloaded a draft release and opened it
