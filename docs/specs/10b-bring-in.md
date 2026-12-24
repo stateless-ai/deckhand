@@ -1,6 +1,6 @@
 # Slice 10b: bring a session into Deckhand
 
-Status: waiting for approval
+Status: approved 2026-12-24
 
 A Claude Code session that runs in a terminal can move into Deckhand. The same conversation goes on in the card, and the old tab shows it too.
 
