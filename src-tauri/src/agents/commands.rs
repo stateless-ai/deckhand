@@ -48,32 +48,45 @@ pub fn get_start_options(app: AppHandle) -> Result<Options, String> {
     let tools = app
         .state::<Facts>()
         .tools_with(|tools| tools.has_claude || tools.has_codex);
-    let here = installed(&tools);
-    let offers = |name| settings.agents.contains(&name) && here.contains(&name);
-    let those = |form: fn(Tool) -> AgentName| -> Vec<Tool> {
-        let both = [Tool::Claude, Tool::Codex].into_iter();
-        both.filter(|tool| offers(form(*tool))).collect()
-    };
-    let (terminals, desktops) = (those(AgentName::in_terminal), those(AgentName::desktop));
-    let known: Vec<Tool> = [Tool::Claude, Tool::Codex]
-        .into_iter()
-        .filter(|tool| terminals.contains(tool) || desktops.contains(tool))
-        .collect();
-    let problem = if known.is_empty() {
-        Some(none_found(&settings.agents))
-    } else if terminals.is_empty() {
-        // The desktop apps need no tmux.
-        None
-    } else {
-        app.state::<Agents>().tmux(&app).err()
-    };
+    let offer = Offer::of(&settings.agents, &installed(&tools));
+    // The desktop apps need no tmux.
+    let needs_tmux = offer.problem.is_none() && !offer.terminals.is_empty();
+    let no_tmux = || app.state::<Agents>().tmux(&app).err();
     Ok(Options {
-        tools: known,
-        problem,
-        desktops,
-        terminals,
+        problem: offer.problem.or_else(|| needs_tmux.then(no_tmux)?),
+        tools: offer.tools,
+        desktops: offer.desktops,
+        terminals: offer.terminals,
         places: repos::list(&settings.repo_folders),
     })
+}
+
+/// What can be started, of the agents in use.
+#[derive(Debug, PartialEq, Eq)]
+struct Offer {
+    tools: Vec<Tool>,
+    desktops: Vec<Tool>,
+    terminals: Vec<Tool>,
+    problem: Option<String>,
+}
+
+impl Offer {
+    fn of(used: &[AgentName], installed: &[AgentName]) -> Self {
+        let those = |is_offered: &dyn Fn(Tool) -> bool| -> Vec<Tool> {
+            let both = [Tool::Claude, Tool::Codex].into_iter();
+            both.filter(|tool| is_offered(*tool)).collect()
+        };
+        let is_ready = |name| used.contains(&name) && installed.contains(&name);
+        let terminals = those(&|tool| is_ready(AgentName::in_terminal(tool)));
+        let desktops = those(&|tool| is_ready(AgentName::desktop(tool)));
+        let tools = those(&|tool| terminals.contains(&tool) || desktops.contains(&tool));
+        Self {
+            problem: tools.is_empty().then(|| none_found(used)),
+            tools,
+            desktops,
+            terminals,
+        }
+    }
 }
 
 fn none_found(used: &[AgentName]) -> String {
@@ -111,6 +124,14 @@ pub fn choose_folder(app: AppHandle) -> Result<Option<String>, String> {
     Ok(Some(path.to_owned()))
 }
 
+fn repo_meant(typed: &str, orgs: &[String], gh: Option<&Path>) -> Result<Repo, String> {
+    match owners::only_name(typed) {
+        Some(name) => repo_called(name, orgs, gh),
+        None => address::repo_typed(typed)
+            .ok_or_else(|| "Type a repo as owner/name, or its address on GitHub".to_owned()),
+    }
+}
+
 /// Finds out whose repo is meant.
 fn repo_called(name: &str, orgs: &[String], gh: Option<&Path>) -> Result<Repo, String> {
     match (owners::find(gh, orgs, name), orgs) {
@@ -132,11 +153,7 @@ fn repo_called(name: &str, orgs: &[String], gh: Option<&Path>) -> Result<Repo, S
 pub fn clone_repo(app: AppHandle, typed: String) -> Result<String, String> {
     let settings = settings(&app)?;
     let tools = app.state::<Facts>().tools_with(|tools| tools.gh.is_some());
-    let repo = match owners::only_name(&typed) {
-        Some(name) => repo_called(name, &settings.github_orgs, tools.gh.as_deref())?,
-        None => address::repo_typed(&typed)
-            .ok_or("Type a repo as owner/name, or its address on GitHub")?,
-    };
+    let repo = repo_meant(&typed, &settings.github_orgs, tools.gh.as_deref())?;
     let path = repos::clone(&tools, &settings.repo_folders, &repo)?;
     let path = path
         .to_str()
@@ -341,20 +358,25 @@ fn prepare(
     remote: &str,
 ) -> Result<(), String> {
     let repo = repo_of(item)?;
-    let target = match &item.branch {
+    let target = target_of(item, &repo, remote, branch);
+    let is_busy = app.state::<LiveDeck>().lock().real.is_busy(folder);
+    let tools = app.state::<Facts>().tools_with(|tools| tools.git.is_some());
+    branches::prepare(&tools, folder, is_busy, &target)
+}
+
+/// A pull request has its branch already, whatever was typed.
+fn target_of<'a>(item: &'a Item, repo: &'a Repo, remote: &'a str, typed: &'a str) -> Target<'a> {
+    match &item.branch {
         Some(branch) => Target::Pull {
-            repo: &repo,
+            repo,
             number: item.number,
             branch,
         },
         None => Target::New {
             remote,
-            branch: branch.trim(),
+            branch: typed.trim(),
         },
-    };
-    let is_busy = app.state::<LiveDeck>().lock().real.is_busy(folder);
-    let tools = app.state::<Facts>().tools_with(|tools| tools.git.is_some());
-    branches::prepare(&tools, folder, is_busy, &target)
+    }
 }
 
 #[tauri::command(async)]
@@ -400,3 +422,6 @@ fn begin(
         Tool::Codex => skills::for_codex(&prompt, &skills::known(folder)),
     }))
 }
+
+#[cfg(test)]
+mod decisions;

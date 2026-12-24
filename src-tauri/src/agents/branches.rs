@@ -12,6 +12,7 @@ use crate::tools::{Late, Tools, run};
 /// Going online and checking out can take a while in a large repo.
 const LIMIT: Duration = Duration::from_secs(3 * 60);
 
+#[derive(Debug, PartialEq, Eq)]
 pub enum Target<'a> {
     Pull {
         repo: &'a Repo,
@@ -250,6 +251,67 @@ mod tests {
         place.git("repo", &["switch", "-q", "trunk"]);
         assert_eq!(place.prepare("mine", false), Ok(()));
         assert!(place.0.join("repo/four").exists());
+    }
+
+    #[test]
+    fn a_pull_request_is_checked_out_by_gh() {
+        use std::os::unix::fs::PermissionsExt;
+        let place = Place::new("pull");
+        let gh = place.0.join("gh");
+        let script = "#!/bin/sh\n[ \"$3\" = 13 ] && { echo 'gh: not found' >&2; exit 1; }\n\
+                      echo \"$*\" > ../asked\n/usr/bin/git switch -q -c theirs\n";
+        fs::write(&gh, script).expect("written");
+        fs::set_permissions(&gh, fs::Permissions::from_mode(0o755)).expect("a program");
+        let tools = |gh: Option<PathBuf>| Tools {
+            git: Some("/usr/bin/git".into()),
+            gh,
+            ..Tools::default()
+        };
+        let from = Repo {
+            owner: "acme".into(),
+            name: "shop".into(),
+        };
+        let pull = |tools: &Tools, number: u32, branch: &str| {
+            let target = Target::Pull {
+                repo: &from,
+                number,
+                branch,
+            };
+            prepare(tools, &place.0.join("repo"), false, &target)
+        };
+        let without = pull(&tools(None), 12, "theirs").expect_err("no gh");
+        assert_eq!(without, "gh was not found on this Mac");
+        let with = tools(Some(gh));
+        let gone = pull(&with, 13, "gone").expect_err("no such pull request");
+        assert_eq!(gone, "The branch of #13 was not checked out: not found");
+        assert_eq!(place.branch(), "trunk");
+
+        assert_eq!(pull(&with, 12, "theirs"), Ok(()));
+        assert_eq!(place.branch(), "theirs");
+        let asked = fs::read_to_string(place.0.join("asked")).expect("it was asked");
+        assert_eq!(asked, "pr checkout 12 --repo acme/shop\n");
+    }
+
+    #[test]
+    fn a_fork_with_the_name_of_the_main_branch_is_not_taken_for_it() {
+        let place = Place::new("fork");
+        assert_eq!(place.branch(), "trunk");
+        let tools = Tools {
+            git: Some("/usr/bin/git".into()),
+            ..Tools::default()
+        };
+        let from = Repo {
+            owner: "acme".into(),
+            name: "shop".into(),
+        };
+        let target = Target::Pull {
+            repo: &from,
+            number: 12,
+            branch: "trunk",
+        };
+        // The branch has the right name already, but `gh` is needed all the same.
+        let problem = prepare(&tools, &place.0.join("repo"), false, &target);
+        assert_eq!(problem, Err("gh was not found on this Mac".to_owned()));
     }
 
     #[test]
