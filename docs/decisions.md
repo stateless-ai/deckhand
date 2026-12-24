@@ -31,7 +31,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Claude Code ignores `async` on `Interrupt`, and Codex always runs `SessionEnd` synchronously.
 - Sessions show up by themselves. Deckhand adds its hooks when it starts, after a backup, without a button or a preview. This replaces "show exactly what will be added before writing".
 - Only the finished app changes the real settings. Debug builds and copies with `DECKHAND_SOCKET` set leave them alone.
-- Entries taken out through Deckhand stay out. Entries deleted by hand come back at the next start.
+- Entries deleted by hand come back at the next start. To take them out for good, take Deckhand out (slice 13).
 - Settings files with comments or broken JSON: stop and change nothing.
 - Codex's `config.toml` is never edited.
 - Respect `CODEX_HOME`.
@@ -102,6 +102,15 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - The first steps are only for someone without a settings file and without cards. They end with the first card. macOS asks about alerts on their last page, or when they are skipped.
 - Deckhand looks for tools and shows the command that installs one. It never runs it.
 
+## Setup, checks and releases (slice 13)
+
+- Two ways to install: `./setup.sh`, and a DMG that is not signed with an Apple account. Signing can be added later.
+- Setup never updates a tool that is there. If it installed Homebrew itself, it also adds Homebrew to the shell's profile, or new terminals would not find `claude`.
+- The app takes itself out with `--uninstall`, so that the code that edits Claude Code's settings exists once. There is no button for it.
+- Our own workflows run on GitHub Actions: the checks for each pull request and on `main`, and a release that starts by hand and ends as a draft. Only the owner publishes.
+- `pnpm check` is one command for all checks, here and there. `--self-test` opens the real app and looks for the cards in its window.
+- `gitleaks` and `cargo-audit` are used for the checks only.
+
 ## Look
 
 - Compact design in warm charcoal, or warm off-white in light mode. Plain card backgrounds and edges; the status pill shows the status. Tool names keep their own colors. Titles 15 px, body 14 px, nothing below 12 px.
@@ -120,7 +129,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Demo data is fixed in slice 1 and runs through the real state machine from slice 2.
 - The two design directions are the first task of slice 1, after its plan is approved.
 
-- GitHub Actions is switched off since 2026-12-23, because GitHub had no Macs free and every run was cancelled. All checks run locally before each push instead, and slice 0 no longer waits for a pass on GitHub. Turn it back on with `gh workflow enable ci.yml`, before the first release.
+- GitHub Actions was switched off from 2026-12-23 until slice 13, because GitHub had no Macs free. All checks also run locally before each push, and work does not wait for GitHub, except for a release.
 
 ## Open
 

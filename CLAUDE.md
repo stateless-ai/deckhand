@@ -30,15 +30,14 @@ Qwen has no shell and does not see this file, so each task file stands alone: go
 
 ## Checks
 
-    pnpm lint
-    pnpm typecheck
-    pnpm test
+    pnpm check        # everything, the same as on GitHub, before every push
+
+It needs `gitleaks` and `cargo-audit` from Homebrew. The parts are listed in `scripts/check.mjs`. To run one alone:
+
     pnpm build        # needed before the cargo commands, Tauri embeds dist/
-    cargo fmt --all --check
-    cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace
 
-Homebrew's rustup is not on the PATH by default: `export PATH="/opt/homebrew/opt/rustup/bin:$PATH"`.
+Homebrew's rustup is not on the PATH by default. `pnpm check` finds it, for the rest: `export PATH="/opt/homebrew/opt/rustup/bin:$PATH"`.
 
 ## Folders
 

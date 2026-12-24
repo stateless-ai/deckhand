@@ -1,0 +1,19 @@
+title = "Secrets and personal paths"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "home-folder"
+description = "The path of someone's home folder"
+regex = '''/Users/([A-Za-z0-9._-]+)'''
+secretGroup = 1
+  [[rules.allowlists]]
+  description = "Made-up people, and shared folders"
+  regexTarget = "secret"
+  regexes = ['''^(demo2?|me|Shared|runner)$''']
+
+[[rules]]
+id = "session-link"
+description = "A link to a private session"
+regex = '''claude\.ai/(code|chat|share|artifact)/[A-Za-z0-9_-]{8,}'''

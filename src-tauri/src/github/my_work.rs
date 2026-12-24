@@ -115,8 +115,9 @@ pub fn login(gh: Option<&Path>) -> Result<String, Trouble> {
 
 fn read(mut data: Value, settings: &Settings) -> Result<Work, Trouble> {
     let search = data.get_mut("search").map(Value::take).unwrap_or_default();
-    let search: Search = serde_json::from_value(search).map_err(|error| {
-        eprintln!("GitHub's answer was not as expected: {error}");
+    let search: Search = serde_json::from_value(search).map_err(|_| {
+        // The error's own text can quote an issue.
+        eprintln!("GitHub's list of work was not as expected");
         Trouble::Other("GitHub's answer was not as expected".into())
     })?;
     let more = search.issue_count > search.nodes.len();
