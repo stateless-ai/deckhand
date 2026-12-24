@@ -26,7 +26,6 @@ function fakeCore(deck: unknown) {
   mockIPC(
     (command, args) => {
       commands(command, args);
-      if (command === "can_turn_on_alerts") return true;
       return command === "get_deck" ? deck : null;
     },
     { shouldMockEvents: true },
@@ -107,13 +106,4 @@ it("goes to the card of a clicked alert", async () => {
     "aria-expanded",
     "false",
   );
-});
-
-it("offers alerts, but not during the demo", async () => {
-  fakeCore(empty);
-  render(<App />);
-  const name = "Turn on alerts";
-  expect(await screen.findByRole("button", { name })).toBeInTheDocument();
-  await act(() => emit("deck-changed", demo));
-  expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
 });

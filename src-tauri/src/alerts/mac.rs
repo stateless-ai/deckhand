@@ -2,20 +2,17 @@
 
 use std::sync::OnceLock;
 
+use super::{Order, Text};
 use block2::{DynBlock, RcBlock};
 use objc2::rc::Retained;
 use objc2::runtime::{Bool, ProtocolObject};
 use objc2::{AnyThread, DefinedClass, define_class, msg_send};
 use objc2_foundation::{NSArray, NSBundle, NSError, NSObject, NSObjectProtocol, NSString};
 use objc2_user_notifications::{
-    UNAuthorizationOptions, UNAuthorizationStatus, UNMutableNotificationContent, UNNotification,
+    UNAuthorizationOptions, UNMutableNotificationContent, UNNotification,
     UNNotificationPresentationOptions, UNNotificationRequest, UNNotificationResponse,
-    UNNotificationSettings, UNNotificationSound, UNUserNotificationCenter,
-    UNUserNotificationCenterDelegate,
+    UNNotificationSound, UNUserNotificationCenter, UNUserNotificationCenterDelegate,
 };
-use tauri::async_runtime::{Receiver, channel};
-
-use super::{Order, Text};
 
 type OnClick = Box<dyn Fn(&str) + Send + Sync>;
 
@@ -84,6 +81,7 @@ pub fn start(on_click: impl Fn(&str) + Send + Sync + 'static) {
     std::mem::forget(delegate);
     // From an earlier run. Their sessions may be long gone.
     center.removeAllDeliveredNotifications();
+    ask_permission(&center);
 }
 
 /// Returns at once. macOS works on it in the background.
@@ -130,49 +128,16 @@ fn describe(error: *mut NSError) -> Option<String> {
     Some(error.localizedDescription().to_string())
 }
 
-/// Whether the user has not yet decided about alerts.
-pub async fn is_undecided() -> bool {
-    let Some(mut answer) = ask_status() else {
-        return false;
-    };
-    answer.recv().await == Some(true)
-}
-
-fn ask_status() -> Option<Receiver<bool>> {
-    let center = center()?;
-    let (sender, receiver) = channel(1);
-    let answered = RcBlock::new(move |settings: std::ptr::NonNull<UNNotificationSettings>| {
-        // SAFETY: macOS passes settings that live as long as the call.
-        let status = unsafe { settings.as_ref() }.authorizationStatus();
-        // Only fails when nobody waits for it any more.
-        let _ = sender.try_send(status == UNAuthorizationStatus::NotDetermined);
-    });
-    center.getNotificationSettingsWithCompletionHandler(&answered);
-    Some(receiver)
-}
-
-/// Lets macOS ask the user, and waits for the answer. An error means that macOS
-/// did not ask.
-pub async fn ask_permission() -> Result<(), String> {
-    let mut answer = request_permission().ok_or("this copy does not run as an app")?;
-    let problem = answer.recv().await.flatten();
-    // Saying no is reported as an error too, but then it is decided.
-    if is_undecided().await {
-        return Err(problem.unwrap_or_else(|| "it gave no reason".into()));
-    }
-    Ok(())
-}
-
-fn request_permission() -> Option<Receiver<Option<String>>> {
-    let center = center()?;
-    let (sender, receiver) = channel(1);
-    let answered = RcBlock::new(move |_granted: Bool, error: *mut NSError| {
-        // Only fails when nobody waits for it any more.
-        let _ = sender.try_send(describe(error));
+/// macOS asks the user the first time only, and remembers the answer.
+fn ask_permission(center: &UNUserNotificationCenter) {
+    let answered = RcBlock::new(|_granted: Bool, error: *mut NSError| {
+        // Saying no is reported as an error too.
+        if let Some(problem) = describe(error) {
+            eprintln!("macOS does not show alerts: {problem}");
+        }
     });
     center.requestAuthorizationWithOptions_completionHandler(
         UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound,
         &answered,
     );
-    Some(receiver)
 }

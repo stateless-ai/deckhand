@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { AlertsLine } from "./features/alerts/AlertsLine";
 import { Deck } from "./features/deck/Deck";
 import { watchClickedAlerts } from "./lib/alerts";
 import {
@@ -67,7 +66,6 @@ export function App() {
       <Deck
         sessions={deck.sessions}
         isDemo={deck.isDemo}
-        notice={!deck.isDemo && <AlertsLine />}
         wanted={wanted}
         onShown={() => setWanted(null)}
         onClose={(id) => {

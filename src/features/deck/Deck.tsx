@@ -1,7 +1,6 @@
 import {
   type FocusEvent,
   type KeyboardEvent,
-  type ReactNode,
   useCallback,
   useEffect,
   useRef,
@@ -34,7 +33,6 @@ function shownColumns(list: HTMLElement): number {
 export function Deck({
   sessions,
   isDemo,
-  notice,
   wanted = null,
   onShown,
   onClose,
@@ -43,8 +41,6 @@ export function Deck({
 }: {
   sessions: readonly Session[];
   isDemo: boolean;
-  /** Shown between the header and the cards. */
-  notice?: ReactNode;
   /** The session whose card to go to, as soon as it is there. */
   wanted?: string | null;
   onShown?: () => void;
@@ -167,7 +163,6 @@ export function Deck({
         onToggleWork={() => setWorkOpen((open) => !open)}
         workButton={workButton}
       />
-      {notice}
       {isWorkOpen && !isDemo && (
         // Takes no room, so the cards behind it stay where they are.
         <div className="relative z-5 h-0">

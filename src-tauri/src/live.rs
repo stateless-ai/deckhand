@@ -156,19 +156,8 @@ pub fn leave_demo(app: AppHandle) -> Result<(), String> {
     change(&app, |decks| decks.demo = None).map_err(|error| error.to_string())
 }
 
-/// Whether macOS has not yet asked the user about alerts.
-#[tauri::command]
-pub async fn can_turn_on_alerts() -> bool {
-    mac::is_undecided().await
-}
-
-#[tauri::command]
-pub async fn turn_on_alerts() -> Result<(), String> {
-    mac::ask_permission().await
-}
-
-/// Opens the card of an alert when the user clicks it.
-pub fn hear_clicks(app: &AppHandle) {
+/// Gets alerts ready, and opens the card of one when the user clicks it.
+pub fn start_alerts(app: &AppHandle) {
     let app = app.clone();
     mac::start(move |alert| log_failure(show_card(&app, alert)));
 }

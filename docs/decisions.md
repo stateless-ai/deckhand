@@ -61,6 +61,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 ## Notifications
 
 - Deckhand never changes or offers to change the notifications of other apps. Whoever gets two alerts switches one off in that app or in System Settings. This replaces "detect the user's own notification settings and offer to remove them", for Claude Code and Codex.
+- Deckhand's own alerts are simply on. macOS asks once, when the app first opens. No button, line or switch for them in the app.
 - Alerts are sent at once, without waiting whether the user answers by themselves.
 - A small native macOS module instead of Tauri's plugin, which uses an interface that Apple has replaced, always says that alerts are allowed, and cannot take one back. It needs `objc2-user-notifications`.
 

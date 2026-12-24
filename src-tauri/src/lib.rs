@@ -22,8 +22,6 @@ pub fn run() {
             live::start_demo,
             live::leave_demo,
             live::close_session,
-            live::can_turn_on_alerts,
-            live::turn_on_alerts,
             live::facts::get_my_work,
             live::facts::get_pull_request
         ])
@@ -33,7 +31,7 @@ pub fn run() {
                 .get_webview_window("main")
                 .ok_or("tauri.conf.json defines no main window")?;
             window.set_title(&app.package_info().name)?;
-            live::hear_clicks(app.handle());
+            live::start_alerts(app.handle());
             live::facts::start(app.handle());
             let is_demo = std::env::args().skip(1).any(|arg| arg == "--demo");
             if live::follow_sessions(app.handle()) && !is_demo {

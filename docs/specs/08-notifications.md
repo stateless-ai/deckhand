@@ -1,6 +1,6 @@
 # Slice 8: notifications
 
-Status: approved 2026-12-24, with two changes by the owner: alerts come at once, and Deckhand never changes the notifications of other apps
+Status: approved 2026-12-24, with changes by the owner: alerts come at once, Deckhand never changes the notifications of other apps, and it has no switch or button for its own
 
 When an agent waits for the user, a Mac notification says so. Clicking it opens Deckhand at that card.
 
@@ -13,7 +13,7 @@ When an agent waits for the user, a Mac notification says so. Clicking it opens 
 - **A click** opens Deckhand, scrolls to the card and puts the focus on it. For several, it opens the deck
 - **Once answered,** the alert also leaves Notification Center
 
-The first time, one line above the cards says that Deckhand can tell you when an agent needs you, with a button "Turn on alerts". It opens the question macOS asks. After an answer the line is gone.
+Alerts are simply there, as in any Mac app. macOS asks once whether to allow them, when Deckhand opens for the first time. Deckhand has no button or message about it.
 
 ## When there is no alert
 
@@ -50,7 +50,7 @@ Until slice 12, one more entry in `settings.json`, which may be missing: `longWo
 
 ## Who builds what
 
-Claude: what decides about alerts, everything that talks to macOS, and the reporter. Qwen: the text of an alert, from a list of cases, and the line above the cards.
+Claude: what decides about alerts, everything that talks to macOS, and the reporter. Qwen: the text of an alert, from a list of cases.
 
 ## How it is tested
 
@@ -68,7 +68,7 @@ To find out while building: the name Claude desktop uses for itself in the envir
     src-tauri/src/live.rs          asks after every change
     src-tauri/src/settings.rs      one more entry
     crates/protocol, crates/report whether it is Claude desktop
-    src/features/deck/             the line above the cards, and scrolling to a card
+    src/features/deck/             scrolling to a card
 
 New dependency: `objc2-user-notifications`. `objc2`, `objc2-foundation` and `block2` come with Tauri already and are now named directly.
 
@@ -82,8 +82,7 @@ New dependency: `objc2-user-notifications`. `objc2`, `objc2-foundation` and `blo
 Built, and all checks pass. **No real alert has been seen yet:** macOS only shows one after somebody clicks "Allow" on the Mac itself.
 
 - Every rule above has a test with made-up cards and times
-- The line above the cards was looked at in dark, light, narrow and without sessions, in the built page with made-up answers from the Rust side. It goes away once alerts are allowed, and says so when macOS refuses
-- In the same page, a clicked alert scrolled to a card that was out of sight
+- In the built page, with made-up answers from the Rust side, a clicked alert scrolled to a card that was out of sight
 - The finished app starts and is signed in the way macOS accepts
 - Claude desktop calls itself `claude-desktop` in `CLAUDE_CODE_ENTRYPOINT`
 
