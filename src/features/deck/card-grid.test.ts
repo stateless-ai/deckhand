@@ -12,7 +12,7 @@ it.each([
   { count: 5, most: 3, columns: 3 },
   { count: 6, most: 3, columns: 3 },
   { count: 8, most: 4, columns: 4 },
-  { count: 12, most: 3, columns: 3 },
+  { count: 7, most: 4, columns: 4 },
   { count: 12, most: 4, columns: 4 },
 ] as const)(
   "fits $count cards in $columns of at most $most columns",
@@ -24,12 +24,15 @@ it.each([
   },
 );
 
-it("scrolls with as many columns as allowed when cards would get too small", () => {
-  expect(cardGrid({ ...usual, count: 30, most: 3 })).toEqual({
-    columns: 3,
-    scrolls: true,
-  });
-});
+it.each([12, 30])(
+  "scrolls instead of squeezing %i cards into 3 columns",
+  (count) => {
+    expect(cardGrid({ ...usual, count, most: 3 })).toEqual({
+      columns: 3,
+      scrolls: true,
+    });
+  },
+);
 
 it("uses fewer columns in a narrow window, down to one", () => {
   const cards = { count: 6, most: 4, height: 730 } as const;
@@ -39,7 +42,7 @@ it("uses fewer columns in a narrow window, down to one", () => {
 });
 
 it("makes room for all cards when the window grows", () => {
-  const cards = { count: 20, most: 4, width: 1800 } as const;
+  const cards = { count: 16, most: 4, width: 1800 } as const;
   expect(cardGrid({ ...cards, height: 730 }).scrolls).toBe(true);
   expect(cardGrid({ ...cards, height: 1000 }).scrolls).toBe(false);
 });

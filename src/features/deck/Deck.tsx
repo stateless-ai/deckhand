@@ -36,7 +36,7 @@ export function Deck({
   onTryDemo: () => void;
   onLeaveDemo: () => void;
 }) {
-  const [mostColumns, setMostColumns] = useState<ColumnCount>(3);
+  const [mostColumns, setMostColumns] = useState<ColumnCount>(4);
   const pointer = usePointerHold();
   const [focusInside, setFocusInside] = useState(false);
   const [current, setCurrent] = useState<string | null>(null);
@@ -192,7 +192,7 @@ export function Deck({
                 <li
                   key={session.id}
                   data-id={session.id}
-                  className="min-w-0 rounded-session [container-type:size]"
+                  className="min-w-0 rounded-session"
                   tabIndex={index === currentIndex ? 0 : -1}
                   onFocus={() => setCurrent(session.id)}
                   onKeyDown={(event) => onKeyDown(event, index)}

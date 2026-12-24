@@ -16,9 +16,9 @@ So far Deckhand only watches. After this slice it starts agents too. They run in
 
 The first time, the panel asks for the folder that holds the repos. There can be several. It closes when the agent starts, on Escape and on a click outside. When something fails, it stays open, keeps the prompt and says why.
 
-**The card** appears at once, with the live terminal where the last message is on other cards. Typing, answering permission requests, colors, links, copy and paste work as in any terminal. "Expand" shows it large. Everything else on the card stays as it is.
+**The card** appears at once, with the live terminal where the last message is on other cards. Typing, answering permission requests, colors, links, copy and paste work as in any terminal, and the mouse wheel scrolls back through the history. "Expand" shows it large. Everything else on the card stays as it is.
 
-All cards are the same size, with or without a terminal, and fill the window together: few sessions give large cards, many give smaller ones. The number of columns in the header stays the most that is used. The deck only scrolls when the cards would get too small to read. "Expand" is for when a terminal needs more room than its card has.
+All cards are the same size, with or without a terminal, and fill the window together: few sessions give large cards, many give smaller ones. The number of columns in the header is the most that is used, and starts at 4. The deck only scrolls when the cards would get too small to read. "Expand" is for when a terminal needs more room than its card has.
 
 **The x** on such a card asks first: "Quit this agent? Its work stops. You can resume the conversation later." On other cards it works as before.
 

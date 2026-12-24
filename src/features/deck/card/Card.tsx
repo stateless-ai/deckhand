@@ -86,10 +86,7 @@ export function Card(props: {
       >
         {title}
       </h2>
-      {/* The path is on the title, so small cards can do without this line. */}
-      <div className="shrink-0 truncate text-small text-ink-soft [@container(max-height:13rem)]:hidden">
-        {folder}
-      </div>
+      <div className="shrink-0 truncate text-small text-ink-soft">{folder}</div>
 
       {reason !== null && (
         <p className={`mt-1 shrink-0 truncate text-body ${reasonColor}`}>
@@ -115,7 +112,7 @@ export function Card(props: {
       </div>
 
       {subagents.length > 0 && (
-        <div className="mt-2 max-h-1/2 shrink-0 overflow-y-auto [@container(max-height:13rem)]:max-h-10">
+        <div className="mt-2 max-h-1/2 shrink-0 overflow-y-auto">
           <SubagentList subagents={subagents} />
         </div>
       )}

@@ -7,7 +7,7 @@ import {
 
 /** In pixels. Smaller cards could not be read, so then the deck scrolls. */
 const MIN_WIDTH = 270;
-const MIN_HEIGHT = 168;
+const MIN_HEIGHT = 230;
 
 /** The same as `--deck-gap`. */
 const GAP = 10;

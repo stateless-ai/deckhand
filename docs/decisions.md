@@ -73,7 +73,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - The pull request is a purple pill and the branch a green one. The issue is a plain link and the Git reminder quiet grey text.
 - Pull request and issue links show details on hover or keyboard focus, and open in the browser. Demo links go to example.com. Real data comes in slice 7.
 - Cards stay put while the pointer moves over the deck and for 3 seconds after it stops.
-- All cards are the same size and fill the window together, whatever is in them. The chosen number of columns is the most that is used. The deck only scrolls when cards would get too small to read. This replaces the fixed card height, since 2026-12-24.
+- All cards are the same size and fill the window together, whatever is in them. The chosen number of columns is the most that is used, and starts at 4 instead of 3. The deck only scrolls when cards would get too small to read. This replaces the fixed card height, since 2026-12-24.
 
 ## Working method
 
