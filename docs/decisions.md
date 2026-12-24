@@ -4,7 +4,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 
 ## Setup script
 
-- `./setup.sh` installs every dependency that is missing, so someone who clones the repo needs nothing else first. This replaces "show the command and ask" for each tool.
+- `./setup.sh` installs every dependency that is missing, so someone who clones the repo needs nothing else first. This replaces "show the command and ask" for each tool. Codex is the exception: setup asks whether to install it, because not everyone uses it, and Deckhand works without it.
 
 ## Sessions and states
 
@@ -64,5 +64,5 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 
 ## Open
 
-- Whether and when Codex gets installed for testing.
+- Codex is installed on the development Mac since 2026-12-23, but not signed in. Recording it needs the owner to sign in.
 - A session started from the Claude desktop app's own window has not been tried yet, above all its permission prompts. Left open when slice 3 was merged.

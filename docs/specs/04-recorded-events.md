@@ -1,6 +1,6 @@
 # Slice 4: tests from real sessions
 
-Status: waiting for approval
+Status: approved 2026-12-23
 
 The tests so far use events written by hand. This slice records what Claude Code really sends, turns it into test data, and closes two gaps that only real sessions show.
 
@@ -24,13 +24,14 @@ The tests so far use events written by hand. This slice records what Claude Code
 - Approving: a long command, a command that ends at once, an edit, which starts no process, and two requests at once
 - Whatever differs from the docs is corrected in the slice 2 spec
 
-## Codex comes later, as its own slice
+## Codex
 
-Codex is not installed on this Mac, and recording it needs an account and the owner at the computer. Its hooks look much like Claude Code's in its docs, but docs are not recordings. Codex cards, its event table and `docs/codex-gaps.md` move to a slice of their own, once it is installed. Nothing else waits for it.
+Codex is installed, but only the owner can sign in. Claude Code is recorded first and does not wait for that. Once Codex is signed in, it is recorded the same way, with its own event table and its gaps in `docs/codex-gaps.md`. Nothing about it is built from its docs alone.
 
 ## Files
 
     fixtures/claude/              cleaned recordings, one file per situation
+    fixtures/codex/               the same, once Codex is signed in
     scripts/                      recording and cleaning
     crates/report/, src-tauri/    playing them back, watching for the approved command
 
@@ -38,6 +39,7 @@ No new dependencies.
 
 ## Done when
 
-- Every situation above has a recording and passes
+- Every situation above has a Claude Code recording and passes
+- Codex: the same, or written down as waiting for the sign-in
 - An approved long command shows "Working" within 2 seconds, or the reason why not is written down
 - All checks pass
