@@ -8,6 +8,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::ask_to_exit;
+use super::commands::MAX_PROMPT;
 use super::id::AgentId;
 use super::shell::{Begin, command};
 use super::tmux::{Pane, PaneState, Start, Tmux};
@@ -113,7 +114,7 @@ fn wait(mut done: impl FnMut() -> bool) {
 fn every_prompt_arrives_as_it_was_written() {
     let place = Place::new("prompt");
     let odd = "-x \"q\" 's' $(id) `id` $HOME \\n\nnew ; é🚀 #{pane_id} #(id) %1 *;";
-    let long = "x".repeat(4_000);
+    let long = "x".repeat(MAX_PROMPT);
     // An alias of the user's that adds an option.
     let alias = format!(
         "alias claude='{} --mine'\n",

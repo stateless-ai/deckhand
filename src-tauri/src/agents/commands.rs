@@ -23,8 +23,8 @@ use crate::sessions::event::Tool;
 use crate::settings;
 use crate::tools::Tools;
 
-/// Longer ones do not fit into a command.
-const MAX_PROMPT: usize = 100_000;
+/// Bytes. tmux takes about 16,000 for the whole command.
+pub(super) const MAX_PROMPT: usize = 12_000;
 
 /// What the New agent panel shows.
 #[derive(Serialize)]
@@ -259,7 +259,8 @@ fn begin(
         };
     }
     if prompt.len() > MAX_PROMPT {
-        return Err("This prompt is too long to start with".to_owned());
+        let text = "This prompt is too long to start with. Start without it, then paste it in the terminal";
+        return Err(text.to_owned());
     }
     // It would end the argument early.
     if prompt.contains('\0') {

@@ -49,8 +49,9 @@ All cards are the same size, with or without a terminal, and fill the window tog
 ## How it works
 
 - Each agent runs in tmux, on a server that belongs to Deckhand, with its own configuration. The user's tmux is never touched. tmux is installed once, by `./setup.sh` with everything else Deckhand needs (slice 13). Starting an agent never installs anything. If tmux was removed later, New agent says so
-- It starts through the user's own login shell, zsh, bash or fish, so aliases and PATH apply. The script is fixed, `claude "$@"`, and the prompt is a separate argument. Tried with zsh and bash: an alias with options, quotes, `$(…)`, new lines, emoji, a leading dash and 4,000 characters all arrive unchanged
+- It starts through the user's own login shell, zsh, bash or fish, so aliases and PATH apply. The script is fixed, `claude "$@"`, and the prompt is a separate argument. Tried with zsh and bash: an alias with options, quotes, `$(…)`, new lines, emoji, a leading dash and 12,000 characters all arrive unchanged
 - tmux drops a `;` at the end of an argument, seen in the same test. Deckhand escapes it
+- tmux takes about 16,000 bytes for a whole command. So a prompt may have 12,000, and longer ones are pasted in the terminal
 - Agents get a clean environment, not the one Deckhand happened to be started with
 - The reporter also sends `DECKHAND_ID`. Only the Rust side decides which card belongs to which agent
 - The window gets the terminal's output through a pty that is attached to tmux
@@ -115,3 +116,30 @@ New dependencies: `@xterm/xterm` and `portable-pty`, both named in the spec, wit
 - Agents survive closing Deckhand, and their terminals come back
 - An old conversation continues from its pull request
 - Aliases apply, and all tests and checks pass
+
+## Result, 2026-12-24
+
+Built, and all checks pass.
+
+Tried in the built app with the real Claude Code, in a copy with its own name, socket and tmux server:
+
+- Start from New agent, with and without a prompt. The prompt `doctor` arrives as a prompt, not as Claude Code's command of that name
+- Typing, Shift+Enter for a new line, emoji, Command-Escape, and N inside and outside a terminal
+- `/clear` keeps the card and its terminal. A permission request shows "Needs you"
+- Deckhand was stopped and opened again: the agent went on and its terminal came back
+- My work: cloned a missing repo, switched to the branch of a pull request, and continued the chosen conversation
+- The wheel scrolls back, in Claude Code and in a program that knows nothing of a mouse. Dragging copies
+- Twelve terminals with constant output: a key shows after 7 to 16 ms, and quitting all of them took a second. Nothing was left running
+- Codex starts and shows its sign-in screen
+
+Not tried
+
+- Approving a permission request in the card. The test answered with Escape, because approving is for the owner
+- An issue in the finished app. Its branches are tested in temporary repos
+- fish, which is not on the development Mac
+
+Known limits
+
+- With 12 cards in a window of 1200 by 800, a terminal has 6 lines of 33 characters. Expand is for working in it
+- Claude Code asks whether to trust a folder it does not know, also in a new clone. Until that is answered, the card says "Starting"
+- Claude Code handles the wheel and copying by itself. Option-drag selects without it, and Command-C copies that

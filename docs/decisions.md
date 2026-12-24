@@ -39,6 +39,8 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 ## Terminals
 
 - Deckhand's tmux server uses its own config file, not the user's `~/.tmux.conf`.
+- An agent's card is named after the agent, not after its session, so `/clear` and a restart keep the card and its terminal.
+- A prompt to start with may have 12,000 bytes, because tmux takes about 16,000 for a whole command.
 - While an agent is popped out, the outside terminal sets the size and the card shows a scaled view.
 - Bring into Deckhand: quit the old copy, confirm it is gone, then resume.
 - No documented link was found for opening a local folder or an existing session in Claude desktop, or a thread in Codex desktop. Test, and fall back to bringing the app forward.
@@ -55,7 +57,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - `gh` is never stopped when it is slow. It may be renewing its sign-in, and its help warns that stopping it can lose the sign-in.
 - GitHub drops private repos from a search as soon as the search leaves out any owner (`-user:` or `-org:`, seen on 2026-12-23). So My work asks for everything and leaves out by itself.
 - The status of an issue comes from GitHub Projects and needs the `read:project` permission, which `gh auth login` does not ask for. Until it is there, issues are listed by repo.
-- `settings.json` in the data folder is only read so far: `reviewBots`, `issueBranch` and `hide`. When it is broken, My work shows nothing, because what should stay out is not known.
+- `settings.json` in the data folder is only read, except for `repoFolders`, which New agent adds to. When it is broken, My work shows nothing, because what should stay out is not known.
 - My work is not part of the demo. It would show real repos next to made-up cards.
 
 ## Notifications
@@ -78,7 +80,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 ## Working method
 
 - The Qwen command also gets `--no-mcp`, because `--tools` does not block MCP tools.
-- Approved dependencies beyond the original stack: `serde`, `serde_json`, `jsdom`, the official Vite plugins for React and Tailwind, and Tauri's single-instance, dialog, opener and notification plugins. `libc` since slice 3, to find the process that called the reporter and to check who connects. `rusqlite` with its own SQLite since slice 6, to save the cards.
+- Approved dependencies beyond the original stack: `serde`, `serde_json`, `jsdom`, the official Vite plugins for React and Tailwind, and Tauri's single-instance, dialog, opener and notification plugins. `libc` since slice 3, to find the process that called the reporter and to check who connects. `rusqlite` with its own SQLite since slice 6, to save the cards. Since slice 9 `portable-pty`, `@xterm/xterm` and its `addon-fit` and `addon-web-links`, for the terminals.
 - Demo data is fixed in slice 1 and runs through the real state machine from slice 2.
 - The two design directions are the first task of slice 1, after its plan is approved.
 
