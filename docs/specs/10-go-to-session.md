@@ -1,6 +1,6 @@
 # Slice 10: go to a session, and pop an agent out
 
-Status: waiting for approval
+Status: approved 2026-12-24
 
 Every card gets one button that takes the user to where its session runs. An agent in Deckhand can also be opened in the user's own terminal. Moving a running session into Deckhand ("Bring in") is the risky half. It gets a plan and a pull request of its own after this one.
 
@@ -95,3 +95,16 @@ No new dependencies.
 - An agent can be popped out, used on both sides and closed outside without stopping
 - Everything that could not be reached exactly is listed in `docs/terminals.md`
 - All tests and checks pass
+
+## Result
+
+Built on 2026-12-24. Tried in a separate copy of the app with the real Claude Code. What was reached is in `docs/terminals.md`.
+
+Different from the plan:
+
+- For a session in the user's own tmux, the icon says "tmux". Which terminal shows it can change at any time, so it is looked up on the click
+- `claude --desktop --resume` needs a terminal to run in, so the app's own link is used instead
+- Ghostty keeps a window open after its program has ended. Windows that Deckhand opened there close themselves with the agent
+- Starting in Claude desktop is for new conversations only. Earlier ones resume in Deckhand
+
+Not tried, because only the owner can answer the question of macOS: Terminal, and the click itself in Ghostty from the finished app. Also open: whether Claude desktop shows the chosen folder for a new session.

@@ -46,7 +46,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Pop out opens a new window, not a tab.
 - The button on a card is an icon beside the x that shows where it goes, with its words in a tooltip.
 - Bring into Deckhand: quit the old copy, confirm it is gone, then resume.
-- No documented link was found for opening a local folder or an existing session in Claude desktop, or a thread in Codex desktop. Test, and fall back to bringing the app forward.
+- No documented link was found for opening a local folder or an existing session in Claude desktop, or a thread in Codex desktop. For Claude desktop, `claude://resume` and `claude://code/new` were tried in slice 10 and are used. The documented `claude --desktop` needs a terminal and takes no prompt.
 
 ## Saving
 
@@ -69,6 +69,14 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Deckhand's own alerts are simply on. macOS asks once, when the app first opens. No button, line or switch for them in the app.
 - Alerts are sent at once, without waiting whether the user answers by themselves.
 - A small native macOS module instead of Tauri's plugin, which uses an interface that Apple has replaced, always says that alerts are allowed, and cannot take one back. It needs `objc2-user-notifications`.
+
+## Going to a session and popping out (slice 10)
+
+- One icon beside the x shows where a session runs. Every icon says at once in words what it does.
+- Pop out opens a new window. While it is open it sets the size, and the card shows the whole screen smaller.
+- The first Pop out asks which terminal, a right click or the down arrow offers another one.
+- Titles of sessions in Claude desktop, and whether they are archived, are read from the app's own files.
+- What was reached in each app is in `docs/terminals.md`.
 
 ## Look
 
