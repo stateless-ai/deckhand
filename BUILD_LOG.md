@@ -226,3 +226,20 @@ Started 2026-12-24. Claude wrote reading and following the file, the windows and
 - Task 22 was too big: nine kinds of blocks and four kinds of words in one task.
 - Two pairs of files differed only in capital letters, which macOS does not tell apart.
 - The first version held the list of windows while it opened one. Closing another window at that moment could have frozen the app. Claude noticed it before the first try.
+
+## Slice 12: settings and first start
+
+Started 2026-12-24. Claude wrote the file, the checks, the reminder, the windows and their rights, the fields that save by themselves and the order of the setup.
+
+**Qwen**
+
+| Task                         | Result                                                                                   |
+| ---------------------------- | ---------------------------------------------------------------------------------------- |
+| 23: the row for a tool       | Right in every case, kept. Claude made the sign for a missing Codex quieter              |
+| 24: the list of repo folders | Right in every case, kept. It used a type that React no longer has, Claude took that out |
+
+**What Claude got wrong**
+
+- The first version could follow the settings in only one window at a time, so the setup would have cut off an open Settings window. Noticed before the first try.
+- A test of the reminder expected it one look too late.
+- The line between the last two sections was missing. The picture showed it.

@@ -1,6 +1,6 @@
 # Slice 12: settings and first start
 
-Status: approved 2026-12-24
+Status: built 2026-12-24, waiting for the owner to try it
 
 Everything that can be chosen gets a place in the app, and someone who opens Deckhand for the first time is led to their first card.
 
@@ -91,7 +91,7 @@ Claude: reading and writing the file, rights, windows, tools, reminder and the o
 ## Files
 
     src-tauri/src/settings/      reading, checking and writing
-    src-tauri/src/tools.rs       what is installed, and what version
+    src-tauri/src/tools/         what is installed, and what version
     src-tauri/src/alerts/        the reminder
     src/features/settings/       the window
     src/features/setup/          the first start
@@ -103,3 +103,18 @@ No new dependencies.
 - Nothing has to be edited by hand any more
 - Someone new gets to a live card without reading the README
 - All tests and checks pass
+
+## Result
+
+Built on 2026-12-24. Tried in a separate copy of the app with empty folders: every page of the setup, quitting in the middle and going on, and a real Claude Code session in a terminal whose card ended the setup. Then the Settings window beside the deck: look and columns applied at once in both, a change made in the file by hand showed up, a file with a mistake was left alone, and the window was refused when it tried to read or start sessions.
+
+Different from the plan:
+
+- A command of one's own for the terminal appears in the list once it is written
+- When cards are there already, the last page of the setup offers to show them, and does not end by itself
+- An old Claude Code, which would complain about Deckhand at each start, is named in the list with the command that updates it
+
+Good to know:
+
+- Whoever quits in the middle of the setup sees it again at the next start. What was chosen is kept
+- What is typed in a field less than a second before the window is closed can be lost

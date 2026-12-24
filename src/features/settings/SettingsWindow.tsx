@@ -44,9 +44,12 @@ export function SettingsWindow() {
             " Nothing can be changed here until that is corrected."}
         </p>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 divide-y divide-line overflow-y-auto">
         {state !== null && (
-          <fieldset disabled={fileProblem !== null} className="min-w-0">
+          <fieldset
+            disabled={fileProblem !== null}
+            className="min-w-0 divide-y divide-line"
+          >
             <legend className="sr-only">Settings</legend>
             <Sections settings={state.settings} change={change} />
           </fieldset>
@@ -83,10 +86,7 @@ export function SettingsWindow() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section
-      aria-labelledby={id}
-      className="flex flex-col gap-4 border-line border-b px-4 py-4 last:border-b-0"
-    >
+    <section aria-labelledby={id} className="flex flex-col gap-4 px-4 py-4">
       <h2 id={id} className="font-semibold text-title">
         {title}
       </h2>
