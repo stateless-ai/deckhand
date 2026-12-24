@@ -117,7 +117,14 @@ export const sessionSchema = z.object({
   needsYouSince: time.nullable(),
   /** The latest message or activity. */
   message: z.string().nullable(),
-  runsInDeckhand: z.boolean(),
+  /** Set for agents that run in Deckhand, with their terminal. */
+  agent: z
+    .object({
+      id: z.string().min(1),
+      /** With an error. Its last screen is still there. */
+      hasEnded: z.boolean(),
+    })
+    .nullable(),
   subagents: z.array(subagentSchema),
   pullRequest: pullRequestSchema.nullable(),
   issue: issueSchema.nullable(),

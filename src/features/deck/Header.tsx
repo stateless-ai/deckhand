@@ -5,6 +5,10 @@ import type { Session } from "../../lib/session";
 import { ThemeSwitch } from "../theme/ThemeSwitch";
 
 export type ColumnCount = 2 | 3 | 4;
+export type Panel = "start" | "work";
+
+const notInDemo = "Not part of the demo";
+const button = "rounded-card border border-line px-2 py-1 text-small text-ink";
 
 const columnOptions = ([2, 3, 4] as const).map((value) => ({
   value,
@@ -37,12 +41,14 @@ export function Header(props: {
   onLeaveDemo: () => void;
   columns: ColumnCount;
   onColumnsChange: (columns: ColumnCount) => void;
-  isWorkOpen: boolean;
-  onToggleWork: () => void;
+  /** Which panel is open below the header. */
+  panel: Panel | null;
+  onToggle: (panel: Panel) => void;
+  startButton: Ref<HTMLButtonElement>;
   workButton: Ref<HTMLButtonElement>;
 }) {
   const { sessions, isDemo, onLeaveDemo, columns, onColumnsChange } = props;
-  const { isWorkOpen, onToggleWork, workButton } = props;
+  const { panel, onToggle, startButton, workButton } = props;
   const working = sessions.filter(
     (session) => session.status === "working",
   ).length;
@@ -90,20 +96,33 @@ export function Header(props: {
         <ThemeSwitch />
       </div>
 
-      <Disabled label="New agent" />
       {isDemo ? (
         // Would show real repos next to made-up cards.
-        <Disabled label="My work" hint="Not part of the demo" />
+        <>
+          <Disabled label="New agent" hint={notInDemo} />
+          <Disabled label="My work" hint={notInDemo} />
+        </>
       ) : (
-        <button
-          ref={workButton}
-          type="button"
-          aria-expanded={isWorkOpen}
-          onClick={onToggleWork}
-          className="rounded-card border border-line px-2 py-1 text-small text-ink"
-        >
-          My work
-        </button>
+        <>
+          <button
+            ref={startButton}
+            type="button"
+            aria-expanded={panel === "start"}
+            onClick={() => onToggle("start")}
+            className={button}
+          >
+            New agent
+          </button>
+          <button
+            ref={workButton}
+            type="button"
+            aria-expanded={panel === "work"}
+            onClick={() => onToggle("work")}
+            className={button}
+          >
+            My work
+          </button>
+        </>
       )}
       <Disabled label="Settings" />
     </header>

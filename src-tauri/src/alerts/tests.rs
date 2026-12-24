@@ -38,6 +38,7 @@ impl Desk {
             turn: None,
             process: None,
             is_desktop: self.is_desktop,
+            started_as: None,
             agent: None,
             kind,
         }

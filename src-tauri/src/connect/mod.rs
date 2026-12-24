@@ -3,8 +3,8 @@
 
 mod company;
 pub mod entries;
-mod file;
-mod problem;
+pub mod file;
+pub mod problem;
 
 use std::env;
 use std::ffi::OsString;
@@ -114,14 +114,20 @@ impl Places {
 
 /// None for a copy of the app that must not touch the real settings.
 fn places() -> Option<Places> {
-    let is_test_copy = cfg!(debug_assertions) || env::var_os("DECKHAND_SOCKET").is_some();
-    let claude = claude_folder(is_test_copy, |name| env::var_os(name))?;
+    let claude = claude_home()?;
     Some(Places {
         bundled: env::current_exe().ok()?.with_file_name(REPORTER),
         data: socket_path()?.parent()?.to_owned(),
         claude,
         company_blocks: company::switches_hooks_off,
     })
+}
+
+/// Where Claude Code keeps its settings and conversations. None in copies of
+/// the app that were not given one.
+pub fn claude_home() -> Option<PathBuf> {
+    let is_test_copy = cfg!(debug_assertions) || env::var_os("DECKHAND_SOCKET").is_some();
+    claude_folder(is_test_copy, |name| env::var_os(name))
 }
 
 /// Tests and development name a folder in `DECKHAND_CLAUDE_FOLDER`. Without it

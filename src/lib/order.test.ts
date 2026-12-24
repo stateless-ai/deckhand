@@ -15,7 +15,7 @@ function make(overrides: Partial<Session>): Session {
     reason: null,
     needsYouSince: null,
     message: null,
-    runsInDeckhand: false,
+    agent: null,
     subagents: [],
     pullRequest: null,
     issue: null,

@@ -24,6 +24,7 @@ fn session(id: &str, at: u64) -> Session {
         turn: None,
         process: None,
         is_desktop: false,
+        started_as: None,
         agent: None,
         kind: EventKind::Prompt,
     });

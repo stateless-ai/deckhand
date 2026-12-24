@@ -47,6 +47,9 @@ fn report(at: u64) -> Option<()> {
     let message = Message {
         scripted: is_scripted(&entry),
         desktop: is_desktop(&entry),
+        deckhand_id: std::env::var("DECKHAND_ID")
+            .ok()
+            .filter(|id| id.len() <= 64),
         ..message
     };
     if message.scripted && !is_heard {

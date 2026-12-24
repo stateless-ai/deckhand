@@ -32,6 +32,26 @@
   --needs-you-fill: #f2b04b;
   --on-needs-you: #241703;
 
+  --selection: light-dark(#cfdcec, #4d5a6b);
+
+  /* The 16 colors of a terminal, readable on --deck in light and dark */
+  --ansi-black: light-dark(#2a2327, #453f45);
+  --ansi-red: light-dark(#b8323a, #ff8a80);
+  --ansi-green: light-dark(#1d6b45, #6fcf9a);
+  --ansi-yellow: light-dark(#8a5a00, #f2c26b);
+  --ansi-blue: light-dark(#1f66b0, #6cb6f5);
+  --ansi-magenta: light-dark(#7a3c99, #d3a3ec);
+  --ansi-cyan: light-dark(#0d6e78, #5cc9d1);
+  --ansi-white: light-dark(#5f565b, #ddd6da);
+  --ansi-bright-black: light-dark(#736870, #958c93);
+  --ansi-bright-red: light-dark(#a3202a, #ffa79f);
+  --ansi-bright-green: light-dark(#14583a, #92e0b4);
+  --ansi-bright-yellow: light-dark(#734a00, #ffd994);
+  --ansi-bright-blue: light-dark(#165391, #97cdfa);
+  --ansi-bright-magenta: light-dark(#642c80, #e4c2f5);
+  --ansi-bright-cyan: light-dark(#085861, #8be0e6);
+  --ansi-bright-white: light-dark(#2a2327, #fffdfc);
+
   --card-pad: 0.875rem;
   --deck-gap: 0.625rem;
   --card-radius: 0.375rem;

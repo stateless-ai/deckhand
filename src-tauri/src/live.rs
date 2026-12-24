@@ -15,13 +15,14 @@ use deckhand_protocol::socket_path;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::agents::Agents;
 use crate::alerts::{Alerts, mac};
 use crate::connect;
 use crate::demo::script::script;
 use crate::ingest::{listener, mapping};
 use crate::sessions::card::Card;
 use crate::sessions::deck::Deck;
-use crate::sessions::event::Nanos;
+use crate::sessions::event::{EventKind, Nanos};
 use crate::settings::Settings;
 use crate::store::{Saver, Store, missed};
 use facts::Facts;
@@ -41,8 +42,8 @@ const TICK: Duration = Duration::from_secs(5);
 const MINUTE: Nanos = 60 * 1_000_000_000;
 
 #[derive(Default)]
-struct Decks {
-    real: Deck,
+pub struct Decks {
+    pub real: Deck,
     /// Shown instead of the real one while demo mode is on.
     demo: Option<Deck>,
     /// Counts demos, so one that was left stops playing.
@@ -82,7 +83,7 @@ pub struct LiveDeck {
 impl LiveDeck {
     /// The deck stays usable if a thread panicked while holding it: events are
     /// applied one at a time, so it is at worst one event behind.
-    fn lock(&self) -> MutexGuard<'_, Decks> {
+    pub fn lock(&self) -> MutexGuard<'_, Decks> {
         self.decks.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -100,7 +101,7 @@ pub struct Snapshot {
 }
 
 /// Changes the decks, and tells the window when that changed what it shows.
-fn change<T>(app: &AppHandle, edit: impl FnOnce(&mut Decks) -> T) -> tauri::Result<T> {
+pub fn change<T>(app: &AppHandle, edit: impl FnOnce(&mut Decks) -> T) -> tauri::Result<T> {
     let live = app.state::<LiveDeck>();
     // Sent while locked, so the window gets changes in the order they happened.
     let mut decks = live.lock();
@@ -130,7 +131,7 @@ fn report(app: &AppHandle, problem: String) {
     log_failure(change(app, |decks| decks.problems.push(problem)));
 }
 
-fn log_failure<T>(result: tauri::Result<T>) {
+pub fn log_failure<T>(result: tauri::Result<T>) {
     if let Err(error) = result {
         eprintln!("The window was not told about a change: {error}");
     }
@@ -166,7 +167,8 @@ fn show_card(app: &AppHandle, alert: &str) -> tauri::Result<()> {
     let session = change(app, |decks| {
         // Alerts are about real sessions.
         decks.demo = None;
-        decks.alerts.session_of(alert).map(str::to_owned)
+        let session = decks.alerts.session_of(alert)?;
+        Some(decks.real.card_of(session))
     })?;
     if let Some(window) = app.get_webview_window("main") {
         window.unminimize()?;
@@ -179,7 +181,7 @@ fn show_card(app: &AppHandle, alert: &str) -> tauri::Result<()> {
     Ok(())
 }
 
-fn now() -> Nanos {
+pub fn now() -> Nanos {
     let since_epoch = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
@@ -219,6 +221,9 @@ pub fn follow_sessions(app: &AppHandle) -> bool {
         listener::listen(&socket, |message| {
             if let Some(event) = mapping::event_from(message) {
                 log_failure(change(&app, |decks| decks.real.apply(&event)));
+                if event.kind == EventKind::SessionEnd && event.started_as.is_some() {
+                    app.state::<Agents>().look();
+                }
                 watcher.unpark();
                 app.state::<Facts>().look();
             }

@@ -65,14 +65,19 @@ impl Facts {
         tools.get_or_insert_with(tools::find).clone()
     }
 
-    /// Looks again when it was missing: the user may have installed it since.
-    fn gh(&self) -> Option<PathBuf> {
+    /// Looks again when what is needed was missing: the user may have installed
+    /// it since.
+    pub fn tools_with(&self, has: impl Fn(&Tools) -> bool) -> Tools {
         let found = self.tools();
-        if found.gh.is_some() {
-            return found.gh;
+        if has(&found) {
+            return found;
         }
         let mut tools = self.tools.lock().unwrap_or_else(PoisonError::into_inner);
-        tools.insert(tools::find()).gh.clone()
+        tools.insert(tools::find()).clone()
+    }
+
+    fn gh(&self) -> Option<PathBuf> {
+        self.tools_with(|tools| tools.gh.is_some()).gh
     }
 }
 
@@ -244,7 +249,7 @@ fn watch_github(app: &AppHandle, hurries: &Receiver<Hurry>) {
 }
 
 /// Reads the settings, and tells the user when they cannot be used.
-fn settings(app: &AppHandle) -> Result<Settings, String> {
+pub fn settings(app: &AppHandle) -> Result<Settings, String> {
     let path = socket_path().ok_or("there is no home folder")?;
     let read = settings::read(path.parent().unwrap_or(&path));
     let problem = read

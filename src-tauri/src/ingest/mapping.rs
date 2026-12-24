@@ -2,6 +2,7 @@
 
 use deckhand_protocol::{Message, VERSION};
 
+use crate::agents::id::AgentId;
 use crate::sessions::event::{Agent, Event, EventKind, Notice, StartSource};
 
 /// None for a message from a different version of the reporter, and for scripted
@@ -20,6 +21,7 @@ pub fn event_from(message: Message) -> Option<Event> {
         turn: message.turn,
         process: message.process,
         is_desktop: message.desktop,
+        started_as: message.deckhand_id.as_deref().and_then(AgentId::read),
         agent: message.agent_id.map(|id| Agent {
             id,
             kind: message.agent_type,
@@ -118,6 +120,7 @@ mod tests {
             background: false,
             scripted: false,
             desktop: false,
+            deckhand_id: None,
         }
     }
 

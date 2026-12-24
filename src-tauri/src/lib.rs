@@ -1,3 +1,4 @@
+mod agents;
 mod alerts;
 mod clock;
 pub mod connect;
@@ -9,6 +10,7 @@ pub mod live;
 pub mod sessions;
 mod settings;
 pub mod store;
+mod terminal;
 mod tools;
 
 use tauri::Manager;
@@ -16,14 +18,28 @@ use tauri::Manager;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(live::LiveDeck::default())
+        .manage(terminal::Terminals::default())
         .invoke_handler(tauri::generate_handler![
             live::get_deck,
             live::start_demo,
             live::leave_demo,
             live::close_session,
             live::facts::get_my_work,
-            live::facts::get_pull_request
+            live::facts::get_pull_request,
+            agents::commands::get_start_options,
+            agents::commands::choose_folder,
+            agents::commands::add_repo_folder,
+            agents::commands::clone_repo,
+            agents::commands::start_agent,
+            agents::commands::get_start_form,
+            agents::commands::start_on_item,
+            agents::commands::quit_agent,
+            terminal::open_terminal,
+            terminal::write_terminal,
+            terminal::resize_terminal,
+            terminal::close_terminal
         ])
         .setup(|app| {
             // The name lives in tauri.conf.json only, so take the title from there.
@@ -33,6 +49,7 @@ pub fn run() {
             window.set_title(&app.package_info().name)?;
             live::start_alerts(app.handle());
             live::facts::start(app.handle());
+            agents::start(app.handle());
             let is_demo = std::env::args().skip(1).any(|arg| arg == "--demo");
             if live::follow_sessions(app.handle()) && !is_demo {
                 live::connect(app.handle());
@@ -41,6 +58,11 @@ pub fn run() {
                 live::play_demo(app.handle())?;
             }
             Ok(())
+        })
+        .on_page_load(|webview, page| {
+            if page.event() == tauri::webview::PageLoadEvent::Started {
+                webview.state::<terminal::Terminals>().close_all();
+            }
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Focused(is_focused) = event {

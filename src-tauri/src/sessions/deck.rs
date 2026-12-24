@@ -1,11 +1,15 @@
 //! All sessions together: new ones, replaced ones, hidden ones and ended ones.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::Path;
 
+use super::agents::{self, Agents, agent_of, card_id};
 use super::card::{Card, Details, Status};
-use super::event::{Event, EventKind, Nanos, Process, StartSource};
+use super::event::{Event, EventKind, Nanos, Process, StartSource, Tool};
 use super::machine;
-use super::session::{Phase, Session};
+use super::session::{Phase, Session, WORKTREES};
+use crate::agents::id::AgentId;
+use crate::agents::tmux::{Pane, PaneState};
 use crate::alerts::{self, Standing};
 
 /// How long an ended session is remembered, so its late events make no card.
@@ -22,6 +26,7 @@ pub struct Deck {
     sessions: BTreeMap<String, Session>,
     details: HashMap<String, Details>,
     ended: HashMap<String, Ended>,
+    agents: Agents,
 }
 
 impl Deck {
@@ -35,6 +40,7 @@ impl Deck {
             self.ended.remove(id);
         }
 
+        let agent = self.agents.claim(event);
         let replaces_card = self.replace_older(event);
         let before = self.sessions.remove(id);
         let process = before.as_ref().and_then(|session| session.process);
@@ -46,7 +52,11 @@ impl Deck {
                 if replaces_card {
                     session.hidden = None;
                 }
+                if agent.is_some() {
+                    session.agent = agent;
+                }
                 self.sessions.insert(id.clone(), session);
+                self.show_agents();
             }
             None => {
                 self.details.remove(id);
@@ -131,6 +141,108 @@ impl Deck {
             .collect();
     }
 
+    /// Agents that Deckhand runs always have a card, because their terminal is
+    /// on it.
+    fn show_agents(&mut self) {
+        for session in self.sessions.values_mut() {
+            if session.hidden.is_some() && agent_of(&self.agents, session).is_some() {
+                session.hidden = None;
+            }
+        }
+    }
+
+    /// An agent that is about to start.
+    pub fn add_agent(&mut self, id: AgentId, tool: Tool, folder: String, now: Nanos) {
+        self.agents.add(id, tool, folder, now);
+    }
+
+    pub fn has_agents(&self) -> bool {
+        !self.agents.is_empty()
+    }
+
+    /// The state of an agent, or None when there is no such agent any more.
+    pub fn agent_state(&self, id: &AgentId) -> Option<PaneState> {
+        self.agents.get(id).map(|agent| agent.state)
+    }
+
+    /// Takes over which agents tmux lists.
+    pub fn update_agents(&mut self, panes: Vec<Pane>) {
+        let sessions = &self.sessions;
+        self.agents.update(panes, |id| {
+            let of_agent = sessions
+                .values()
+                .filter(|session| session.agent.as_ref() == Some(id));
+            of_agent.min_by_key(|session| session.started_at)?.process
+        });
+        self.show_agents();
+    }
+
+    /// The user quit this agent, so its session ends with it.
+    pub fn agent_quit(&mut self, id: &AgentId, now: Nanos) {
+        self.agents.remove(id);
+        let ended = self
+            .sessions
+            .extract_if(.., |_, session| session.agent.as_ref() == Some(id));
+        for (id, session) in ended {
+            self.details.remove(&id);
+            let ended = Ended {
+                at: now,
+                process: session.process,
+                had_card: false,
+            };
+            self.ended.insert(id, ended);
+        }
+    }
+
+    /// The card this session is on.
+    pub fn card_of(&self, session: &str) -> String {
+        let known = self.sessions.get(session);
+        let agent = known.and_then(|session| agent_of(&self.agents, session));
+        agent.map_or_else(|| session.to_owned(), |(id, _)| card_id(id))
+    }
+
+    /// Whether an agent is open in this folder, also when it waits or its card
+    /// was closed. Worktrees have a branch of their own.
+    pub fn is_busy(&self, folder: &Path) -> bool {
+        let is_in = |path: &str| {
+            let path = Path::new(path);
+            let real = path.canonicalize();
+            let real = real.as_deref().unwrap_or(path);
+            let inside = real.strip_prefix(folder);
+            inside.is_ok() && !real.to_string_lossy().contains(WORKTREES)
+        };
+        let sessions = self
+            .sessions
+            .values()
+            .filter(|session| !matches!(session.phase, Phase::Lost { .. }))
+            .map(|session| &session.cwd);
+        let agents = self
+            .agents
+            .iter()
+            .filter(|(_, agent)| agent.state == PaneState::Running)
+            .map(|(_, agent)| &agent.folder);
+        sessions.chain(agents).any(|path| is_in(path))
+    }
+
+    /// The conversations that run right now.
+    pub fn open_conversations(&self) -> HashSet<String> {
+        self.sessions
+            .values()
+            .filter(|session| !matches!(session.phase, Phase::Lost { .. }))
+            .map(|session| session.id.clone())
+            .collect()
+    }
+
+    /// Agents that have no session with a card yet, or any more.
+    fn agents_alone(&self) -> impl Iterator<Item = (&AgentId, &agents::Agent)> {
+        self.agents.iter().filter(|(id, _)| {
+            !self
+                .sessions
+                .values()
+                .any(|session| session.agent.as_ref() == Some(*id))
+        })
+    }
+
     /// Marks the sessions whose process is gone.
     pub fn notice_gone(&mut self, now: Nanos, runs: impl Fn(Process) -> Option<bool>) {
         let gone: Vec<Event> = self
@@ -147,6 +259,7 @@ impl Deck {
                 turn: None,
                 process: session.process,
                 is_desktop: session.is_desktop,
+                started_as: None,
                 agent: None,
                 kind: EventKind::ProcessGone,
             })
@@ -190,7 +303,10 @@ impl Deck {
             .into_iter()
             .filter_map(|(id, session)| machine::tick(session, now).map(|session| (id, session)))
             .collect();
-        self.details.retain(|id, _| self.sessions.contains_key(id));
+        self.show_agents();
+        let alone: HashSet<String> = self.agents_alone().map(|(id, _)| card_id(id)).collect();
+        self.details
+            .retain(|id, _| self.sessions.contains_key(id) || alone.contains(id));
         self.ended
             .retain(|_, ended| now.saturating_sub(ended.at) < REMEMBER_ENDED);
     }
@@ -207,6 +323,10 @@ impl Deck {
             .values()
             .filter(|session| session.hidden.is_none())
             .map(|session| (session.id.clone(), session.cwd.clone(), session.status()))
+            .chain(
+                self.agents_alone()
+                    .map(|(id, agent)| (card_id(id), agent.folder.clone(), Status::Starting)),
+            )
             .collect()
     }
 
@@ -225,7 +345,9 @@ impl Deck {
 
     /// Facts from Git and GitHub. Ignored for sessions that are not known.
     pub fn set_details(&mut self, id: &str, details: Details) {
-        if self.sessions.contains_key(id) {
+        let is_known = self.sessions.contains_key(id)
+            || self.agents_alone().any(|(agent, _)| card_id(agent) == id);
+        if is_known {
             self.details.insert(id.to_owned(), details);
         }
     }
@@ -234,7 +356,20 @@ impl Deck {
         let none = Details::default();
         self.sessions
             .values()
-            .filter_map(|session| session.card(self.details.get(&session.id).unwrap_or(&none)))
+            .filter_map(|session| {
+                let mut card = session.card(self.details.get(&session.id).unwrap_or(&none))?;
+                if let Some((id, agent)) = agent_of(&self.agents, session) {
+                    // The same before, during and after a session, so the
+                    // terminal in the card stays open.
+                    card.id = card_id(id);
+                    card.agent = Some(agents::view(id, agent));
+                }
+                Some(card)
+            })
+            .chain(self.agents_alone().map(|(id, agent)| {
+                let details = self.details.get(&card_id(id)).unwrap_or(&none);
+                agents::card(id, agent, details)
+            }))
             .collect()
     }
 }

@@ -7,12 +7,14 @@ import {
   useState,
 } from "react";
 import { DetailsContext } from "../../components/HoverLink";
+import { cardOf } from "../../lib/agents";
 import type { Session } from "../../lib/session";
 import { MyWork } from "../my-work/MyWork";
+import { StartPanel } from "../start/StartPanel";
 import { Card } from "./card/Card";
 import { gridStyle, useCardGrid } from "./card-grid";
 import { EmptyState } from "./EmptyState";
-import { type ColumnCount, Header } from "./Header";
+import { type ColumnCount, Header, type Panel } from "./Header";
 import { isArrowKey, nextIndex } from "./navigation";
 import { useDeckOrder } from "./use-deck-order";
 import { usePointerHold } from "./use-pointer-hold";
@@ -57,26 +59,35 @@ export function Deck({
   const grid = useCardGrid(room, cards.length, mostColumns);
   useSlide(list, cards.map(({ id }) => id).join("\n"));
 
-  const [isWorkOpen, setWorkOpen] = useState(false);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const startButton = useRef<HTMLButtonElement>(null);
   const workButton = useRef<HTMLButtonElement>(null);
-  const workPanel = useRef<HTMLDivElement>(null);
+  const openPanel = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  /** The card of an agent that was just started. */
+  const [started, setStarted] = useState<string | null>(null);
+
+  const closePanel = useCallback(() => {
+    setPanel(null);
+    const button = panel === "start" ? startButton : workButton;
+    button.current?.focus();
+  }, [panel]);
 
   useEffect(() => {
-    if (!isWorkOpen) return;
-    workPanel.current?.focus();
+    if (panel === null) return;
+    openPanel.current?.focus();
     const onPointerDown = ({ target }: PointerEvent) => {
       if (!(target instanceof Element)) return;
       const isInside =
-        workPanel.current?.contains(target) ||
+        openPanel.current?.contains(target) ||
+        startButton.current?.contains(target) ||
         workButton.current?.contains(target) ||
         // Details open outside the panel, although they belong to it.
         target.closest("[role=tooltip]");
-      if (!isInside) setWorkOpen(false);
+      if (!isInside) setPanel(null);
     };
     const onKeyDown = ({ key }: globalThis.KeyboardEvent) => {
-      if (key !== "Escape") return;
-      setWorkOpen(false);
-      workButton.current?.focus();
+      if (key === "Escape") closePanel();
     };
     window.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
@@ -84,26 +95,58 @@ export function Deck({
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [isWorkOpen]);
+  }, [panel, closePanel]);
 
-  function closeWork() {
-    setWorkOpen(false);
-    workButton.current?.focus();
+  useEffect(() => {
+    if (isDemo) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      const { key, target, metaKey, ctrlKey, altKey } = event;
+      if (key.toLowerCase() !== "n" || metaKey || ctrlKey || altKey) return;
+      // Letters typed into a field or a terminal belong there.
+      const isTyping =
+        target instanceof Element && target.closest("input, textarea");
+      if (isTyping) return;
+      event.preventDefault();
+      setPanel("start");
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isDemo]);
+
+  function goToStarted(agent: string) {
+    setPanel(null);
+    setStarted(cardOf(agent));
   }
 
-  function goToCard(id: string) {
+  function findCard(id: string): HTMLElement | null {
     const card = list.current?.querySelector(`[data-id="${CSS.escape(id)}"]`);
-    if (!(card instanceof HTMLElement)) return;
+    return card instanceof HTMLElement ? card : null;
+  }
+
+  // The card can arrive a moment after the agent has started.
+  useEffect(() => {
+    if (started === null) return;
+    const card = findCard(started);
+    if (!card) return;
     card.scrollIntoView({ block: "nearest" });
-    card.focus({ preventScroll: true });
+    card.querySelector("textarea")?.focus({ preventScroll: true });
+    setStarted(null);
+  });
+
+  function goToCard(id: string) {
+    const card = findCard(id);
+    card?.scrollIntoView({ block: "nearest" });
+    card?.focus({ preventScroll: true });
   }
 
   useEffect(() => {
     if (wanted === null || isDemo) return;
-    setWorkOpen(false);
+    setPanel(null);
     goToCard(wanted);
     onShown?.();
   });
+
+  const isLarge = ({ id, agent }: Session) => id === expanded && agent !== null;
 
   // Exactly one card is in the Tab order. Arrow keys move between them.
   const currentIndex = Math.max(
@@ -144,23 +187,29 @@ export function Deck({
         onLeaveDemo={onLeaveDemo}
         columns={mostColumns}
         onColumnsChange={setMostColumns}
-        isWorkOpen={isWorkOpen}
-        onToggleWork={() => setWorkOpen((open) => !open)}
+        panel={panel}
+        onToggle={(next) => setPanel((open) => (open === next ? null : next))}
+        startButton={startButton}
         workButton={workButton}
       />
-      {isWorkOpen && !isDemo && (
+      {panel !== null && !isDemo && (
         // Takes no room, so the cards behind it stay where they are.
         <div className="relative z-5 h-0">
           <div
-            ref={workPanel}
+            ref={openPanel}
             tabIndex={-1}
             className="absolute top-1 right-(--deck-gap) flex max-h-[calc(100vh-5rem)] max-w-[calc(100vw-1rem)] outline-none"
           >
-            <MyWork
-              sessions={sessions}
-              onClose={closeWork}
-              onGoToAgent={goToCard}
-            />
+            {panel === "work" ? (
+              <MyWork
+                sessions={sessions}
+                onClose={closePanel}
+                onGoToAgent={goToCard}
+                onStarted={goToStarted}
+              />
+            ) : (
+              <StartPanel onClose={closePanel} onStarted={goToStarted} />
+            )}
           </div>
         </div>
       )}
@@ -179,7 +228,10 @@ export function Deck({
       >
         <DetailsContext value={countDetails}>
           {cards.length === 0 ? (
-            <EmptyState onTryDemo={onTryDemo} />
+            <EmptyState
+              onTryDemo={onTryDemo}
+              onStart={() => setPanel("start")}
+            />
           ) : (
             <ul
               ref={list}
@@ -197,7 +249,23 @@ export function Deck({
                   onFocus={() => setCurrent(session.id)}
                   onKeyDown={(event) => onKeyDown(event, index)}
                 >
-                  <Card session={session} onClose={(id) => close(id, index)} />
+                  <div
+                    className={
+                      isLarge(session)
+                        ? "fixed inset-4 z-20 rounded-session shadow-xl"
+                        : "h-full"
+                    }
+                  >
+                    <Card
+                      session={session}
+                      isExpanded={isLarge(session)}
+                      onExpand={(large) =>
+                        setExpanded(large ? session.id : null)
+                      }
+                      onLeaveTerminal={() => goToCard(session.id)}
+                      onClose={(id) => close(id, index)}
+                    />
+                  </div>
                 </li>
               ))}
             </ul>
