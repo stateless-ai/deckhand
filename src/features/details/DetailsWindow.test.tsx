@@ -71,7 +71,8 @@ function layOut(sizes: { scrollTop: number; scrollHeight: number }) {
 }
 
 beforeEach(() => {
-  bridge.loadOlder.mockReset();
+  // Without a layout the page is always near the top, so it may ask at any time.
+  bridge.loadOlder.mockReset().mockReturnValue(new Promise(() => {}));
   bridge.loadStep.mockReset();
   render(<DetailsWindow />);
 });

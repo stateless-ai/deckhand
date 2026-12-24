@@ -31,7 +31,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Claude Code ignores `async` on `Interrupt`, and Codex always runs `SessionEnd` synchronously.
 - Sessions show up by themselves. Deckhand adds its hooks when it starts, after a backup, without a button or a preview. This replaces "show exactly what will be added before writing".
 - Only the finished app changes the real settings. Debug builds and copies with `DECKHAND_SOCKET` set leave them alone.
-- Entries taken out through Deckhand stay out. Entries deleted by hand come back at the next start.
+- Entries deleted by hand come back at the next start. To take them out for good, take Deckhand out (slice 13).
 - Settings files with comments or broken JSON: stop and change nothing.
 - Codex's `config.toml` is never edited.
 - Respect `CODEX_HOME`.
@@ -87,7 +87,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 
 ## Session details (slice 11)
 
-- A click on a card's title or Enter opens the conversation in a window of its own. It only reads. No extra icon on the card.
+- A click on a card's title or Enter opens the conversation in a window of its own. It only reads. A small arrow after the title shows that it can be clicked, since slice 13.
 - Prompts and replies in full, each step as one line that opens with a click.
 - Windows have only the rights they need: the details window may read its own conversation and open links, nothing else.
 - Closing the deck closes these windows and quits.
@@ -101,6 +101,19 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - One reminder each time an agent waits, off at first. The owner did not want quiet hours.
 - The first steps are only for someone without a settings file and without cards. They end with the first card. macOS asks about alerts on their last page, or when they are skipped.
 - Deckhand looks for tools and shows the command that installs one. It never runs it.
+
+## Setup, checks and releases (slice 13)
+
+- Two ways to install: `./setup.sh`, and a DMG that is not signed with an Apple account. Signing can be added later.
+- Setup never updates a tool that is there. If it installed Homebrew itself, it also adds Homebrew to the shell's profile, or new terminals would not find `claude`.
+- The app takes itself out with `--uninstall`, so that the code that edits Claude Code's settings exists once. There is no button for it.
+- Our own workflow on GitHub Actions checks each pull request and `main`. The DMG is built on the development Mac with `scripts/dmg.sh`. Only the owner puts it on GitHub.
+- Only Apple silicon, since 2026-12-24. Setup says so on an Intel Mac.
+- All checks run on the development Mac before each push. GitHub runs what needs no Mac each time, and the rest on a Mac with Apple silicon when a pull request is ready and on `main`. Those Macs often do not start, so that run never has to pass before a merge.
+- `pnpm check` is one command for all checks, here and there. `--self-test` opens the real app and looks for the cards in its window.
+- Some companies hold new packages back. Setup never works around that. It points to the DMG, which needs no packages. A release does not wait for packages to get older.
+- The repo names no npm server, so that a company's own one is used. Without one it is the public one. The lockfile never names a private one.
+- `gitleaks` and `cargo-audit` are used for the checks only.
 
 ## Look
 
@@ -120,7 +133,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Demo data is fixed in slice 1 and runs through the real state machine from slice 2.
 - The two design directions are the first task of slice 1, after its plan is approved.
 
-- GitHub Actions is switched off since 2026-12-23, because GitHub had no Macs free and every run was cancelled. All checks run locally before each push instead, and slice 0 no longer waits for a pass on GitHub. Turn it back on with `gh workflow enable ci.yml`, before the first release.
+- GitHub Actions was switched off from 2026-12-23 until slice 13, because GitHub had no Macs free. All checks also run locally before each push, and work does not wait for GitHub, except for a release.
 
 ## Open
 

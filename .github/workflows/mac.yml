@@ -1,0 +1,46 @@
+# A second look on a clean Mac. All of it runs on the development Mac before each
+# push, so this never has to pass before a merge: GitHub is often out of Macs.
+# https://github.com/actions/runner-images/issues/15291
+name: Mac
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A run that is stopped halfway cannot store what it compiled.
+  cancel-in-progress: false
+
+jobs:
+  mac:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      # Smaller and faster to build. Nobody opens a debugger there.
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # Compiling takes most of the time, also for the next try.
+          cache-on-failure: true
+      - run: brew install tmux
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check --part=mac
+      - name: The lockfiles did not change
+        run: git diff --exit-code

@@ -173,6 +173,13 @@ pub fn leave_demo(app: AppHandle) -> Result<(), String> {
     change(&app, |decks| decks.demo = None).map_err(|error| error.to_string())
 }
 
+/// The titles of the cards in the window, for the self test.
+pub fn shown_titles(app: &AppHandle) -> Vec<String> {
+    let snapshot = app.state::<LiveDeck>().lock().snapshot();
+    let titles = snapshot.sessions.into_iter().map(|card| card.title);
+    titles.collect()
+}
+
 /// Gets alerts ready, and opens the card of one when the user clicks it.
 pub fn start_alerts(app: &AppHandle) {
     let app = app.clone();

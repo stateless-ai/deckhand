@@ -1,3 +1,5 @@
+# What needs no Mac. The rest runs on the development Mac before each push, with
+# `pnpm check`, and in mac.yml when GitHub has a Mac free.
 name: CI
 
 on:
@@ -9,30 +11,28 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  checks:
-    # GitHub's Apple silicon runners are often out of capacity. Intel ones are
-    # a separate pool. One job means waiting for one machine.
-    runs-on: macos-26-intel
-    timeout-minutes: 30
+  anywhere:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The scan for secrets looks at the whole history.
+          fetch-depth: 0
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
-      # Tauri embeds the built interface, so it has to exist before Rust builds.
-      - run: pnpm build
       - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
+      - name: Install gitleaks and cargo-audit
+        run: |
+          /home/linuxbrew/.linuxbrew/bin/brew install gitleaks cargo-audit
+          echo /home/linuxbrew/.linuxbrew/bin >>"$GITHUB_PATH"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check --part=any

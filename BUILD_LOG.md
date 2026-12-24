@@ -245,3 +245,22 @@ Started 2026-12-24. Claude wrote the file, the checks, the reminder, the windows
 - The line between the last two sections was missing. The picture showed it.
 - "Try it" only opened a window with a message. Claude renamed it first, although the owner had already called it too little. It is gone now. The terminals were a list with the field for a custom command always below. The owner wanted a dropdown, with iTerm in it.
 - A terminal that was chosen in Settings and not running was opened without saying first that macOS may ask. Found with iTerm.
+
+## Slice 13: setup, README, security and releases
+
+Started 2026-12-24. Claude wrote the setup script, taking Deckhand out, the checks, the workflows, the README and the security page.
+
+**Qwen**
+
+| Task                | Result                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------ |
+| 25: issue templates | As asked, in 41 s. But the task left out that GitHub wants labels under `attributes`, so Claude rewrote them |
+
+**What Claude got wrong**
+
+- It asked the owner about "GitHub's checks" as if they were something other than our own. The owner had to ask three times what was meant.
+- Two messages in the log could have quoted the title of an issue. Found while writing the security page.
+- The first recording of the demo showed only the menu bar.
+- `setup.sh` passed its tests with stand-ins, but the first real run found no compiler, updated Rust and stopped: Homebrew puts `rustup` on the PATH, but not `rustc`. The tests have that case now.
+- Running the checks at the same time made two unsteady tests visible. One was a stand-in in the details window's test. The other was only found on GitHub's slower Mac: the tests ran an unoptimized reporter, which did not get through 3 MB before its limit of 250 ms. The real one needs 8 ms, and the tests use one like it now. Another test starts 160 reporters at once, which slowed down the tests beside it, so they take turns. The real app was measured too: 1,000 events, up to 40 at once, all arrived.
+- Claude waited 12 minutes for `brew install tmux` on GitHub before the owner said that it looked stuck. Homebrew compiled everything there. A small script does it in under two minutes, once.

@@ -82,3 +82,11 @@ export function CloseIcon() {
     </Icon>
   );
 }
+
+export function ForwardIcon() {
+  return (
+    <Icon>
+      <path d="M6 4l4 4-4 4" />
+    </Icon>
+  );
+}

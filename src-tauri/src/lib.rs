@@ -9,11 +9,13 @@ pub mod github;
 pub mod ingest;
 pub mod live;
 mod places;
+mod self_test;
 pub mod sessions;
 mod settings;
 pub mod store;
 mod terminal;
 mod tools;
+mod uninstall;
 
 use tauri::Manager;
 
@@ -21,6 +23,12 @@ use tauri::Manager;
 const DECK: &str = "main";
 
 pub fn run() {
+    let has = |name: &str| std::env::args().skip(1).any(|arg| arg == name);
+    if has("--uninstall") {
+        std::process::exit(uninstall::run(has("--yes")));
+    }
+    let is_self_test = has("--self-test");
+    let is_demo = is_self_test || has("--demo");
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -77,7 +85,7 @@ pub fn run() {
             terminal::resize_terminal,
             terminal::close_terminal
         ])
-        .setup(|app| {
+        .setup(move |app| {
             // The name lives in tauri.conf.json only, so take the title from there.
             let window = app
                 .get_webview_window(DECK)
@@ -90,12 +98,14 @@ pub fn run() {
             live::start_alerts(app.handle());
             live::facts::start(app.handle());
             agents::start(app.handle());
-            let is_demo = std::env::args().skip(1).any(|arg| arg == "--demo");
             if live::follow_sessions(app.handle()) && !is_demo {
                 live::connect(app.handle());
             }
             if is_demo {
                 live::play_demo(app.handle())?;
+            }
+            if is_self_test {
+                self_test::start(app.handle());
             }
             Ok(())
         })

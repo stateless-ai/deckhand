@@ -1,0 +1,336 @@
+//! `--uninstall`: takes Deckhand out again, in a terminal. Nothing is removed
+//! before the entries in Claude Code's settings are gone.
+
+use std::env;
+use std::fs;
+use std::io::{self, ErrorKind, Write};
+use std::os::unix::net::UnixStream;
+use std::path::{Path, PathBuf};
+
+use crate::agents::tmux::{Pane, PaneState, Tmux};
+use crate::connect::{self, short};
+use crate::tools;
+
+/// As in tauri.conf.json. The names of the app's folders.
+const IDENTIFIER: &str = "app.deckhand.desktop";
+
+/// Everything there may be to take out.
+struct Plan {
+    /// Claude Code's folders with entries of Deckhand.
+    connected: Vec<PathBuf>,
+    /// Deckhand's own files and folders that exist.
+    own: Vec<PathBuf>,
+    /// The app itself, when it is in an Applications folder.
+    app: Option<PathBuf>,
+}
+
+/// Returns the exit code.
+pub fn run(is_agreed: bool) -> i32 {
+    match uninstall(is_agreed) {
+        Ok(()) => 0,
+        Err(problem) => {
+            eprintln!("{problem}");
+            1
+        }
+    }
+}
+
+fn uninstall(is_agreed: bool) -> Result<(), String> {
+    if cfg!(debug_assertions) || env::var_os("DECKHAND_SOCKET").is_some() {
+        return Err("This is a test copy, so nothing was removed.".into());
+    }
+    let home = env::var_os("HOME")
+        .filter(|home| !home.is_empty())
+        .map(PathBuf::from)
+        .ok_or("There is no home folder, so nothing was removed.")?;
+    let data = data_folder(&home);
+    if UnixStream::connect(data.join("deckhand.sock")).is_ok() {
+        return Err("Deckhand is open. Quit it first, then run this again.".into());
+    }
+    refuse_with_agents(&running_agents(&data)?)?;
+
+    let other = env::var_os("CLAUDE_CONFIG_DIR").filter(|folder| !folder.is_empty());
+    let app = env::current_exe()
+        .ok()
+        .and_then(|program| installed_app(&program, &home));
+    let plan = Plan::new(&home, other.map(PathBuf::from), app);
+    if plan.is_empty() {
+        println!("There is nothing to remove.");
+        return Ok(());
+    }
+    println!("This removes:\n{}", plan.text());
+    if !is_agreed && !agrees().map_err(|error| error.to_string())? {
+        println!("Nothing was removed.");
+        return Ok(());
+    }
+    plan.carry_out()?;
+    println!("Deckhand is gone. Your tools, repos and conversations are untouched.");
+    let backups = plan.backups();
+    if !backups.is_empty() {
+        println!("Backups of Claude Code's settings that Deckhand made are still there:");
+        for backup in backups {
+            println!("  {}", short(&backup));
+        }
+    }
+    Ok(())
+}
+
+impl Plan {
+    fn new(home: &Path, other: Option<PathBuf>, app: Option<PathBuf>) -> Self {
+        // An app opened from Finder does not know CLAUDE_CONFIG_DIR, one opened
+        // from a terminal does. So there may be entries in both.
+        let mut connected = vec![home.join(".claude")];
+        connected.extend(other.filter(|other| *other != home.join(".claude")));
+        connected.retain(|folder| connect::may_have_entries(folder));
+        let mut own = own_places(home);
+        own.retain(|path| fs::symlink_metadata(path).is_ok());
+        Self {
+            connected,
+            own,
+            app,
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.connected.is_empty() && self.own.is_empty() && self.app.is_none()
+    }
+
+    fn text(&self) -> String {
+        let entries = self.connected.iter().map(|folder| {
+            let file = short(&folder.join("settings.json"));
+            format!("  Deckhand's hooks in {file}, after a backup")
+        });
+        let files = self.own.iter().chain(&self.app);
+        let files = files.map(|path| format!("  {}", short(path)));
+        entries.chain(files).collect::<Vec<_>>().join("\n")
+    }
+
+    fn carry_out(&self) -> Result<(), String> {
+        for folder in &self.connected {
+            connect::take_out(folder)
+                .map_err(|problem| format!("Nothing of Deckhand was removed: {problem}."))?;
+        }
+        // The app last, so that this can be run again after a problem.
+        for path in self.own.iter().chain(&self.app) {
+            remove(path).map_err(|error| {
+                format!(
+                    "{} could not be removed: {error}. Run this again.",
+                    short(path)
+                )
+            })?;
+        }
+        Ok(())
+    }
+
+    fn backups(&self) -> Vec<PathBuf> {
+        let is_backup = |path: &PathBuf| {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            name.starts_with("settings.json.deckhand-backup-")
+        };
+        let mut found: Vec<PathBuf> = self
+            .connected
+            .iter()
+            .filter_map(|folder| fs::read_dir(folder).ok())
+            .flatten()
+            .filter_map(|entry| Some(entry.ok()?.path()))
+            .filter(is_backup)
+            .collect();
+        found.sort();
+        found
+    }
+}
+
+fn data_folder(home: &Path) -> PathBuf {
+    home.join("Library/Application Support").join(IDENTIFIER)
+}
+
+/// What Deckhand, and macOS for it, keeps in the home folder.
+fn own_places(home: &Path) -> Vec<PathBuf> {
+    let library = home.join("Library");
+    vec![
+        data_folder(home),
+        library.join("Caches").join(IDENTIFIER),
+        library.join("WebKit").join(IDENTIFIER),
+        library.join("HTTPStorages").join(IDENTIFIER),
+        library
+            .join("Saved Application State")
+            .join(format!("{IDENTIFIER}.savedState")),
+        library
+            .join("Preferences")
+            .join(format!("{IDENTIFIER}.plist")),
+    ]
+}
+
+/// The app this program is in. A copy in a build folder or on a DMG stays.
+fn installed_app(program: &Path, home: &Path) -> Option<PathBuf> {
+    let app = program.ancestors().nth(3)?;
+    let folder = app.parent()?;
+    let is_app = app.extension().is_some_and(|end| end == "app");
+    let is_installed = folder == Path::new("/Applications") || folder == home.join("Applications");
+    (is_app && is_installed).then(|| app.to_owned())
+}
+
+fn remove(path: &Path) -> io::Result<()> {
+    let found = match fs::symlink_metadata(path) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        found => found?,
+    };
+    if found.is_dir() {
+        fs::remove_dir_all(path)
+    } else {
+        fs::remove_file(path)
+    }
+}
+
+fn running_agents(data: &Path) -> Result<Vec<Pane>, String> {
+    let Some(program) = tools::find().tmux else {
+        return Ok(Vec::new());
+    };
+    let panes = Tmux::at(program, data, None)
+        .list()
+        .map_err(|problem| format!("tmux did not say whether agents still run: {problem}"))?;
+    let runs = |pane: &Pane| pane.state == PaneState::Running;
+    Ok(panes.into_iter().filter(runs).collect())
+}
+
+fn refuse_with_agents(agents: &[Pane]) -> Result<(), String> {
+    if agents.is_empty() {
+        return Ok(());
+    }
+    let mut text = "Agents still run in Deckhand. Quit them there first:".to_owned();
+    for agent in agents {
+        text.push_str("\n  ");
+        text.push_str(&short(Path::new(&agent.folder)));
+    }
+    Err(text)
+}
+
+/// No, unless the user types yes.
+fn agrees() -> io::Result<bool> {
+    print!("Remove all of it? [y/N] ");
+    io::stdout().flush()?;
+    let mut answer = String::new();
+    io::stdin().read_line(&mut answer)?;
+    Ok(matches!(answer.trim().to_lowercase().as_str(), "y" | "yes"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::agents::id::AgentId;
+    use crate::sessions::event::Tool;
+
+    const ENTRY: &str = r#"{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"mine"}]},{"hooks":[{"type":"command","command":"'/x/deckhand-report' --tool claude 2>/dev/null || true"}]}]}}"#;
+
+    /// A home folder of its own for each test.
+    fn home(name: &str) -> PathBuf {
+        let home = env::temp_dir().join(format!("du-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&home);
+        fs::create_dir_all(home.join(".claude")).expect("a folder");
+        home
+    }
+
+    fn put(path: &Path, text: &str) {
+        fs::create_dir_all(path.parent().expect("a folder")).expect("a folder");
+        fs::write(path, text).expect("a file");
+    }
+
+    #[test]
+    fn it_removes_everything_of_its_own_and_nothing_else() {
+        let home = home("all");
+        for place in own_places(&home) {
+            if place.extension().is_some_and(|end| end == "plist") {
+                put(&place, "x");
+            } else {
+                put(&place.join("inner/file"), "x");
+            }
+        }
+        let app = home.join("Applications/Deckhand.app");
+        put(&app.join("Contents/MacOS/deckhand"), "x");
+        let settings = home.join(".claude/settings.json");
+        put(&settings, ENTRY);
+        let other = home.join("other");
+        put(&other.join("settings.json"), ENTRY);
+        let neighbor = home.join("Library/Application Support/app.deckhand.desktop2/file");
+        put(&neighbor, "x");
+
+        let plan = Plan::new(&home, Some(other.clone()), Some(app.clone()));
+        assert_eq!(plan.text().lines().count(), 9);
+        plan.carry_out().expect("removed");
+        assert!(own_places(&home).iter().all(|place| !place.exists()));
+        assert!(!app.exists());
+        assert!(neighbor.exists());
+        assert_eq!(plan.backups().len(), 2);
+        for file in [&settings, &other.join("settings.json")] {
+            let text = fs::read_to_string(file).expect("settings");
+            assert!(
+                text.contains("mine") && !text.contains("deckhand"),
+                "{text}"
+            );
+        }
+        assert!(Plan::new(&home, Some(other), None).is_empty());
+        plan.carry_out().expect("nothing left to do");
+        fs::remove_dir_all(home).expect("removed");
+    }
+
+    #[test]
+    fn broken_settings_keep_everything_in_place() {
+        let home = home("broken");
+        put(&home.join(".claude/settings.json"), "{ oops");
+        let data = data_folder(&home).join("deckhand.db");
+        put(&data, "x");
+        let error = Plan::new(&home, None, None)
+            .carry_out()
+            .expect_err("it must stop");
+        assert!(error.contains("not valid JSON"), "{error}");
+        assert!(data.exists());
+        fs::remove_dir_all(home).expect("removed");
+    }
+
+    #[test]
+    fn a_linked_folder_loses_only_the_link() {
+        let home = home("link");
+        let real = home.join("elsewhere/file");
+        put(&real, "x");
+        let data = data_folder(&home);
+        fs::create_dir_all(data.parent().expect("a folder")).expect("a folder");
+        std::os::unix::fs::symlink(home.join("elsewhere"), &data).expect("a link");
+        Plan::new(&home, None, None).carry_out().expect("removed");
+        assert!(real.exists() && fs::symlink_metadata(&data).is_err());
+        fs::remove_dir_all(home).expect("removed");
+    }
+
+    #[test]
+    fn only_an_installed_app_is_removed() {
+        let home = Path::new("/Users/demo");
+        let cases = [
+            ("/Applications/Deckhand.app", true),
+            ("/Users/demo/Applications/Deckhand.app", true),
+            (
+                "/Users/demo/code/target/release/bundle/macos/Deckhand.app",
+                false,
+            ),
+            ("/Volumes/Deckhand/Deckhand.app", false),
+            ("/Applications/deckhand", false),
+        ];
+        for (app, is_installed) in cases {
+            let program = Path::new(app).join("Contents/MacOS/deckhand");
+            let found = installed_app(&program, home);
+            assert_eq!(found, is_installed.then(|| app.into()), "{app}");
+        }
+    }
+
+    #[test]
+    fn running_agents_stop_it() {
+        assert_eq!(refuse_with_agents(&[]), Ok(()));
+        let agent = Pane {
+            id: AgentId::random(),
+            tool: Tool::Claude,
+            folder: "/code/harbor".into(),
+            created: 1,
+            state: PaneState::Running,
+        };
+        let error = refuse_with_agents(&[agent]).expect_err("it must refuse");
+        assert!(error.contains("/code/harbor"), "{error}");
+    }
+}

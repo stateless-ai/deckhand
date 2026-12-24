@@ -207,7 +207,8 @@ pub fn one(
 fn part<T: DeserializeOwned>(data: &mut Value, name: &str) -> Option<T> {
     let value = data.get_mut(name).map(Value::take)?;
     serde_json::from_value::<Option<T>>(value)
-        .inspect_err(|error| eprintln!("GitHub's answer was not as expected: {error}"))
+        // The error's own text can quote a title.
+        .inspect_err(|_| eprintln!("GitHub's answer was not as expected in {name}"))
         .ok()
         .flatten()
 }
