@@ -876,3 +876,89 @@ fn only_commands_can_be_seen_starting() {
         assert_eq!(waiting(&deck), None, "{name}");
     }
 }
+
+/// Loads the deck again at `at` seconds.
+fn restarted(deck: &Deck, at: Nanos, is_complete: bool, runs: Option<bool>) -> Deck {
+    let mut deck = Deck::from_saved(deck.to_save());
+    deck.settle(at * SECOND, is_complete, |_| runs);
+    deck
+}
+
+const RECONNECTING: &str = "Reconnecting";
+
+#[test]
+fn a_restart_keeps_what_runs_and_drops_what_does_not() {
+    let deck = after([event(1, EventKind::Prompt), event(2, ask("Bash", "a"))]);
+    let alive = restarted(&deck, 100, true, Some(true));
+    assert_eq!(alive.cards(), deck.cards());
+    assert!(restarted(&deck, 100, true, Some(false)).cards().is_empty());
+
+    // Time went on while it was closed.
+    let done = after([event(1, EventKind::Prompt), event(2, stop("Done."))]);
+    assert_eq!(restarted(&done, 60, true, Some(true)).cards().len(), 1);
+    assert!(
+        restarted(&done, 31 * 60, true, Some(true))
+            .cards()
+            .is_empty()
+    );
+}
+
+#[test]
+fn a_closed_card_stays_closed_after_a_restart() {
+    let mut deck = after([event(1, EventKind::Prompt)]);
+    deck.close("s1");
+    let mut deck = restarted(&deck, 2, true, Some(true));
+    deck.apply(&event(3, start("Bash", "a")));
+    assert!(deck.cards().is_empty());
+    deck.apply(&in_turn("t2", event(4, EventKind::Prompt)));
+    assert_eq!(only(&deck).status, Status::Working);
+}
+
+#[test]
+fn a_session_nobody_can_confirm_is_reconnecting_for_two_minutes() {
+    let deck = after([event(1, EventKind::Prompt)]);
+    let mut waiting = restarted(&deck, 10, true, None);
+    assert_eq!(only(&waiting).reason.as_deref(), Some(RECONNECTING));
+    waiting.tick(129 * SECOND);
+    assert_eq!(waiting.cards().len(), 1);
+    waiting.tick(130 * SECOND);
+    assert!(waiting.cards().is_empty());
+
+    let mut back = restarted(&deck, 10, true, None);
+    back.apply(&event(20, start("Bash", "a")));
+    back.tick(130 * SECOND);
+    assert_eq!(only(&back).reason, None);
+}
+
+#[test]
+fn when_too_much_was_missed_no_status_is_trusted() {
+    let deck = after([event(1, EventKind::Prompt)]);
+    let mut deck = restarted(&deck, 10, false, Some(true));
+    deck.tick(600 * SECOND);
+    assert_eq!(only(&deck).reason.as_deref(), Some(RECONNECTING));
+    deck.apply(&event(601, start("Bash", "a")));
+    assert_eq!(only(&deck).reason, None);
+}
+
+#[test]
+fn a_dead_process_is_noticed() {
+    let mut deck = after([event(1, EventKind::Prompt)]);
+    deck.notice_gone(5 * SECOND, |_| Some(true));
+    deck.notice_gone(5 * SECOND, |_| None);
+    assert_eq!(only(&deck).status, Status::Working);
+    deck.notice_gone(6 * SECOND, |process| Some(process != PROCESS));
+    let lost = because(Status::Lost, "Ended unexpectedly");
+    assert_eq!((only(&deck).status, only(&deck).reason), lost);
+    // Noticing it again does not start the ten minutes over.
+    deck.notice_gone(500 * SECOND, |_| Some(false));
+    deck.tick(606 * SECOND);
+    assert!(deck.cards().is_empty());
+}
+
+#[test]
+fn a_goodbye_that_arrives_late_still_counts() {
+    let mut deck = after([event(1, EventKind::Prompt)]);
+    deck.notice_gone(6 * SECOND, |_| Some(false));
+    deck.apply(&event(5, EventKind::SessionEnd));
+    assert!(deck.cards().is_empty());
+}

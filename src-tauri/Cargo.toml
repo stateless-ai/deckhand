@@ -16,6 +16,7 @@ tauri-build = { version = "2.8", features = [] }
 deckhand-process = { path = "../crates/process" }
 deckhand-protocol = { path = "../crates/protocol" }
 libc = "0.2"
+rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 tauri = { version = "2.13", features = [] }

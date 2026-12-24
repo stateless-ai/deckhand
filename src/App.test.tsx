@@ -13,11 +13,11 @@ import { APP_NAME } from "./lib/app";
 import type { DeckState } from "./lib/deck-bridge";
 import { demoSessions } from "./test-data/sessions";
 
-const empty: DeckState = { isDemo: false, sessions: [], problem: null };
+const empty: DeckState = { isDemo: false, sessions: [], problems: [] };
 const demo: DeckState = {
   isDemo: true,
   sessions: demoSessions(Date.now()),
-  problem: null,
+  problems: [],
 };
 
 /** Stands in for the Rust side. Returns the commands it was sent. */
@@ -78,13 +78,12 @@ it("says so when Rust sends something it cannot read", async () => {
   expect(log).toHaveBeenCalled();
 });
 
-it("says why real sessions cannot be shown", async () => {
-  fakeCore({
-    ...empty,
-    problem: "another copy of the app is already listening",
-  });
+it("shows every problem", async () => {
+  const problems = ["Sessions cannot be shown.", "Cards cannot be saved."];
+  fakeCore({ ...empty, problems });
   render(<App />);
-  expect(await screen.findByRole("alert")).toHaveTextContent("another copy");
+  const shown = await screen.findAllByRole("alert");
+  expect(shown.map((alert) => alert.textContent)).toEqual(problems);
 });
 
 it("leaves demo mode", async () => {

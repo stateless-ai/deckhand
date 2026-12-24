@@ -122,7 +122,7 @@ mod tests {
     #[test]
     fn the_window_is_tested_with_what_this_sends() {
         let deck = script().deck_at(1_800_000_000_000_000_000, 0);
-        let sent = json!({ "isDemo": true, "sessions": deck.cards(), "problem": null });
+        let sent = json!({ "isDemo": true, "sessions": deck.cards(), "problems": [] });
         if std::env::var_os("UPDATE_FIXTURES").is_some() {
             let text = serde_json::to_string_pretty(&sent).expect("cards are plain data");
             std::fs::write(FIXTURE, text + "\n").expect("fixtures/ can be written");

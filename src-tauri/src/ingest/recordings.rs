@@ -138,7 +138,7 @@ fn neighbours_that_arrive_swapped_change_nothing_after() {
     }
 }
 
-/// As when a project's own settings call the reporter too.
+/// As after a crash, when missed messages are read again.
 #[test]
 fn events_that_arrive_twice_change_nothing() {
     for ((name, json), _) in recordings() {
@@ -146,5 +146,47 @@ fn events_that_arrive_twice_change_nothing() {
         let twice = play(events.iter().flat_map(|event| [event, event]));
         let second: Vec<_> = twice.into_iter().skip(1).step_by(2).collect();
         assert_eq!(second, play(&events), "{name}");
+    }
+}
+
+/// Quits and opens Deckhand again: saved, loaded, and found still running.
+fn reopened(deck: &Deck, missed: &[Event], now: u64) -> Deck {
+    let saved = serde_json::to_string(&deck.to_save()).expect("plain data");
+    let mut deck = Deck::from_saved(serde_json::from_str(&saved).expect("the same data"));
+    for event in missed {
+        deck.apply(event);
+    }
+    deck.settle(now, true, |_| Some(true));
+    deck
+}
+
+#[test]
+fn a_restart_at_any_moment_changes_nothing() {
+    for ((name, json), _) in recordings() {
+        let events = events(json);
+        let expected = play(&events);
+        for stop in 0..=events.len() {
+            let (before, after) = events.split_at(stop);
+            let mut deck = Deck::default();
+            for event in before {
+                deck.apply(event);
+            }
+            let last = |events: &[Event]| events.last().map_or(0, |event| event.at);
+
+            // Everything after it was missed.
+            let all_missed = reopened(&deck, after, last(&events));
+            assert_eq!(shown(&all_missed), None, "{name}, missed from {stop}");
+
+            // Nothing was missed.
+            let mut deck = {
+                let same = reopened(&deck, &[], last(before));
+                assert_eq!(same.cards(), deck.cards(), "{name}, stopped at {stop}");
+                same
+            };
+            for (event, expected) in after.iter().zip(expected.iter().skip(stop)) {
+                deck.apply(event);
+                assert_eq!(shown(&deck), *expected, "{name}, stopped at {stop}");
+            }
+        }
     }
 }

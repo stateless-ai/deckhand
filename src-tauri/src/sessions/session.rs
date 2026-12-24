@@ -1,10 +1,14 @@
 //! What Deckhand remembers about one session between events.
 
+use std::borrow::Cow;
+
+use serde::{Deserialize, Serialize};
+
 use super::card::{Card, Details, Status, SubagentRow, millis};
 use super::event::{Call, Event, Nanos, Process, Tool};
 
 /// Where the session's main turn stands. What blocks it is kept separately.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Phase {
     Starting,
     Working {
@@ -42,10 +46,10 @@ impl Phase {
 }
 
 /// Something that waits for the user.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Block {
     pub at: Nanos,
-    pub reason: &'static str,
+    pub reason: Cow<'static, str>,
     /// The subagent that is blocked. None for the main session.
     pub agent: Option<String>,
     /// The blocked tool call. None when only a notification told us.
@@ -53,14 +57,14 @@ pub struct Block {
 }
 
 /// A tool call that started or ended in this turn.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SeenCall {
     pub at: Nanos,
     pub agent: Option<String>,
     pub call: Call,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Subagent {
     pub id: String,
     pub kind: Option<String>,
@@ -69,7 +73,7 @@ pub struct Subagent {
 }
 
 /// Why there is no card although the session is known.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Hidden {
     /// An old conversation was opened, and nothing happened in it yet.
     Resumed,
@@ -79,7 +83,7 @@ pub enum Hidden {
     Expired,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Session {
     pub id: String,
     pub tool: Tool,
@@ -103,6 +107,14 @@ pub struct Session {
     /// When all subagents were last cleared.
     pub subagents_from: Nanos,
     pub hidden: Option<Hidden>,
+    /// Set after a restart, while nobody knows whether this is still true.
+    pub reconnecting: Option<Reconnecting>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Reconnecting {
+    /// When to forget the session. None while its process is known to run.
+    pub until: Option<Nanos>,
 }
 
 impl Session {
@@ -126,6 +138,7 @@ impl Session {
             stopped: Vec::new(),
             subagents_from: 0,
             hidden: None,
+            reconnecting: None,
         }
     }
 
@@ -165,7 +178,8 @@ impl Session {
     pub fn reason(&self) -> Option<String> {
         let text = match (&self.phase, self.first_block()) {
             (Phase::Lost { .. }, _) => "Ended unexpectedly",
-            (_, Some(block)) => block.reason,
+            _ if self.reconnecting.is_some() => "Reconnecting",
+            (_, Some(block)) => &block.reason,
             (Phase::Asking { .. }, _) => "Asked a question",
             (Phase::Finished { interrupted: true }, _) => "Interrupted",
             (Phase::Error { reason }, _) => reason,
