@@ -1,6 +1,7 @@
 mod clock;
 pub mod connect;
 pub mod demo;
+pub mod github;
 pub mod ingest;
 pub mod live;
 pub mod sessions;

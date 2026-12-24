@@ -34,7 +34,10 @@
         "number": 42,
         "title": "Rate limit the public API",
         "url": "https://example.com/harbor-api/issues/42",
-        "labels": ["api", "security"],
+        "labels": [
+          "api",
+          "security"
+        ],
         "status": "In progress",
         "statusSince": null,
         "assignee": "demo-user",
@@ -42,6 +45,7 @@
         "blocked": false
       },
       "git": null,
+      "githubAsOf": null,
       "startedAt": 1799994600000,
       "updatedAt": 1799999950000
     },
@@ -68,7 +72,10 @@
         "checks": {
           "passed": 6,
           "total": 8,
-          "failing": ["lint", "e2e / safari"]
+          "failing": [
+            "lint",
+            "e2e / safari"
+          ]
         },
         "review": "changes_requested",
         "bots": [
@@ -86,6 +93,7 @@
       },
       "issue": null,
       "git": null,
+      "githubAsOf": null,
       "startedAt": 1799997000000,
       "updatedAt": 1799999280000
     },
@@ -105,6 +113,7 @@
       "pullRequest": null,
       "issue": null,
       "git": null,
+      "githubAsOf": null,
       "startedAt": 1799982000000,
       "updatedAt": 1799989200000
     },
@@ -143,6 +152,7 @@
       },
       "issue": null,
       "git": null,
+      "githubAsOf": null,
       "startedAt": 1799989200000,
       "updatedAt": 1799998500000
     },
@@ -164,8 +174,12 @@
       "git": {
         "uncommittedFiles": 4,
         "unpushedCommits": 2,
-        "neverPushed": false
+        "neverPushed": false,
+        "remoteBranch": null,
+        "behind": 0,
+        "files": []
       },
+      "githubAsOf": null,
       "startedAt": 1799995200000,
       "updatedAt": 1799999700000
     },
@@ -185,6 +199,7 @@
       "pullRequest": null,
       "issue": null,
       "git": null,
+      "githubAsOf": null,
       "startedAt": 1799992800000,
       "updatedAt": 1799998680000
     },
@@ -204,6 +219,7 @@
       "pullRequest": null,
       "issue": null,
       "git": null,
+      "githubAsOf": null,
       "startedAt": 1799999980000,
       "updatedAt": 1799999980000
     },
@@ -225,8 +241,12 @@
       "git": {
         "uncommittedFiles": 0,
         "unpushedCommits": 0,
-        "neverPushed": true
+        "neverPushed": true,
+        "remoteBranch": null,
+        "behind": 0,
+        "files": []
       },
+      "githubAsOf": null,
       "startedAt": 1799996400000,
       "updatedAt": 1799996400000
     },
@@ -317,8 +337,12 @@
       "git": {
         "uncommittedFiles": 1,
         "unpushedCommits": 0,
-        "neverPushed": false
+        "neverPushed": false,
+        "remoteBranch": null,
+        "behind": 0,
+        "files": []
       },
+      "githubAsOf": null,
       "startedAt": 1799997600000,
       "updatedAt": 1799999826000
     }

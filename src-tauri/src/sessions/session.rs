@@ -232,7 +232,8 @@ impl Session {
             subagents: self.subagents.iter().map(|sub| self.row(sub)).collect(),
             pull_request: details.pull_request.clone(),
             issue: details.issue.clone(),
-            git: details.git,
+            git: details.git.clone(),
+            github_as_of: details.github_as_of,
             started_at: millis(self.started_at),
             updated_at: millis(self.newest),
         })
