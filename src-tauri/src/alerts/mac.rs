@@ -81,7 +81,13 @@ pub fn start(on_click: impl Fn(&str) + Send + Sync + 'static) {
     std::mem::forget(delegate);
     // From an earlier run. Their sessions may be long gone.
     center.removeAllDeliveredNotifications();
-    ask_permission(&center);
+}
+
+/// Lets macOS ask the user whether alerts may be shown. It asks only once.
+pub fn ask() {
+    if let Some(center) = center() {
+        ask_permission(&center);
+    }
 }
 
 /// Returns at once. macOS works on it in the background.

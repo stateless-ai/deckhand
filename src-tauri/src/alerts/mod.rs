@@ -15,6 +15,10 @@ use crate::sessions::session::{Hidden, Phase, Session};
 /// Alerts that follow each other this fast become one.
 const TOGETHER: Nanos = 2_000_000_000;
 
+/// Longer between two looks means that the Mac was asleep. Then what happened
+/// meanwhile comes first.
+const SLEPT: Nanos = 30 * 1_000_000_000;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     NeedsYou,
@@ -28,6 +32,8 @@ pub struct Alert {
     /// When the session began to wait, or stopped.
     pub since: Nanos,
     pub kind: Kind,
+    /// The user was told before, and it still waits.
+    pub is_reminder: bool,
     pub tool: Tool,
     pub folder: String,
     pub branch: Option<String>,
@@ -60,6 +66,7 @@ pub fn standing(
             session: session.id.clone(),
             since,
             kind,
+            is_reminder: false,
             tool: session.tool,
             folder: session.folder().to_owned(),
             branch,
@@ -126,6 +133,11 @@ pub struct Alerts {
     from: Nanos,
     /// Up to when the user was told about each session, or saw it.
     told: HashMap<String, Nanos>,
+    /// Since when each session waits that the user was reminded of.
+    reminded: HashMap<String, Nanos>,
+    /// How long an agent waits before a reminder, as it was at the last look.
+    remind: Option<Nanos>,
+    looked: Nanos,
     /// The alerts that are still there, oldest first.
     sent: Vec<Sent>,
     count: u64,
@@ -139,8 +151,17 @@ impl Alerts {
         }
     }
 
-    /// Call it after every change. `in_front` means the user sees the cards.
-    pub fn update(&mut self, standing: &[Standing], now: Nanos, in_front: bool) -> Vec<Order> {
+    /// Call it after every change and every few seconds. `in_front` means the
+    /// user sees the cards. `remind` is how long an agent waits before the user
+    /// hears of it again, None for never.
+    pub fn update(
+        &mut self,
+        standing: &[Standing],
+        now: Nanos,
+        in_front: bool,
+        remind: Option<Nanos>,
+    ) -> Vec<Order> {
+        let reminders = self.reminders(standing, now, in_front, remind);
         let is_new = |one: &&Standing| {
             let told = self.told.get(&one.alert.session).unwrap_or(&self.from);
             one.alert.since > *told
@@ -149,6 +170,7 @@ impl Alerts {
             .iter()
             .filter(is_new)
             .map(|one| one.alert.clone())
+            .chain(reminders)
             .collect();
         for one in standing {
             let told = self.told.entry(one.alert.session.clone()).or_default();
@@ -182,6 +204,43 @@ impl Alerts {
             !sent.alerts.is_empty()
         });
         orders
+    }
+
+    /// Those that have waited too long, once each time they wait.
+    fn reminders(
+        &mut self,
+        standing: &[Standing],
+        now: Nanos,
+        in_front: bool,
+        remind: Option<Nanos>,
+    ) -> Vec<Alert> {
+        let has_changed = remind != self.remind;
+        let has_slept = now.saturating_sub(self.looked) > SLEPT;
+        self.remind = remind;
+        self.looked = now;
+        self.reminded
+            .retain(|id, _| standing.iter().any(|one| one.alert.session == *id));
+        let Some(limit) = remind.filter(|_| has_changed || !has_slept) else {
+            return Vec::new();
+        };
+        let mut due = Vec::new();
+        for Standing { alert, .. } in standing {
+            let is_known = self.reminded.get(&alert.session) == Some(&alert.since);
+            let waits = alert.kind == Kind::NeedsYou && alert.since > self.from;
+            if !waits || is_known || now.saturating_sub(alert.since) < limit {
+                continue;
+            }
+            self.reminded.insert(alert.session.clone(), alert.since);
+            // Not for what was old when the reminder was switched on, and not
+            // for a user who looks at the card.
+            if !has_changed && !in_front {
+                due.push(Alert {
+                    is_reminder: true,
+                    ..alert.clone()
+                });
+            }
+        }
+        due
     }
 
     fn send(&mut self, new: Vec<Alert>, now: Nanos) -> Order {

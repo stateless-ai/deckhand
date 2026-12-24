@@ -15,6 +15,7 @@ struct Desk {
     in_front: bool,
     is_desktop: bool,
     long: Option<Nanos>,
+    remind: Option<Nanos>,
 }
 
 impl Desk {
@@ -25,6 +26,7 @@ impl Desk {
             in_front: false,
             is_desktop: false,
             long: Some(10 * MINUTE),
+            remind: None,
         }
     }
 
@@ -46,7 +48,8 @@ impl Desk {
 
     fn update(&mut self, now: Nanos) -> Vec<Order> {
         let standing = self.deck.standing(self.long);
-        self.alerts.update(&standing, now, self.in_front)
+        self.alerts
+            .update(&standing, now, self.in_front, self.remind)
     }
 
     fn apply(&mut self, event: &Event) -> Vec<Order> {
@@ -329,4 +332,105 @@ fn an_approved_command_takes_its_alert_back() {
     // The command ran for a long time without the user.
     let sent = desk.on("shop", 609, stop("Done."));
     assert_eq!(titles(&sent), ["Claude Code is done"]);
+}
+
+/// Looks every five seconds, as the app does, and returns all titles with the
+/// second they came in.
+fn look(desk: &mut Desk, from: u64, to: u64) -> Vec<(u64, String)> {
+    let mut all = Vec::new();
+    for second in (from..=to).step_by(5) {
+        let orders = desk.update(second * SECOND);
+        all.extend(
+            titles(&orders)
+                .iter()
+                .map(|title| (second, (*title).into())),
+        );
+    }
+    all
+}
+
+#[test]
+fn it_reminds_once_when_an_agent_keeps_waiting() {
+    let mut desk = Desk::new();
+    desk.remind = Some(MINUTE);
+    look(&mut desk, 0, 5);
+    assert_eq!(
+        titles(&desk.on("a", 10, ask("x"))),
+        ["Claude Code needs you"]
+    );
+    // It takes the place of the first alert.
+    let found = look(&mut desk, 15, 600);
+    let expected = [(70, "Claude Code still needs you"), (70, "-")];
+    let expected = expected.map(|(second, title)| (second, title.to_owned()));
+    assert_eq!(found, expected);
+    // Answered, and then it waits again.
+    assert_eq!(titles(&desk.on("a", 601, end("x"))), ["-"]);
+    desk.on("a", 602, ask("y"));
+    assert_eq!(look(&mut desk, 605, 700).len(), 2);
+}
+
+#[test]
+fn there_is_no_reminder_for_what_was_answered_or_seen() {
+    let mut desk = Desk::new();
+    desk.remind = Some(MINUTE);
+    look(&mut desk, 0, 5);
+    desk.on("a", 10, ask("x"));
+    look(&mut desk, 15, 60);
+    desk.on("a", 62, end("x"));
+    assert!(look(&mut desk, 65, 300).is_empty());
+
+    desk.on("b", 301, ask("y"));
+    desk.in_front = true;
+    look(&mut desk, 305, 400);
+    desk.in_front = false;
+    assert!(look(&mut desk, 405, 600).is_empty());
+
+    // The end of work is no waiting.
+    desk.long = Some(1);
+    desk.on("c", 601, EventKind::Prompt);
+    desk.on("c", 602, stop("Done."));
+    assert!(look(&mut desk, 605, 800).is_empty());
+}
+
+#[test]
+fn a_reminder_that_is_switched_on_later_leaves_out_what_waits_already() {
+    let mut desk = Desk::new();
+    look(&mut desk, 0, 5);
+    desk.on("a", 10, ask("x"));
+    assert!(look(&mut desk, 15, 300).is_empty());
+    desk.remind = Some(MINUTE);
+    assert!(look(&mut desk, 305, 600).is_empty());
+    desk.on("b", 601, ask("y"));
+    assert_eq!(look(&mut desk, 605, 700).len(), 2);
+    // One that has not waited that long yet gets its reminder in time.
+    desk.remind = None;
+    desk.on("c", 701, ask("z"));
+    look(&mut desk, 705, 710);
+    desk.remind = Some(MINUTE);
+    let found = look(&mut desk, 715, 800);
+    assert_eq!(found.first().map(|(second, _)| *second), Some(765));
+}
+
+#[test]
+fn after_sleep_the_answer_counts_before_the_reminder() {
+    let mut desk = Desk::new();
+    desk.remind = Some(MINUTE);
+    look(&mut desk, 0, 5);
+    desk.on("a", 10, ask("x"));
+    desk.on("b", 11, ask("y"));
+    look(&mut desk, 15, 20);
+    // An hour of sleep. The first look comes before the news.
+    assert!(titles(&desk.update(3600 * SECOND)).is_empty());
+    let orders = desk.on("a", 3602, end("x"));
+    let sent = titles(&orders).into_iter().filter(|title| *title != "-");
+    assert_eq!(sent.collect::<Vec<_>>(), ["Claude Code still needs you"]);
+}
+
+#[test]
+fn what_waited_before_a_restart_is_not_repeated() {
+    let mut desk = Desk::new();
+    desk.on("a", 10, ask("x"));
+    desk.remind = Some(MINUTE);
+    desk.alerts = Alerts::starting(20 * SECOND);
+    assert!(look(&mut desk, 20, 300).is_empty());
 }

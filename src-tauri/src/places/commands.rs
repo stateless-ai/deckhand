@@ -13,6 +13,7 @@ use super::terminals::{self, Choice};
 use super::tmux::Server;
 use super::{Host, claude, denied, host};
 use crate::agents::id::AgentId;
+use crate::agents::tmux::HELLO;
 use crate::agents::{Agents, outside};
 use crate::live::LiveDeck;
 use crate::live::facts::{Facts, settings};
@@ -238,19 +239,10 @@ pub fn pop_out(
             problem: Some(format!("{name} is not on this Mac any more")),
         });
     }
-    let will_ask = wanted.app().is_some_and(|known| match permission(known) {
-        Permission::WillAsk => true,
-        // It is not running, so macOS does not tell. Said once, to be safe.
-        Permission::Unknown => settings.terminal != Some(wanted),
-        Permission::Given | Permission::Denied => false,
-    });
-    if will_ask && !may_ask {
+    if !may_ask && will_ask(wanted, &settings) {
         return Ok(Went::Explain { app: name });
     }
-    open(&app, &id, wanted, &settings).map_err(|failure| match failure {
-        Failure::Denied => denied(&name),
-        Failure::Other(problem) => format!("{name} did not open a window: {problem}"),
-    })?;
+    open(&app, &id.to_string(), wanted, &settings)?;
     // The card follows when tmux has the new window.
     app.state::<Agents>().look();
     if remember && let Err(problem) = remember_terminal(&app, wanted) {
@@ -261,23 +253,64 @@ pub fn pop_out(
     Ok(Went::There)
 }
 
-fn open(app: &AppHandle, id: &AgentId, wanted: Choice, settings: &Settings) -> Result<(), Failure> {
+/// Whether macOS asks the user before Deckhand can open a window there.
+fn will_ask(wanted: Choice, settings: &Settings) -> bool {
+    wanted.app().is_some_and(|known| match permission(known) {
+        Permission::WillAsk => true,
+        // It is not running, so macOS does not tell. Said once, to be safe.
+        Permission::Unknown => settings.terminal != Some(wanted),
+        Permission::Given | Permission::Denied => false,
+    })
+}
+
+#[derive(Serialize)]
+pub struct Tried {
+    /// The app macOS is about to ask about. None when a window opened.
+    asks: Option<String>,
+}
+
+/// Opens a window of this terminal that says it works.
+#[tauri::command(async)]
+pub fn try_terminal(app: AppHandle, terminal: Choice, may_ask: bool) -> Result<Tried, String> {
+    let settings = settings(&app)?;
+    if !may_ask && will_ask(terminal, &settings) {
+        let asks = Some(settings.name_of(terminal));
+        return Ok(Tried { asks });
+    }
+    open(&app, HELLO, terminal, &settings)?;
+    Ok(Tried { asks: None })
+}
+
+fn open(app: &AppHandle, word: &str, wanted: Choice, settings: &Settings) -> Result<(), String> {
+    let name = settings.name_of(wanted);
+    open_in(app, word, wanted, settings).map_err(|failure| match failure {
+        Failure::Denied => denied(&name),
+        Failure::Other(problem) => format!("{name} did not open a window: {problem}"),
+    })
+}
+
+fn open_in(
+    app: &AppHandle,
+    word: &str,
+    wanted: Choice,
+    settings: &Settings,
+) -> Result<(), Failure> {
     let tmux = app.state::<Agents>().tmux(app).map_err(Failure::Other)?;
     let script: &Path = tmux.script();
-    let word = id.to_string();
     if let Some(known) = wanted.app() {
-        return terminals::open(known, script, &word);
+        return terminals::open(known, script, word);
     }
     let text = settings.terminal_command.as_deref().unwrap_or_default();
     let path = app
         .state::<Facts>()
         .tools_with(|tools| tools.path.is_some());
-    terminals::open_custom(text, script, &word, path.path).map_err(Failure::Other)
+    terminals::open_custom(text, script, word, path.path).map_err(Failure::Other)
 }
 
 fn remember_terminal(app: &AppHandle, wanted: Choice) -> Result<(), String> {
     let path = socket_path().ok_or("there is no home folder")?;
-    settings::set_terminal(path.parent().unwrap_or(&path), wanted)?;
+    let folder = path.parent().unwrap_or(&path);
+    settings::save(folder, "terminal", &wanted.key().into())?;
     // So the button names it at once.
     settings(app).map(|_| ())
 }

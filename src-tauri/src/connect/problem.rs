@@ -17,6 +17,8 @@ pub enum Problem {
     NoReporter(io::Error),
     KeepsChanging,
     Settings(io::Error),
+    /// Nothing was saved, for this reason.
+    Unusable(String),
 }
 
 impl Problem {
@@ -39,6 +41,7 @@ impl Problem {
             }
             Self::KeepsChanging => format!("{file} kept changing while it was being edited"),
             Self::Settings(error) => format!("{file} could not be changed ({error})"),
+            Self::Unusable(why) => why.clone(),
         }
     }
 }

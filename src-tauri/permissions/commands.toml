@@ -2,7 +2,7 @@
 
 [[permission]]
 identifier = "deck"
-description = "Everything the deck window can do"
+description = "What only the deck window can do"
 commands.allow = [
   "get_deck",
   "start_demo",
@@ -13,7 +13,6 @@ commands.allow = [
   "open_details",
   "get_start_options",
   "choose_folder",
-  "add_repo_folder",
   "clone_repo",
   "start_agent",
   "get_start_form",
@@ -24,13 +23,38 @@ commands.allow = [
   "get_bring_in",
   "bring_in",
   "show_in_old_tab",
+  "open_settings",
+  "adopt_theme",
+  "finish_setup",
+  "ask_for_alerts",
   "go_to_session",
-  "get_terminals",
   "pop_out",
   "open_terminal",
   "write_terminal",
   "resize_terminal",
   "close_terminal",
+]
+
+[[permission]]
+identifier = "choices"
+description = "Reads and changes the settings, in Settings and in the first steps"
+commands.allow = [
+  "add_repo_folder",
+  "get_repo_folders",
+  "remove_repo_folder",
+  "get_tools",
+  "get_terminals",
+  "try_terminal",
+  "watch_settings",
+  "change_setting",
+]
+
+[[permission]]
+identifier = "settings"
+description = "What only the Settings window can do"
+commands.allow = [
+  "open_settings_file",
+  "show_setup",
 ]
 
 [[permission]]

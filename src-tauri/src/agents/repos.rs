@@ -15,6 +15,9 @@ use crate::tools::{Late, Tools, run};
 /// A large repo on a slow line.
 const CLONE_LIMIT: Duration = Duration::from_secs(20 * 60);
 
+/// Said about a folder without repos.
+pub const EMPTY: &str = "No repos in here";
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Local {
     pub name: String,
@@ -36,7 +39,7 @@ pub fn list(folders: &[String]) -> Vec<Place> {
         .iter()
         .map(|folder| {
             let (repos, problem) = match repos_in(&expand(folder)) {
-                Ok(repos) if repos.is_empty() => (repos, Some("No repos in here".to_owned())),
+                Ok(repos) if repos.is_empty() => (repos, Some(EMPTY.to_owned())),
                 Ok(repos) => (repos, None),
                 Err(problem) => (Vec::new(), Some(problem)),
             };

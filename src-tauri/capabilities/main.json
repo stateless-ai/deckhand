@@ -5,7 +5,7 @@
   "windows": ["main"],
   "permissions": [
     "deck",
-    "core:window:allow-set-theme",
+    "choices",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     {

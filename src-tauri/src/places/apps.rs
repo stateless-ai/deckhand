@@ -103,6 +103,13 @@ pub fn open_link(known: Known, link: &str) -> Result<(), String> {
     open(command)
 }
 
+/// Opens a file in the Mac's own choice for text.
+pub fn open_text(file: &Path) -> Result<(), String> {
+    let mut command = Command::new("/usr/bin/open");
+    command.arg("-t").arg(file);
+    open(command)
+}
+
 fn open(command: Command) -> Result<(), String> {
     let answer = run(command, &[], LIMIT, Late::Stop).map_err(|error| error.to_string())?;
     if answer.code == Some(0) {

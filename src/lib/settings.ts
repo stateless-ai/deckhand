@@ -1,0 +1,143 @@
+import { Channel, invoke } from "@tauri-apps/api/core";
+import { z } from "zod";
+
+export const themeSchema = z.enum(["system", "light", "dark"]);
+export type Theme = z.infer<typeof themeSchema>;
+
+export const columnsSchema = z.union([
+  z.literal(2),
+  z.literal(3),
+  z.literal(4),
+]);
+export type ColumnCount = z.infer<typeof columnsSchema>;
+
+const minutes = z.number().int().nonnegative();
+
+const settingsSchema = z.object({
+  theme: themeSchema,
+  columns: columnsSchema,
+  repoFolders: z.array(z.string()),
+  githubOwner: z.string().nullable(),
+  issuePrompt: z.string(),
+  pullRequestPrompt: z.string(),
+  terminal: z.enum(["ghostty", "terminal", "custom"]).nullable(),
+  terminalCommand: z.string().nullable(),
+  hide: z.array(z.string()),
+  reviewBots: z.array(z.string()),
+  issueBranch: z.string(),
+  longWorkMinutes: minutes,
+  reminderMinutes: minutes,
+});
+export type Settings = z.infer<typeof settingsSchema>;
+
+const stateSchema = z.object({
+  settings: settingsSchema,
+  /** Why the file cannot be used. Nothing can be changed until it is right. */
+  problem: z.string().nullable(),
+});
+export type SettingsState = z.infer<typeof stateSchema>;
+
+const folderSchema = z.object({
+  /** As it is written in the settings. */
+  folder: z.string(),
+  /** How many repos are in it. */
+  count: z.number().int().nonnegative(),
+  problem: z.string().nullable(),
+});
+export type RepoFolder = z.infer<typeof folderSchema>;
+
+const toolSchema = z.object({
+  id: z.enum(["claude", "tmux", "git", "gh", "codex"]),
+  isFound: z.boolean(),
+  /** Its path or version, or the account it is signed in to. */
+  about: z.string().nullable(),
+  /** What is not right yet, in a whole sentence. */
+  note: z.string().nullable(),
+  /** What to type in a terminal to correct that. */
+  command: z.string().nullable(),
+});
+export type InstalledTool = z.infer<typeof toolSchema>;
+
+/** Calls onState with the settings now and after every change, also one made in
+ * the file by hand, until the returned function is called. */
+export function watchSettings(
+  onState: (state: SettingsState) => void,
+  onError: (error: unknown) => void,
+): () => void {
+  let stopped = false;
+  const output = new Channel<unknown>();
+  output.onmessage = (payload) => {
+    if (stopped) return;
+    const state = stateSchema.safeParse(payload);
+    if (state.success) onState(state.data);
+    else onError(state.error);
+  };
+  invoke("watch_settings", { output }).catch((error: unknown) => {
+    if (!stopped) onError(error);
+  });
+  return () => {
+    stopped = true;
+  };
+}
+
+/** Saves one setting. Rejects with the reason when it cannot be used. */
+export async function changeSetting<Key extends keyof Settings>(
+  key: Key,
+  value: Settings[Key],
+): Promise<void> {
+  await invoke("change_setting", { key, value });
+}
+
+export async function loadRepoFolders(): Promise<RepoFolder[]> {
+  return z.array(folderSchema).parse(await invoke("get_repo_folders"));
+}
+
+export async function removeRepoFolder(folder: string): Promise<void> {
+  await invoke("remove_repo_folder", { folder });
+}
+
+/** Looks for all of them again. */
+export async function loadTools(): Promise<InstalledTool[]> {
+  return z.array(toolSchema).parse(await invoke("get_tools"));
+}
+
+const triedSchema = z.object({
+  /** The app macOS is about to ask about. Null when a window opened. */
+  asks: z.string().nullable(),
+});
+
+/** Opens a window of this terminal that says it works. */
+export async function tryTerminal(
+  terminal: NonNullable<Settings["terminal"]>,
+  mayAsk: boolean,
+): Promise<z.infer<typeof triedSchema>> {
+  return triedSchema.parse(await invoke("try_terminal", { terminal, mayAsk }));
+}
+
+export async function openSettings(): Promise<void> {
+  await invoke("open_settings");
+}
+
+export async function openSettingsFile(): Promise<void> {
+  await invoke("open_settings_file");
+}
+
+/** Shows the first steps in the window with the cards. */
+export async function showSetup(): Promise<void> {
+  await invoke("show_setup");
+}
+
+/** Remembers that the first steps are done or were skipped. */
+export async function finishSetup(): Promise<void> {
+  await invoke("finish_setup");
+}
+
+/** Lets macOS ask whether Deckhand may send alerts. It asks only once. */
+export async function askForAlerts(): Promise<void> {
+  await invoke("ask_for_alerts");
+}
+
+/** Takes over a look that was chosen before the settings held it. */
+export async function adoptTheme(theme: Theme): Promise<void> {
+  await invoke("adopt_theme", { theme });
+}

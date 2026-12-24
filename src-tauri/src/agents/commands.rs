@@ -2,7 +2,6 @@
 
 use std::path::{Path, PathBuf};
 
-use deckhand_protocol::socket_path;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
@@ -22,7 +21,6 @@ use crate::live::facts::{Facts, settings};
 use crate::places::apps::{Known, open_link};
 use crate::places::claude;
 use crate::sessions::event::Tool;
-use crate::settings;
 use crate::tools::Tools;
 
 /// Bytes. tmux takes about 16,000 for the whole command.
@@ -77,18 +75,6 @@ pub fn choose_folder(app: AppHandle) -> Result<Option<String>, String> {
         .to_str()
         .ok_or("The folder's name is not readable text")?;
     Ok(Some(path.to_owned()))
-}
-
-/// Lets the user choose a folder with repos. False when they did not.
-#[tauri::command(async)]
-pub fn add_repo_folder(app: AppHandle) -> Result<bool, String> {
-    let Some(folder) = choose_folder(app)? else {
-        return Ok(false);
-    };
-    let path = socket_path().ok_or("There is no home folder")?;
-    settings::add_repo_folder(path.parent().unwrap_or(&path), &folder)
-        .map_err(|problem| format!("The folder was not saved, because {problem}"))?;
-    Ok(true)
 }
 
 /// Clones what the user typed. Returns the folder it is in.

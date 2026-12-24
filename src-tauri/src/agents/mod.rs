@@ -7,7 +7,7 @@ pub mod commands;
 pub mod conversations;
 pub mod id;
 mod options;
-mod repos;
+pub mod repos;
 pub mod shell;
 mod skills;
 pub mod tmux;
