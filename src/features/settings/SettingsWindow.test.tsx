@@ -40,6 +40,7 @@ it("has the terminal first, and no list of what is installed", async () => {
   const titles = screen.getAllByRole("heading", { level: 2 });
   expect(titles.map((title) => title.textContent)).toEqual([
     "Terminal",
+    "Agents you use",
     "Repo folders",
     "Prompts",
     "Look",
@@ -53,6 +54,21 @@ it("saves a choice at once and says so", async () => {
   expect(core.of("change_setting")).toEqual([{ key: "theme", value: "dark" }]);
   expect(await screen.findByText("Saved")).toBeInTheDocument();
   expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+});
+
+it("saves which agents are in use, or says why not", async () => {
+  const core = await open();
+  const codex = () => screen.getByRole("checkbox", { name: "Codex" });
+  await act(async () => fireEvent.click(codex()));
+  expect(core.of("change_setting")).toEqual([
+    { key: "agents", value: ["claude"] },
+  ]);
+  expect(codex()).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Claude Code" })).toBeDisabled();
+  core.refuse("change_setting", "The disk is full");
+  await act(async () => fireEvent.click(codex()));
+  expect(screen.getByText("The disk is full")).toBeInTheDocument();
+  expect(codex()).not.toBeChecked();
 });
 
 it("goes back when a choice was not saved", async () => {

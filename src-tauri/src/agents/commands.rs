@@ -44,27 +44,40 @@ pub fn get_start_options(app: AppHandle) -> Result<Options, String> {
     let tools = app
         .state::<Facts>()
         .tools_with(|tools| tools.has_claude || tools.has_codex);
-    let mut known = Vec::new();
-    if tools.has_claude {
-        known.push(Tool::Claude);
-    }
-    if tools.has_codex {
-        known.push(Tool::Codex);
-    }
+    // In a fixed order, whatever the file says.
+    let used = || {
+        [Tool::Claude, Tool::Codex]
+            .into_iter()
+            .filter(|tool| settings.agents.contains(tool))
+    };
+    let known: Vec<Tool> = used()
+        .filter(|tool| match tool {
+            Tool::Claude => tools.has_claude,
+            Tool::Codex => tools.has_codex,
+        })
+        .collect();
     let problem = if known.is_empty() {
-        Some("Neither Claude Code nor Codex was found on this Mac".to_owned())
+        Some(none_found(&settings.agents))
     } else {
         app.state::<Agents>().tmux(&app).err()
     };
     Ok(Options {
         tools: known,
         problem,
-        desktops: [Tool::Claude, Tool::Codex]
-            .into_iter()
+        desktops: used()
             .filter(|tool| desktop(*tool).find().is_some())
             .collect(),
         places: repos::list(&settings.repo_folders),
     })
+}
+
+fn none_found(used: &[Tool]) -> String {
+    match used {
+        [Tool::Claude] => "Claude Code was not found on this Mac",
+        [Tool::Codex] => "Codex was not found on this Mac",
+        _ => "Neither Claude Code nor Codex was found on this Mac",
+    }
+    .to_owned()
 }
 
 /// Lets the user choose a folder. None when they did not.
@@ -177,7 +190,15 @@ pub fn get_start_form(app: AppHandle, item: Item) -> Result<Form, String> {
         let of_codex = connect::codex_home()
             .map(|home| codex::list(&home, folder, &branch, &open))
             .unwrap_or_default();
-        [of_claude, of_codex].concat()
+        let uses = |tool| settings.agents.contains(&tool);
+        [
+            (uses(Tool::Claude), of_claude),
+            (uses(Tool::Codex), of_codex),
+        ]
+        .into_iter()
+        .filter(|(is_used, _)| *is_used)
+        .flat_map(|(_, list)| list)
+        .collect()
     };
     let conversations = match (&found, &item.branch) {
         (Some((folder, _)), Some(_)) => earlier(folder),

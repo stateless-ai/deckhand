@@ -8,6 +8,7 @@ use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
+use deckhand_protocol::Tool;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -34,6 +35,8 @@ pub struct Settings {
     pub theme: Look,
     /// How many cards are beside each other.
     pub columns: u8,
+    /// The agents the user has. Only these are offered for a new one.
+    pub agents: Vec<Tool>,
     /// Folders that hold repos, or are one. `~` works.
     pub repo_folders: Vec<String>,
     /// Whose repo is meant when only its name is typed. Otherwise the user's.
@@ -54,6 +57,7 @@ impl Default for Settings {
         Self {
             theme: Look::System,
             columns: 4,
+            agents: vec![Tool::Claude, Tool::Codex],
             repo_folders: Vec::new(),
             github_owner: None,
             issue_prompt: "Implement this GitHub issue: {url}".to_owned(),
@@ -113,6 +117,9 @@ fn check(settings: &Settings) -> Result<(), Mistake> {
             return Err(("terminalCommand", why.into()));
         }
         None => {}
+    }
+    if settings.agents.is_empty() {
+        return Err(("agents", "needs at least one".into()));
     }
     if !(2..=4).contains(&settings.columns) {
         return Err(("columns", "has to be 2, 3 or 4".into()));
@@ -348,15 +355,19 @@ mod tests {
 
         assert_eq!(set("columns", 3.into()), Ok(()));
         assert_eq!(set("theme", "dark".into()), Ok(()));
+        assert_eq!(set("agents", vec!["codex"].into()), Ok(()));
         assert_eq!(set("terminalCommand", "kitty {command}".into()), Ok(()));
         assert_eq!(set("terminal", "custom".into()), Ok(()));
         let saved = read(&folder).expect("valid");
         assert_eq!((saved.columns, saved.theme), (3, Look::Dark));
+        assert_eq!(saved.agents, [Tool::Codex]);
         assert!(text().contains("\"later\": 1"));
 
         let before = text();
         for (key, value, why) in [
             ("columns", 9.into(), "This has to be 2, 3 or 4"),
+            ("agents", Value::Array(vec![]), "This needs at least one"),
+            ("agents", vec!["cursor"].into(), "cannot be used"),
             ("columns", "x".into(), "cannot be used"),
             ("theme", "pink".into(), "This has to be system"),
             ("terminalCommand", "kitty".into(), "This cannot be used"),

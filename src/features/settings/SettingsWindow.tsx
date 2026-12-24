@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { Segmented } from "../../components/Segmented";
 import { problemFrom } from "../../lib/agents";
+import type { Tool } from "../../lib/session";
 import {
   openSettingsFile,
   type Settings,
@@ -8,6 +9,7 @@ import {
   type Theme,
 } from "../../lib/settings";
 import { columnOptions } from "../deck/Header";
+import { AgentList } from "./AgentList";
 import { button } from "./look";
 import { RepoFolders } from "./RepoFolders";
 import { TerminalChoice } from "./TerminalChoice";
@@ -127,6 +129,31 @@ function Choice<T extends string | number>({
   );
 }
 
+function AgentsInUse({
+  chosen,
+  onSave,
+}: {
+  chosen: readonly Tool[];
+  onSave: (agents: Tool[]) => Promise<void>;
+}) {
+  const [isBusy, setIsBusy] = useState(false);
+  const { save, said } = useSaving();
+  return (
+    <div className="flex flex-col gap-1">
+      <AgentList
+        chosen={chosen}
+        isBusy={isBusy}
+        onChange={async (agents) => {
+          setIsBusy(true);
+          await save(() => onSave(agents));
+          setIsBusy(false);
+        }}
+      />
+      {said}
+    </div>
+  );
+}
+
 function Sections({
   settings,
   change,
@@ -138,6 +165,13 @@ function Sections({
     <>
       <Section title="Terminal">
         <TerminalChoice settings={settings} change={change} />
+      </Section>
+
+      <Section title="Agents you use">
+        <AgentsInUse
+          chosen={settings.agents}
+          onSave={(agents) => change("agents", agents)}
+        />
       </Section>
 
       <Section title="Repo folders">

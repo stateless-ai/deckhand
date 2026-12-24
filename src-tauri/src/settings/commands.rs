@@ -29,9 +29,10 @@ pub const LABEL: &str = "settings";
 const LOOK: Duration = Duration::from_millis(500);
 
 /// The settings that the window may change.
-const KEYS: [&str; 7] = [
+const KEYS: [&str; 8] = [
     "theme",
     "columns",
+    "agents",
     "githubOwner",
     "issuePrompt",
     "pullRequestPrompt",

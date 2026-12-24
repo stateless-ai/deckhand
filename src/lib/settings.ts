@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
+import { toolSchema as toolNameSchema } from "./session";
 
 export const themeSchema = z.enum(["system", "light", "dark"]);
 export type Theme = z.infer<typeof themeSchema>;
@@ -14,6 +15,8 @@ export type ColumnCount = z.infer<typeof columnsSchema>;
 const settingsSchema = z.object({
   theme: themeSchema,
   columns: columnsSchema,
+  /** The agents the user has. Only these are offered for a new one. */
+  agents: z.array(toolNameSchema),
   repoFolders: z.array(z.string()),
   githubOwner: z.string().nullable(),
   issuePrompt: z.string(),
