@@ -8,19 +8,22 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    # "closed" only stops the check that is no longer needed.
+    types: [opened, synchronize, reopened, ready_for_review, closed]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  # A run that is stopped halfway cannot store what it compiled.
-  cancel-in-progress: false
+  # By number, because a merged pull request has the ref of `main`.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # GitHub runs five Mac jobs at once for an account, and one that waits for a
+  # Mac takes a place too. So only the newest is kept.
+  cancel-in-progress: true
 
 jobs:
   mac:
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ github.event.action != 'closed' && !github.event.pull_request.draft }}
     runs-on: macos-26
     timeout-minutes: 45
     env:
