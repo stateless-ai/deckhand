@@ -85,3 +85,14 @@ Not tested: a Mac with nothing on it, and older versions of macOS. The README sa
 - Nothing of Deckhand is left after taking it out
 - `pnpm check` passes here and on GitHub, and a broken test stops a release
 - The owner has downloaded a draft release and opened it
+
+## Result
+
+Built on 2026-12-24. Tried for real on the development Mac: `./setup.sh` from a fresh clone, 1 min 22 s until the app was open in Applications, with the tools already there. The DMG was built for both kinds of Mac, and the app on it opened and showed its cards on Apple silicon. Taking out was tried with that app in a made-up home folder: only Deckhand's own things were gone.
+
+Different from the plan:
+
+- The checks on GitHub have two parts. What works everywhere runs on Linux, because Macs are scarce there
+- If setup installs Homebrew itself, it adds it to the shell's profile. Otherwise new terminals would not find `claude`
+
+Not tried: a Mac without any of the tools, an Intel Mac, and macOS older than 27. The release workflow can only start once it is on `main`.
