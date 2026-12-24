@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { Segmented } from "../../components/Segmented";
 import { APP_NAME } from "../../lib/app";
 import type { Session } from "../../lib/session";
@@ -9,8 +10,26 @@ const columnOptions = ([2, 3, 4] as const).map((value) => ({
   value,
   label: String(value),
 }));
-const actions = ["New agent", "My work", "Settings"] as const;
 const comingSoon = "Coming in a later version";
+
+function Disabled({
+  label,
+  hint = comingSoon,
+}: {
+  label: string;
+  hint?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-disabled="true"
+      title={hint}
+      className="cursor-not-allowed rounded-card border border-line px-2 py-1 text-small text-ink-faint"
+    >
+      {label}
+    </button>
+  );
+}
 
 export function Header(props: {
   sessions: readonly Session[];
@@ -18,8 +37,12 @@ export function Header(props: {
   onLeaveDemo: () => void;
   columns: ColumnCount;
   onColumnsChange: (columns: ColumnCount) => void;
+  isWorkOpen: boolean;
+  onToggleWork: () => void;
+  workButton: Ref<HTMLButtonElement>;
 }) {
   const { sessions, isDemo, onLeaveDemo, columns, onColumnsChange } = props;
+  const { isWorkOpen, onToggleWork, workButton } = props;
   const working = sessions.filter(
     (session) => session.status === "working",
   ).length;
@@ -67,17 +90,22 @@ export function Header(props: {
         <ThemeSwitch />
       </div>
 
-      {actions.map((label) => (
+      <Disabled label="New agent" />
+      {isDemo ? (
+        // Would show real repos next to made-up cards.
+        <Disabled label="My work" hint="Not part of the demo" />
+      ) : (
         <button
-          key={label}
+          ref={workButton}
           type="button"
-          aria-disabled="true"
-          title={comingSoon}
-          className="cursor-not-allowed rounded-card border border-line px-2 py-1 text-small text-ink-faint"
+          aria-expanded={isWorkOpen}
+          onClick={onToggleWork}
+          className="rounded-card border border-line px-2 py-1 text-small text-ink"
         >
-          {label}
+          My work
         </button>
-      ))}
+      )}
+      <Disabled label="Settings" />
     </header>
   );
 }

@@ -3,12 +3,21 @@
 use serde::Deserialize;
 
 /// Lists in GitHub's answers may hold null where something cannot be read.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Deserialize)]
 pub struct List<T> {
     #[serde(default = "Vec::new")]
     pub nodes: Vec<Option<T>>,
     #[serde(default, rename = "totalCount")]
     pub total: u32,
+}
+
+impl<T> Default for List<T> {
+    fn default() -> Self {
+        Self {
+            nodes: Vec::new(),
+            total: 0,
+        }
+    }
 }
 
 impl<T> List<T> {

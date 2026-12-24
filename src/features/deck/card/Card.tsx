@@ -35,6 +35,7 @@ export function Card(props: {
     pullRequest,
     issue,
     git,
+    githubAsOf,
     updatedAt,
   } = session;
 
@@ -114,6 +115,7 @@ export function Card(props: {
           branch={branch}
           issue={issue}
           git={git}
+          githubAsOf={githubAsOf}
         />
         <span className="ml-auto shrink-0">
           <UpdatedAge at={updatedAt} />

@@ -1,5 +1,8 @@
 //! The deck the window shows, and the commands it can send.
 
+pub mod facts;
+mod pace;
+
 use std::io;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -18,6 +21,7 @@ use crate::sessions::card::Card;
 use crate::sessions::deck::Deck;
 use crate::sessions::event::Nanos;
 use crate::store::{Saver, Store, missed};
+use facts::Facts;
 
 /// Sent to the window with the whole deck, whenever it changes.
 const DECK_CHANGED: &str = "deck-changed";
@@ -37,6 +41,8 @@ struct Decks {
     demo_run: u64,
     /// What the user should know, in whole sentences.
     problems: Vec<String>,
+    /// Goes away when the user corrects the file.
+    settings_problem: Option<String>,
     /// None until the saved sessions are loaded, and when they cannot be saved.
     saver: Option<Saver>,
 }
@@ -50,7 +56,7 @@ impl Decks {
         Snapshot {
             is_demo: self.demo.is_some(),
             sessions: self.demo.as_ref().unwrap_or(&self.real).cards(),
-            problems: self.problems.clone(),
+            problems: [&self.problems[..], self.settings_problem.as_slice()].concat(),
         }
     }
 }
@@ -166,6 +172,7 @@ pub fn follow_sessions(app: &AppHandle) -> bool {
             if let Some(event) = mapping::event_from(message) {
                 log_failure(change(&app, |decks| decks.real.apply(&event)));
                 watcher.unpark();
+                app.state::<Facts>().look();
             }
         });
     });
@@ -200,6 +207,7 @@ fn restore(app: &AppHandle, folder: &Path) {
         decks.saver = saver;
     }));
     forget_missed(folder);
+    app.state::<Facts>().look();
 }
 
 /// Applies what was missed. False when that was not everything.

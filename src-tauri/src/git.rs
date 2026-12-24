@@ -174,8 +174,8 @@ impl Config {
     }
 
     fn get(&self, key: &str) -> Option<&str> {
-        let found = self.own.get(key).or_else(|| self.user.get(key))?;
-        Some(found).map(String::as_str)
+        let found = self.own.get(key).or_else(|| self.user.get(key));
+        found.map(String::as_str)
     }
 
     fn remotes(&self) -> impl Iterator<Item = &str> {

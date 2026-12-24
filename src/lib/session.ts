@@ -30,6 +30,12 @@ export type Subagent = z.infer<typeof subagentSchema>;
 /** Only https links are ever opened. */
 const link = z.url({ protocol: /^https$/ });
 
+/** Rows in My work only ever lead to GitHub. */
+export const githubLink = z.url({
+  protocol: /^https$/,
+  hostname: /^github\.com$/,
+});
+
 export const pullRequestSchema = z.object({
   number: z.number().int().positive(),
   title: z.string(),
@@ -46,7 +52,13 @@ export const pullRequestSchema = z.object({
     })
     .nullable(),
   /** People only. Bots are listed separately and never count as approval. */
-  review: z.enum(["approved", "changes_requested", "more_needed", "needed"]),
+  review: z.enum([
+    "approved",
+    "changes_requested",
+    "more_needed",
+    "needed",
+    "none",
+  ]),
   bots: z.array(
     z.object({
       name: z.string(),
@@ -79,9 +91,15 @@ export type Issue = z.infer<typeof issueSchema>;
 
 /** Work that could be lost. Null on the session when there is none. */
 export const gitWarningSchema = z.object({
-  uncommittedFiles: z.number().int().nonnegative(),
-  unpushedCommits: z.number().int().nonnegative(),
+  uncommittedFiles: count,
+  unpushedCommits: count,
   neverPushed: z.boolean(),
+  /** The branch it follows, such as "origin/main". */
+  remoteBranch: z.string().nullable(),
+  /** Commits on the remote branch that are missing here. */
+  behind: count,
+  /** The first few changed files. */
+  files: z.array(z.string()),
 });
 export type GitWarning = z.infer<typeof gitWarningSchema>;
 
@@ -104,6 +122,8 @@ export const sessionSchema = z.object({
   pullRequest: pullRequestSchema.nullable(),
   issue: issueSchema.nullable(),
   git: gitWarningSchema.nullable(),
+  /** When GitHub last answered. Set only while it does not answer. */
+  githubAsOf: time.nullable(),
   startedAt: time,
   updatedAt: time,
 });

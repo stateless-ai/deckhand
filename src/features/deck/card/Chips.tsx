@@ -1,6 +1,6 @@
 import { HoverLink } from "../../../components/HoverLink";
 import type { GitWarning, PullRequest, Session } from "../../../lib/session";
-import { IssueDetails, PullRequestDetails } from "./details";
+import { GitDetails, IssueDetails, PullRequestDetails } from "./details";
 
 const pill = "truncate rounded-full px-2 py-0.5 text-small";
 
@@ -26,7 +26,8 @@ export function Chips({
   branch,
   issue,
   git,
-}: Pick<Session, "pullRequest" | "branch" | "issue" | "git">) {
+  githubAsOf,
+}: Pick<Session, "pullRequest" | "branch" | "issue" | "git" | "githubAsOf">) {
   const gitText = git ? gitLabel(git) : "";
   if (!pullRequest && !branch && !issue && !gitText) return null;
   return (
@@ -36,7 +37,7 @@ export function Chips({
           <HoverLink
             href={pullRequest.url}
             className={`${pill} bg-pr-fill text-pr hover:underline`}
-            details={<PullRequestDetails pr={pullRequest} />}
+            details={<PullRequestDetails pr={pullRequest} asOf={githubAsOf} />}
           >
             {pullRequestLabel(pullRequest)}
           </HoverLink>
@@ -55,18 +56,21 @@ export function Chips({
           <HoverLink
             href={issue.url}
             className="text-small text-ink-soft hover:underline"
-            details={<IssueDetails issue={issue} />}
+            details={<IssueDetails issue={issue} asOf={githubAsOf} />}
           >
             Issue #{issue.number}
           </HoverLink>
         </li>
       )}
-      {gitText && (
-        <li
-          className="min-w-0 truncate text-small text-ink-soft"
-          title={gitText}
-        >
-          {gitText}
+      {git && gitText && (
+        <li className="flex min-w-0">
+          <HoverLink
+            href={null}
+            className="truncate text-small text-ink-soft"
+            details={<GitDetails git={git} branch={branch} />}
+          >
+            {gitText}
+          </HoverLink>
         </li>
       )}
     </ul>

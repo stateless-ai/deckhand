@@ -2,11 +2,13 @@ import {
   type FocusEvent,
   type KeyboardEvent,
   useCallback,
+  useEffect,
   useRef,
   useState,
 } from "react";
 import { DetailsContext } from "../../components/HoverLink";
 import type { Session } from "../../lib/session";
+import { MyWork } from "../my-work/MyWork";
 import { Card } from "./card/Card";
 import { EmptyState } from "./EmptyState";
 import { type ColumnCount, Header } from "./Header";
@@ -60,6 +62,38 @@ export function Deck({
   );
   useSlide(list, cards.map(({ id }) => id).join("\n"));
 
+  const [isWorkOpen, setWorkOpen] = useState(false);
+  const workButton = useRef<HTMLButtonElement>(null);
+  const workPanel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isWorkOpen) return;
+    workPanel.current?.focus();
+    const onPointerDown = ({ target }: PointerEvent) => {
+      if (!(target instanceof Element)) return;
+      const isInside =
+        workPanel.current?.contains(target) ||
+        workButton.current?.contains(target) ||
+        // Details open outside the panel, although they belong to it.
+        target.closest("[role=tooltip]");
+      if (!isInside) setWorkOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    return () => window.removeEventListener("pointerdown", onPointerDown);
+  }, [isWorkOpen]);
+
+  function closeWork() {
+    setWorkOpen(false);
+    workButton.current?.focus();
+  }
+
+  function goToCard(id: string) {
+    const card = list.current?.querySelector(`[data-id="${CSS.escape(id)}"]`);
+    if (!(card instanceof HTMLElement)) return;
+    card.scrollIntoView({ block: "nearest" });
+    card.focus({ preventScroll: true });
+  }
+
   // Exactly one card is in the Tab order. Arrow keys move between them.
   const currentIndex = Math.max(
     0,
@@ -104,7 +138,29 @@ export function Deck({
         onLeaveDemo={onLeaveDemo}
         columns={columns}
         onColumnsChange={setColumns}
+        isWorkOpen={isWorkOpen}
+        onToggleWork={() => setWorkOpen((open) => !open)}
+        workButton={workButton}
       />
+      {isWorkOpen && !isDemo && (
+        // Takes no room, so the cards behind it stay where they are.
+        <div className="relative z-5 h-0">
+          <div
+            ref={workPanel}
+            tabIndex={-1}
+            className="absolute top-1 right-(--deck-gap) flex max-h-[calc(100vh-5rem)] max-w-[calc(100vw-1rem)] outline-none"
+            onKeyDown={(event) => {
+              if (event.key === "Escape") closeWork();
+            }}
+          >
+            <MyWork
+              sessions={sessions}
+              onClose={closeWork}
+              onGoToAgent={goToCard}
+            />
+          </div>
+        </div>
+      )}
       {/* These sit on main, not the list, because the list goes away when the
           last card closes and would never report that the pointer left. */}
       <main

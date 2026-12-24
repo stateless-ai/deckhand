@@ -20,6 +20,7 @@ function make(overrides: Partial<Session>): Session {
     pullRequest: null,
     issue: null,
     git: null,
+    githubAsOf: null,
     startedAt: 0,
     updatedAt: 0,
     ...overrides,

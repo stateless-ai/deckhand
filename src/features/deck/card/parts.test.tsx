@@ -37,17 +37,46 @@ it("shows how long it has waited only when it needs you", () => {
 });
 
 it("shows no chips when there is nothing to say", () => {
-  const clean = { uncommittedFiles: 0, unpushedCommits: 0, neverPushed: false };
+  const clean = {
+    uncommittedFiles: 0,
+    unpushedCommits: 0,
+    neverPushed: false,
+    remoteBranch: null,
+    behind: 0,
+    files: [],
+  };
   const { container, rerender } = render(
-    <Chips branch={null} pullRequest={null} issue={null} git={null} />,
+    <Chips
+      branch={null}
+      pullRequest={null}
+      issue={null}
+      git={null}
+      githubAsOf={null}
+    />,
   );
   expect(container).toBeEmptyDOMElement();
-  rerender(<Chips branch={null} pullRequest={null} issue={null} git={clean} />);
+  rerender(
+    <Chips
+      branch={null}
+      pullRequest={null}
+      issue={null}
+      git={clean}
+      githubAsOf={null}
+    />,
+  );
   expect(container).toBeEmptyDOMElement();
 });
 
 it("shows the branch, with its full name on hover", () => {
-  render(<Chips pullRequest={null} branch="dev" issue={null} git={null} />);
+  render(
+    <Chips
+      pullRequest={null}
+      branch="dev"
+      issue={null}
+      git={null}
+      githubAsOf={null}
+    />,
+  );
   expect(screen.getByText("dev")).toHaveAttribute("title", "dev");
 });
 
@@ -92,6 +121,7 @@ it.each([
       pullRequest={{ ...pr, state }}
       issue={null}
       git={null}
+      githubAsOf={null}
     />,
   );
   expect(screen.getByRole("link", { name: label })).toHaveAttribute(
@@ -101,7 +131,15 @@ it.each([
 });
 
 it("shows pull request details on hover, and closes them on Escape", async () => {
-  render(<Chips branch={null} pullRequest={pr} issue={null} git={null} />);
+  render(
+    <Chips
+      branch={null}
+      pullRequest={pr}
+      issue={null}
+      git={null}
+      githubAsOf={null}
+    />,
+  );
   fireEvent.pointerEnter(screen.getByRole("link"));
   const details = await screen.findByRole("tooltip");
   for (const text of [
@@ -119,7 +157,15 @@ it("shows pull request details on hover, and closes them on Escape", async () =>
 });
 
 it("stays open while the pointer is on the details", async () => {
-  render(<Chips branch={null} pullRequest={pr} issue={null} git={null} />);
+  render(
+    <Chips
+      branch={null}
+      pullRequest={pr}
+      issue={null}
+      git={null}
+      githubAsOf={null}
+    />,
+  );
   fireEvent.pointerEnter(screen.getByRole("link"));
   const details = await screen.findByRole("tooltip");
   fireEvent.pointerLeave(screen.getByRole("link"));
@@ -131,7 +177,15 @@ it("stays open while the pointer is on the details", async () => {
 });
 
 it("shows issue details, with the title as plain text", async () => {
-  render(<Chips branch={null} pullRequest={null} issue={issue} git={null} />);
+  render(
+    <Chips
+      branch={null}
+      pullRequest={null}
+      issue={issue}
+      git={null}
+      githubAsOf={null}
+    />,
+  );
   fireEvent.pointerEnter(screen.getByRole("link", { name: "Issue #42" }));
   const details = await screen.findByRole("tooltip");
   expect(details).toHaveTextContent(issue.title);
@@ -141,7 +195,15 @@ it("shows issue details, with the title as plain text", async () => {
 
 it("a click opens the link in the browser", async () => {
   const open = vi.spyOn(window, "open").mockReturnValue(null);
-  render(<Chips branch={null} pullRequest={pr} issue={null} git={null} />);
+  render(
+    <Chips
+      branch={null}
+      pullRequest={pr}
+      issue={null}
+      git={null}
+      githubAsOf={null}
+    />,
+  );
   fireEvent.click(screen.getByRole("link"));
   await waitFor(() => expect(open).toHaveBeenCalledOnce());
   expect(open.mock.calls[0]?.[0]).toBe(pr.url);
@@ -164,7 +226,83 @@ it.each([
     uncommittedFiles: files,
     unpushedCommits: commits,
     neverPushed: never,
+    remoteBranch: null,
+    behind: 0,
+    files: [],
   };
-  render(<Chips branch={null} pullRequest={null} issue={null} git={git} />);
+  render(
+    <Chips
+      branch={null}
+      pullRequest={null}
+      issue={null}
+      git={git}
+      githubAsOf={null}
+    />,
+  );
   expect(screen.getByText(label)).toBeInTheDocument();
+});
+
+it("shows on hover what would be lost, without a link", async () => {
+  const git = {
+    uncommittedFiles: 7,
+    unpushedCommits: 1,
+    neverPushed: false,
+    remoteBranch: "origin/dev",
+    behind: 2,
+    files: ["a.ts", "<b>.ts"],
+  };
+  render(
+    <Chips
+      branch="dev"
+      pullRequest={null}
+      issue={null}
+      git={git}
+      githubAsOf={null}
+    />,
+  );
+  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /uncommitted/ }));
+  const details = await screen.findByRole("tooltip");
+  for (const text of [
+    "origin/dev",
+    "Not pushed1 commit",
+    "Behind2 commits",
+    "a.ts",
+    "<b>.ts",
+    "and 5 more",
+  ]) {
+    expect(details).toHaveTextContent(text);
+  }
+});
+
+it("says how old the details are while GitHub does not answer", async () => {
+  const asOf = Date.now() - 12 * 60_000;
+  render(
+    <Chips
+      branch={null}
+      pullRequest={{ ...pr, review: "none" }}
+      issue={null}
+      git={null}
+      githubAsOf={asOf}
+    />,
+  );
+  fireEvent.pointerEnter(screen.getByRole("link"));
+  const details = await screen.findByRole("tooltip");
+  expect(details).toHaveTextContent("Last checked 12m ago");
+  expect(details).toHaveTextContent("No reviews yet");
+});
+
+it("leaves out the status of an issue that has none", async () => {
+  render(
+    <Chips
+      branch={null}
+      pullRequest={null}
+      issue={{ ...issue, status: null }}
+      git={null}
+      githubAsOf={null}
+    />,
+  );
+  fireEvent.pointerEnter(screen.getByRole("link"));
+  const details = await screen.findByRole("tooltip");
+  expect(details).not.toHaveTextContent("Status");
 });

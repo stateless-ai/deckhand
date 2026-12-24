@@ -175,9 +175,14 @@
         "uncommittedFiles": 4,
         "unpushedCommits": 2,
         "neverPushed": false,
-        "remoteBranch": null,
+        "remoteBranch": "origin/main",
         "behind": 0,
-        "files": []
+        "files": [
+          "Checkout/Api.swift",
+          "Checkout/Cart.swift",
+          "Checkout/Payment.swift",
+          "Tests/CartTests.swift"
+        ]
       },
       "githubAsOf": null,
       "startedAt": 1799995200000,
@@ -240,7 +245,7 @@
       "issue": null,
       "git": {
         "uncommittedFiles": 0,
-        "unpushedCommits": 0,
+        "unpushedCommits": 3,
         "neverPushed": true,
         "remoteBranch": null,
         "behind": 0,
@@ -338,9 +343,11 @@
         "uncommittedFiles": 1,
         "unpushedCommits": 0,
         "neverPushed": false,
-        "remoteBranch": null,
+        "remoteBranch": "origin/build-stages",
         "behind": 0,
-        "files": []
+        "files": [
+          "docs/build.md"
+        ]
       },
       "githubAsOf": null,
       "startedAt": 1799997600000,

@@ -1,5 +1,6 @@
 import {
   createContext,
+  type FocusEvent,
   type MouseEvent,
   type ReactNode,
   useContext,
@@ -22,7 +23,8 @@ export const DetailsContext = createContext<(change: 1 | -1) => void>(() => {});
 
 /**
  * A link that shows details on hover or keyboard focus. The details stay open
- * while the pointer is on them, and always fit inside the window.
+ * while the pointer is on them, and always fit inside the window. Without an
+ * address it only shows them.
  */
 export function HoverLink({
   href,
@@ -30,7 +32,7 @@ export function HoverLink({
   details,
   children,
 }: {
-  href: string;
+  href: string | null;
   className: string;
   details: ReactNode;
   children: ReactNode;
@@ -38,7 +40,7 @@ export function HoverLink({
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const id = useId();
-  const anchor = useRef<HTMLAnchorElement>(null);
+  const anchor = useRef<HTMLElement | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const countDetails = useContext(DetailsContext);
@@ -74,19 +76,32 @@ export function HoverLink({
   }, [open, countDetails]);
 
   useLayoutEffect(() => {
-    if (!open || !anchor.current || !panel.current) return;
-    const from = anchor.current.getBoundingClientRect();
-    const size = panel.current.getBoundingClientRect();
-    const right = window.innerWidth - size.width - EDGE;
-    const below = from.bottom + GAP;
-    const fitsBelow = below + size.height <= window.innerHeight - EDGE;
-    const top = fitsBelow ? below : from.top - GAP - size.height;
-    panel.current.style.left = `${Math.max(EDGE, Math.min(from.left, right))}px`;
-    panel.current.style.top = `${Math.max(EDGE, top)}px`;
+    const link = anchor.current;
+    const box = panel.current;
+    if (!open || !link || !box) return;
+    const place = () => {
+      const from = link.getBoundingClientRect();
+      const size = box.getBoundingClientRect();
+      const right = window.innerWidth - size.width - EDGE;
+      const below = from.bottom + GAP;
+      const fitsBelow = below + size.height <= window.innerHeight - EDGE;
+      const top = fitsBelow ? below : from.top - GAP - size.height;
+      box.style.left = `${Math.max(EDGE, Math.min(from.left, right))}px`;
+      box.style.top = `${Math.max(EDGE, top)}px`;
+    };
+    place();
+    // Details that load after opening make the box taller.
+    const grows = new ResizeObserver(place);
+    grows.observe(box);
+    return () => grows.disconnect();
   }, [open]);
 
   function onClick(event: MouseEvent) {
     event.preventDefault();
+    if (href === null) {
+      openSoon(0);
+      return;
+    }
     setFailed(false);
     openLink(href).catch((error: unknown) => {
       console.error("Could not open the link", error);
@@ -95,23 +110,32 @@ export function HoverLink({
     });
   }
 
+  const trigger = {
+    ref: (element: HTMLElement | null) => {
+      anchor.current = element;
+    },
+    className,
+    "aria-describedby": open ? id : undefined,
+    onClick,
+    onPointerEnter: () => openSoon(OPEN_MS),
+    onPointerLeave: closeSoon,
+    onFocus: (event: FocusEvent) => {
+      if (event.target.matches(":focus-visible")) openSoon(0);
+    },
+    onBlur: closeSoon,
+  };
+
   return (
     <>
-      <a
-        ref={anchor}
-        href={href}
-        className={className}
-        aria-describedby={open ? id : undefined}
-        onClick={onClick}
-        onPointerEnter={() => openSoon(OPEN_MS)}
-        onPointerLeave={closeSoon}
-        onFocus={(event) => {
-          if (event.target.matches(":focus-visible")) openSoon(0);
-        }}
-        onBlur={closeSoon}
-      >
-        {children}
-      </a>
+      {href === null ? (
+        <button type="button" {...trigger}>
+          {children}
+        </button>
+      ) : (
+        <a href={href} {...trigger}>
+          {children}
+        </a>
+      )}
       {open &&
         createPortal(
           <div
