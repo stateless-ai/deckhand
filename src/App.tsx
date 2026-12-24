@@ -105,15 +105,16 @@ export function App() {
           </p>
         ),
       )}
-      {deck.waitsForCodex && (
+      {deck.waitsForCodex && !deck.needsSetup && (
         <p role="status" className="bg-card p-2 text-body">
-          Codex is waiting for your OK. Start codex and choose “Trust all and
-          continue”.
+          Codex is waiting for your OK. Start codex, choose “Trust all and
+          continue” and send it any message.
         </p>
       )}
       {deck.needsSetup && !deck.isDemo ? (
         <Setup
           cards={deck.sessions.map(({ id }) => id)}
+          waitsForCodex={deck.waitsForCodex}
           onTryDemo={() => {
             startDemo().catch(fail);
           }}

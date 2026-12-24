@@ -8,15 +8,25 @@ import { TerminalChoice } from "../settings/TerminalChoice";
 import { ToolList } from "../settings/ToolList";
 import { type Change, useSettings } from "../settings/use-settings";
 import { StartPanel } from "../start/StartPanel";
+import { AllowCodex } from "./AllowCodex";
 
-const titles = [
-  `Welcome to ${APP_NAME}`,
-  "What is installed",
-  "Your repos",
-  "Your terminal",
-  "Your first session",
-] as const;
-const LAST = titles.length - 1;
+const titles = {
+  welcome: `Welcome to ${APP_NAME}`,
+  tools: "What is installed",
+  codex: "Allow Codex",
+  repos: "Your repos",
+  terminal: "Your terminal",
+  session: "Your first session",
+};
+type PageName = keyof typeof titles;
+const ALL: readonly PageName[] = [
+  "welcome",
+  "tools",
+  "codex",
+  "repos",
+  "terminal",
+  "session",
+];
 
 /** After this long, it helps to say what usually goes wrong. */
 const PATIENCE = 60_000;
@@ -24,21 +34,31 @@ const PATIENCE = 60_000;
 /** The way to the first card, instead of an empty deck. */
 export function Setup({
   cards,
+  waitsForCodex,
   onTryDemo,
   onStarted,
   onFinish,
 }: {
   /** The ids of the cards there are already. */
   cards: readonly string[];
+  /** Codex has not reported anything yet, so the user may have to allow it. */
+  waitsForCodex: boolean;
   onTryDemo: () => void;
   onStarted: (agent: string) => void;
   onFinish: () => void;
 }) {
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState<PageName>("welcome");
+  /** The step stays once it was there, also after Codex was allowed. */
+  const [hasCodexStep, setHasCodexStep] = useState(waitsForCodex);
+  if (waitsForCodex && !hasCodexStep) setHasCodexStep(true);
+  const pages = ALL.filter((name) => name !== "codex" || hasCodexStep);
+  const index = pages.indexOf(page);
+  const previous = pages[index - 1];
+  const next = pages[index + 1];
   const { state, hasFailed, change } = useSettings();
   const title = useRef<HTMLHeadingElement>(null);
 
-  function go(to: number) {
+  function go(to: PageName) {
     setPage(to);
     title.current?.focus();
   }
@@ -50,7 +70,7 @@ export function Setup({
       <div className="my-auto flex w-[36rem] max-w-full flex-col gap-4 rounded-session border border-line bg-card p-6">
         <div>
           <p className="text-ink-soft text-small">
-            Step {page + 1} of {titles.length}
+            Step {index + 1} of {pages.length}
           </p>
           <h1
             ref={title}
@@ -65,13 +85,14 @@ export function Setup({
             {problem}
           </p>
         )}
-        {page === 0 && <Welcome onTryDemo={onTryDemo} />}
-        {page === 1 && (
+        {page === "welcome" && <Welcome onTryDemo={onTryDemo} />}
+        {page === "tools" && (
           <Page text="Only Claude Code is needed. The others add something each. Deckhand installs nothing by itself.">
             <ToolList />
           </Page>
         )}
-        {page === 2 && (
+        {page === "codex" && <AllowCodex isWaiting={waitsForCodex} />}
+        {page === "repos" && (
           <WithSettings settings={state?.settings ?? null}>
             {({ repoFolders }) => (
               <Page text="Choose the folder your repos are in. Then an agent starts in any of them with one click.">
@@ -80,12 +101,12 @@ export function Setup({
             )}
           </WithSettings>
         )}
-        {page === 3 && (
+        {page === "terminal" && (
           <WithSettings settings={state?.settings ?? null}>
             {(settings) => <YourTerminal settings={settings} change={change} />}
           </WithSettings>
         )}
-        {page === LAST && (
+        {page === "session" && (
           <FirstSession
             cards={cards}
             onStarted={onStarted}
@@ -93,10 +114,10 @@ export function Setup({
           />
         )}
         <div className="flex items-center gap-2 border-line border-t pt-4">
-          {page > 0 && (
+          {previous !== undefined && (
             <button
               type="button"
-              onClick={() => go(page - 1)}
+              onClick={() => go(previous)}
               className={button}
             >
               Back
@@ -109,10 +130,10 @@ export function Setup({
           >
             Skip setup
           </button>
-          {page < LAST && (
+          {next !== undefined && (
             <button
               type="button"
-              onClick={() => go(page + 1)}
+              onClick={() => go(next)}
               className="ml-auto rounded-card border border-line bg-raised px-3 py-1.5 text-body text-ink"
             >
               Next
