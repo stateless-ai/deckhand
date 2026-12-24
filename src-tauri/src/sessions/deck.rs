@@ -250,6 +250,15 @@ impl Deck {
             .collect()
     }
 
+    /// The sessions of this tool that have a card.
+    pub fn shown_of(&self, tool: Tool) -> HashSet<String> {
+        let sessions = self.sessions.values();
+        sessions
+            .filter(|session| session.tool == tool && session.hidden.is_none())
+            .map(|session| session.id.clone())
+            .collect()
+    }
+
     pub fn set_place(&mut self, process: Process, place: Option<Place>) {
         self.places.retain(|(known, _)| *known != process);
         self.places.push((process, place));

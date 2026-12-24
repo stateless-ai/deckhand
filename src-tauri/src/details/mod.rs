@@ -1,7 +1,8 @@
 //! A window for each conversation the user wants to read. It only reads: the
-//! file Claude Code keeps, and only while the window is open.
+//! file Claude Code or Codex keeps, and only while the window is open.
 
 mod changes;
+mod codex;
 mod entries;
 mod follow;
 mod words;
@@ -17,7 +18,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::agents::shell::is_conversation;
-use crate::connect::claude_home;
+use crate::connect::{claude_home, codex_home};
 use crate::live::LiveDeck;
 use crate::sessions::card::{Card, Millis, Status};
 use crate::sessions::event::Tool;
@@ -178,7 +179,7 @@ impl Viewer {
 /// Opens the conversation of a card, or brings its window to the front.
 #[tauri::command(async)]
 pub fn open_details(app: AppHandle, card: String) -> Result<(), String> {
-    let (session, shown) = {
+    let (session, tool, shown) = {
         let live = app.state::<LiveDeck>();
         let decks = live.lock();
         if decks.is_demo() {
@@ -186,15 +187,15 @@ pub fn open_details(app: AppHandle, card: String) -> Result<(), String> {
         }
         let found = decks.real.whereabouts(&card);
         let found = found.ok_or("This session is not known any more")?;
-        if found.tool != Tool::Claude {
-            return Err("Only conversations with Claude Code can be read".to_owned());
-        }
         let shown = decks.real.view_of(&found.session);
-        (found.session, shown)
+        (found.session, found.tool, shown)
     };
     let shown = shown.filter(|_| is_conversation(&session));
     let shown = shown.ok_or("Nothing was asked in this session yet")?;
-    let claude = claude_home().ok_or("The folder of Claude Code was not found")?;
+    let home = match tool {
+        Tool::Claude => claude_home().ok_or("The folder of Claude Code was not found")?,
+        Tool::Codex => codex_home().ok_or("The folder of Codex was not found")?,
+    };
 
     let label = format!("{LABEL}{session}");
     let failed = |error: tauri::Error| format!("The window could not be opened: {error}");
@@ -212,7 +213,7 @@ pub fn open_details(app: AppHandle, card: String) -> Result<(), String> {
     let title = shown.title.clone();
     let viewer = Viewer {
         head: Mutex::new(Head::new(&session, shown)),
-        follower: Mutex::new(Follower::new(claude, session.clone())),
+        follower: Mutex::new(Follower::new(tool, home, session.clone())),
         session,
         run: AtomicU32::new(0),
     };

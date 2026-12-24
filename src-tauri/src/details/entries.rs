@@ -336,7 +336,7 @@ impl Conversation {
         }
     }
 
-    fn add(&mut self, what: What, touched: &mut BTreeSet<usize>) -> usize {
+    pub fn add(&mut self, what: What, touched: &mut BTreeSet<usize>) -> usize {
         let id = self.entries.len();
         self.entries.push(Entry { id, what });
         touched.insert(id);
