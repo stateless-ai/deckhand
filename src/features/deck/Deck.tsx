@@ -78,8 +78,17 @@ export function Deck({
         target.closest("[role=tooltip]");
       if (!isInside) setWorkOpen(false);
     };
+    const onKeyDown = ({ key }: globalThis.KeyboardEvent) => {
+      if (key !== "Escape") return;
+      setWorkOpen(false);
+      workButton.current?.focus();
+    };
     window.addEventListener("pointerdown", onPointerDown);
-    return () => window.removeEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [isWorkOpen]);
 
   function closeWork() {
@@ -149,9 +158,6 @@ export function Deck({
             ref={workPanel}
             tabIndex={-1}
             className="absolute top-1 right-(--deck-gap) flex max-h-[calc(100vh-5rem)] max-w-[calc(100vw-1rem)] outline-none"
-            onKeyDown={(event) => {
-              if (event.key === "Escape") closeWork();
-            }}
           >
             <MyWork
               sessions={sessions}

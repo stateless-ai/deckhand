@@ -27,9 +27,9 @@ Each list loads by itself, so one that fails does not hide the others. A click o
 
 ## Where it comes from
 
-- Git: `git status` in the session's folder, when the session's status changes and when the window gets focus. Deckhand never fetches, commits or changes anything, and never holds up the agent's own Git commands
+- Git: `git status` in the session's folder, when the session's status changes, when the window gets focus and every 2 minutes. Deckhand never fetches, commits or changes anything, and never holds up the agent's own Git commands
 - GitHub: the user's own `gh`, only reading. Deckhand never sees or stores the sign-in
-- Pull requests of all visible cards are asked for in one call, every 2 minutes. My work loads when it opens, on its refresh button, and every 5 minutes while open. Its details load on hover
+- Pull requests of all cards are asked for together, in two calls for up to 20 branches, every 2 minutes and shortly after an agent's status changes. My work loads when it opens, on its refresh button, and every 5 minutes while open. Its details load on hover
 - When GitHub cannot be reached or its limit is hit, Deckhand asks less often, keeps what it had and shows how old it is
 - An app opened from Finder does not know where `git` and `gh` are, so Deckhand asks the user's shell once
 

@@ -45,9 +45,9 @@ it("shows the counts for a mixed list", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={noop}
- isWorkOpen={false}
- onToggleWork={noop}
- workButton={null}
+      isWorkOpen={false}
+      onToggleWork={noop}
+      workButton={null}
     />,
   );
   expect(screen.getByText("2 working")).toBeInTheDocument();
@@ -63,9 +63,9 @@ it("says “1 needs you” for exactly one, with zero for the rest", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={noop}
- isWorkOpen={false}
- onToggleWork={noop}
- workButton={null}
+      isWorkOpen={false}
+      onToggleWork={noop}
+      workButton={null}
     />,
   );
   expect(screen.getByText("1 needs you")).toBeInTheDocument();
@@ -81,9 +81,9 @@ it("shows zero counts for an empty list", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={noop}
- isWorkOpen={false}
- onToggleWork={noop}
- workButton={null}
+      isWorkOpen={false}
+      onToggleWork={noop}
+      workButton={null}
     />,
   );
   expect(screen.getByText("0 working")).toBeInTheDocument();
@@ -99,9 +99,9 @@ it("labels the data as demo only when it is demo mode", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={noop}
- isWorkOpen={false}
- onToggleWork={noop}
- workButton={null}
+      isWorkOpen={false}
+      onToggleWork={noop}
+      workButton={null}
     />,
   );
   expect(screen.getByText("Demo data")).toBeInTheDocument();
@@ -112,9 +112,9 @@ it("labels the data as demo only when it is demo mode", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={noop}
- isWorkOpen={false}
- onToggleWork={noop}
- workButton={null}
+      isWorkOpen={false}
+      onToggleWork={noop}
+      workButton={null}
     />,
   );
   expect(screen.queryByText("Demo data")).not.toBeInTheDocument();
@@ -129,9 +129,9 @@ it("checks the current column count and reports a new choice", () => {
       columns={3}
       onColumnsChange={onColumnsChange}
       onLeaveDemo={noop}
- isWorkOpen={false}
- onToggleWork={noop}
- workButton={null}
+      isWorkOpen={false}
+      onToggleWork={noop}
+      workButton={null}
     />,
   );
   expect(screen.getByRole("radio", { name: "3" })).toBeChecked();
@@ -149,9 +149,9 @@ it.each(["New agent", "Settings"])(
         columns={3}
         onColumnsChange={noop}
         onLeaveDemo={noop}
- isWorkOpen={false}
- onToggleWork={noop}
- workButton={null}
+        isWorkOpen={false}
+        onToggleWork={noop}
+        workButton={null}
       />,
     );
     const button = screen.getByRole("button", { name: label });
@@ -187,9 +187,9 @@ it("offers to leave demo mode, only while it is on", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={onLeaveDemo}
- isWorkOpen={false}
- onToggleWork={noop}
- workButton={null}
+      isWorkOpen={false}
+      onToggleWork={noop}
+      workButton={null}
     />
   );
   const { rerender } = render(header(true));

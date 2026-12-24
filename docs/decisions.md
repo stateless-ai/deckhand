@@ -48,6 +48,16 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Cards are saved in `deckhand.db`, in the app's data folder, readable only by the user. A damaged file is kept under another name, and the deck starts empty.
 - While Deckhand is closed, the reporter writes its messages to `missed.jsonl` in the same folder, up to 2 MB. It never creates that file, so nothing is written where Deckhand has not run. Deckhand reads it when it starts and then empties it.
 
+## Git and GitHub
+
+- `git status` runs programs that a repo names in its own settings (`core.fsmonitor` and the `clean` and `process` filters). Deckhand switches those off for its own calls and keeps what the user set up for all repos. Submodules are not looked into, because they have settings of their own.
+- Unpushed means: on no remote. So a branch without commits of its own is not "never pushed", and neither is anything in a repo without a remote. After a merge, the commits of a finished branch do not count either.
+- `gh` is never stopped when it is slow. It may be renewing its sign-in, and its help warns that stopping it can lose the sign-in.
+- GitHub drops private repos from a search as soon as the search leaves out any owner (`-user:` or `-org:`, seen on 2026-12-23). So My work asks for everything and leaves out by itself.
+- The status of an issue comes from GitHub Projects and needs the `read:project` permission, which `gh auth login` does not ask for. Until it is there, issues are listed by repo.
+- `settings.json` in the data folder is only read so far: `reviewBots`, `issueBranch` and `hide`. When it is broken, My work shows nothing, because what should stay out is not known.
+- My work is not part of the demo. It would show real repos next to made-up cards.
+
 ## Notifications
 
 - Tauri's plugin documents click actions as mobile only. Choose in slice 8 between no click action and a small native macOS module.

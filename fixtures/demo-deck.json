@@ -34,10 +34,7 @@
         "number": 42,
         "title": "Rate limit the public API",
         "url": "https://example.com/harbor-api/issues/42",
-        "labels": [
-          "api",
-          "security"
-        ],
+        "labels": ["api", "security"],
         "status": "In progress",
         "statusSince": null,
         "assignee": "demo-user",
@@ -72,10 +69,7 @@
         "checks": {
           "passed": 6,
           "total": 8,
-          "failing": [
-            "lint",
-            "e2e / safari"
-          ]
+          "failing": ["lint", "e2e / safari"]
         },
         "review": "changes_requested",
         "bots": [
@@ -345,9 +339,7 @@
         "neverPushed": false,
         "remoteBranch": "origin/build-stages",
         "behind": 0,
-        "files": [
-          "docs/build.md"
-        ]
+        "files": ["docs/build.md"]
       },
       "githubAsOf": null,
       "startedAt": 1799997600000,

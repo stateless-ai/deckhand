@@ -116,3 +116,17 @@ Started 2026-12-23. State machine, reporter and processes, so Claude wrote it an
 - The first try used the reporter of slice 5, which writes nothing down. The test showed an old status and looked like a bug.
 - In slice 5 Claude said that events arriving twice are harmless. They are when they are exact copies, as in the test. With two sets of entries, each permission request counts twice, and an approved command keeps saying "Needs you" until it ends. Deckhand itself never adds two sets.
 - Breaking rules on purpose showed that no test noticed when quitting stops waiting for the last save. There is one now. Reading the code again found an error that was not shown: a damaged file that could not be replaced either.
+
+## Slice 7: branches, pull requests and My work
+
+Started 2026-12-23. Claude wrote everything that starts `git` or `gh`, the shared types, when to refresh, and the card's details.
+
+**Qwen's tasks**
+
+- Task 12, summing up checks, reviews and comments: right in every rule, with one line that did not compile. Claude fixed that line and shortened one comparison.
+- Task 13, the My work panel: no files. Qwen used its whole answer to think, for 20 minutes, and was cut off. The task was too long for it, with three files and many details. Claude wrote the panel, starting from the row Qwen had drafted.
+
+**What Claude got wrong**
+
+- A program that never stops printing kept Deckhand waiting until the time limit. A test showed it.
+- The first plan let GitHub leave out the hidden owners. That also drops private repos that have nothing to do with them, which showed when counting real results.
