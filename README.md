@@ -1,21 +1,21 @@
 # Deckhand
 
-See every Claude Code session on your Mac as a live card, and go to the one that needs you with one click.
+See every Claude Code and Codex session on your Mac as a live card, and go to the one that needs you with one click.
 
 ![Demo mode: cards change as made-up sessions work, ask and finish](docs/demo.gif)
 
 ## What it does
 
-- **Shows all sessions by themselves**, from any terminal and from the Claude desktop app: what each one does, its subagents, and whether it works, waits for you or is done
+- **Shows all sessions by themselves**, from any terminal and from the desktop apps of Claude and Codex: what each one does, its subagents, and whether it works, waits for you or is done
 - **Tells you when one needs you**, with an alert
-- **Takes you there.** One button opens the right tab in Ghostty, Terminal or iTerm, the right pane in tmux, or the session in Claude desktop. For other terminals it brings the app forward
+- **Takes you there.** One button opens the right tab in Ghostty, Terminal or iTerm, the right pane in tmux, or the session in the Claude or Codex desktop app. For other terminals it brings the app forward
 - **Runs agents in its cards**, in tmux. They go on running when Deckhand is closed, and can be opened in a terminal at any time
 - **Brings terminal sessions in**, without losing the conversation
 - **Knows your work.** Branches, pull requests and their checks on each card, and a list of your open issues and pull requests to start an agent from
 
 Not there yet:
 
-- **Codex.** Agents can be started, but sessions do not report what they do yet
+- Some things of Codex cannot be seen or were not tried. They are listed in [docs/codex-gaps.md](docs/codex-gaps.md)
 - Sessions that were open before Deckhand was installed show up after a restart of the session
 
 ## Install
@@ -59,7 +59,7 @@ macOS does not block an app that was built on the same Mac. The script installs 
         ▼
     Deckhand's window    shows it, in React
 
-When Deckhand opens, it adds its hooks to `~/.claude/settings.json`, and to `~/.codex/hooks.json` if you use Codex, after a backup. Codex then asks you once whether they may run: choose "Trust all and continue". If Deckhand is closed or has crashed, both work as if it were not installed.
+When Deckhand opens, it adds its hooks to `~/.claude/settings.json`, and to `~/.codex/hooks.json` if you use Codex, after a backup. Codex then asks you once whether they may run: choose "Trust all and continue". A session of Codex shows up with its first message. If Deckhand is closed or has crashed, both work as if it were not installed.
 
 ## Privacy
 
