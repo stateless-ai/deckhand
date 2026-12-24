@@ -10,7 +10,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use super::id::{AgentId, LETTERS};
-use crate::places::terminals::quoted;
+use crate::places::terminals::{quoted, shell_line};
 use crate::sessions::event::Tool;
 use crate::tools::{Answer, Failure, Late, run};
 
@@ -221,6 +221,15 @@ impl Tmux {
     /// started in.
     pub fn script(&self) -> &Path {
         &self.script
+    }
+
+    /// The same as a line for a shell.
+    pub fn script_line(&self, id: &AgentId) -> Result<String, String> {
+        shell_line(&self.script, &id.to_string())
+    }
+
+    pub fn program(&self) -> &Path {
+        &self.program
     }
 
     fn script_text(&self) -> Option<String> {

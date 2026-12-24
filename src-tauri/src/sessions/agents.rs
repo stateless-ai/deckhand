@@ -13,7 +13,7 @@ const SECOND: Nanos = 1_000_000_000;
 
 #[derive(Clone, Debug)]
 pub struct Agent {
-    tool: Tool,
+    pub tool: Tool,
     pub folder: String,
     started_at: Nanos,
     /// The process of its session. Others that carry its id run inside it.

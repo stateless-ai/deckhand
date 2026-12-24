@@ -21,6 +21,17 @@ When only the app can be reached, the card says which folder and branch to look 
 | Terminal          | A new window                        | Yes, by the owner                                                                           |
 | `terminalCommand` | Whatever the command does           | Yes, with a small program that only offers a terminal: size, typing in the card and closing |
 
+## Bringing a session in
+
+| Where it ran    | The old tab afterwards                            |
+| --------------- | ------------------------------------------------- |
+| Ghostty         | Shows the agent                                   |
+| Terminal        | Shows the agent                                   |
+| The user's tmux | Shows the agent, in the same pane                 |
+| VS Code, others | Is back at its own prompt. Pop out opens a window |
+
+The old tab is also left at its prompt when the session was not started by typing in `zsh`, `bash`, `sh`, `dash` or `fish`, when something else runs in it, and when its tmux pane shares what is typed with others. The card says so.
+
 ## Good to know
 
 - macOS asks once for each app whether Deckhand may control it. Until Deckhand has a signature from Apple, macOS may ask again after an update

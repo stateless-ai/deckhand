@@ -5,6 +5,7 @@ use super::card::Status;
 use super::event::{Agent, Call, Event, EventKind, Nanos, Notice, StartSource};
 use super::question::ends_on_question;
 use super::session::{Block, Hidden, Phase, Reconnecting, SeenCall, Session, Subagent};
+use crate::agents::id::AgentId;
 
 const MINUTE: Nanos = 60 * 1_000_000_000;
 pub const QUIET_AFTER: Nanos = 15 * MINUTE;
@@ -122,6 +123,21 @@ pub fn approve(mut session: Session, started: Nanos) -> Session {
             keep_working(&mut session);
         }
     }
+    session
+}
+
+/// The session after its process ended, to go on as this agent. Whatever ran or
+/// waited has stopped.
+pub fn go_on_as(mut session: Session, agent: AgentId, now: Nanos) -> Session {
+    if !session.phase.is_over() {
+        session.phase = Phase::Finished { interrupted: true };
+    }
+    clear_everything(&mut session, now);
+    // Older events are about the process that is gone.
+    session.newest = session.newest.max(now);
+    session.process = None;
+    session.agent = Some(agent);
+    session.hidden = None;
     session
 }
 

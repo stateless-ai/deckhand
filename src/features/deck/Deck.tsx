@@ -7,7 +7,8 @@ import {
   useState,
 } from "react";
 import { DetailsContext } from "../../components/HoverLink";
-import { cardOf } from "../../lib/agents";
+import { cardOf, problemFrom } from "../../lib/agents";
+import { showInOldTab } from "../../lib/bring-in";
 import type { Session } from "../../lib/session";
 import { MyWork } from "../my-work/MyWork";
 import { StartPanel } from "../start/StartPanel";
@@ -41,7 +42,7 @@ export function Deck({
   onTryDemo: () => void;
   onLeaveDemo: () => void;
 }) {
-  const [mostColumns, setMostColumns] = useState<ColumnCount>(4);
+  const [columns, setColumns] = useState<ColumnCount>(4);
   const pointer = usePointerHold();
   const [focusInside, setFocusInside] = useState(false);
   const [current, setCurrent] = useState<string | null>(null);
@@ -59,7 +60,7 @@ export function Deck({
     sessions,
     pointer.held || focusInside || openDetails > 0,
   );
-  const grid = useCardGrid(room, cards.length, mostColumns);
+  const grid = useCardGrid(room, cards.length, columns);
   useSlide(list, cards.map(({ id }) => id).join("\n"));
 
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -69,6 +70,9 @@ export function Deck({
   const [expanded, setExpanded] = useState<string | null>(null);
   /** The card of an agent that was just started. */
   const [started, setStarted] = useState<string | null>(null);
+
+  /** What the user should know about a card. */
+  const [note, setNote] = useState<{ card: string; text: string } | null>(null);
 
   const closePanel = useCallback(() => {
     setPanel(null);
@@ -119,6 +123,12 @@ export function Deck({
   function goToStarted(agent: string) {
     setPanel(null);
     setStarted(cardOf(agent));
+  }
+
+  async function goToBroughtIn(agent: string) {
+    goToStarted(agent);
+    const text = await showInOldTab(agent).catch(problemFrom);
+    if (text !== null) setNote({ card: cardOf(agent), text });
   }
 
   function findCard(id: string): HTMLElement | null {
@@ -188,8 +198,8 @@ export function Deck({
         sessions={sessions}
         isDemo={isDemo}
         onLeaveDemo={onLeaveDemo}
-        columns={mostColumns}
-        onColumnsChange={setMostColumns}
+        columns={columns}
+        onColumnsChange={setColumns}
         panel={panel}
         onToggle={(next) => setPanel((open) => (open === next ? null : next))}
         startButton={startButton}
@@ -267,6 +277,9 @@ export function Deck({
                         setExpanded(large ? session.id : null)
                       }
                       onLeaveTerminal={() => goToCard(session.id)}
+                      note={note?.card === session.id ? note.text : null}
+                      onNoteRead={() => setNote(null)}
+                      onBroughtIn={goToBroughtIn}
                       onClose={(id) => close(id, index)}
                     />
                   </div>

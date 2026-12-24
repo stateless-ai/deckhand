@@ -15,9 +15,8 @@ import {
   type Went,
 } from "../../../lib/places";
 import type { Place, Session } from "../../../lib/session";
+import { choice, Message, NoticeBox } from "./NoticeBox";
 import { placeWords } from "./place-words";
-
-const choice = "rounded-card border border-line px-2 py-0.5 text-ink";
 
 const icons: Record<Place["kind"], ReactNode> = {
   terminal: <TerminalIcon />,
@@ -139,35 +138,28 @@ export function useGoTo(
     </IconButton>
   );
 
-  const close = (
-    <button
-      type="button"
-      onClick={() => setNotice(null)}
-      className="rounded-card px-1 text-ink-soft"
-    >
-      {notice?.kind === "near" || notice?.kind === "problem" ? "OK" : "Cancel"}
-    </button>
-  );
-
   return {
     button,
     notice: notice !== null && (
-      <div
-        role={notice.kind === "problem" ? "alert" : "status"}
-        className="mt-2 flex shrink-0 flex-wrap items-center gap-2 rounded-card bg-raised p-2 text-small"
+      <NoticeBox
+        isProblem={notice.kind === "problem"}
+        close={
+          notice.kind === "near" || notice.kind === "problem" ? "OK" : "Cancel"
+        }
+        onClose={() => setNotice(null)}
       >
         {(notice.kind === "near" || notice.kind === "problem") && (
-          <p
-            className={`min-w-40 flex-1 break-words ${notice.kind === "problem" ? "text-error" : ""}`}
-          >
-            {notice.message}
-          </p>
+          <Message
+            text={notice.message}
+            isProblem={notice.kind === "problem"}
+          />
         )}
         {notice.kind === "explain" && (
           <>
             <p className="min-w-40 flex-1">
               macOS may ask whether Deckhand may control {notice.app}. Deckhand
-              only opens windows and chooses tabs, and never types in them.
+              opens windows and chooses tabs. It types in a tab only when you
+              bring its session in.
             </p>
             <button type="button" onClick={notice.goOn} className={choice}>
               Continue
@@ -200,8 +192,7 @@ export function useGoTo(
             </label>
           </>
         )}
-        {close}
-      </div>
+      </NoticeBox>
     ),
   };
 }

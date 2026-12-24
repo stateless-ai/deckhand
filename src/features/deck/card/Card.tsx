@@ -7,9 +7,11 @@ import type { Session } from "../../../lib/session";
 import { useNow } from "../../../lib/use-now";
 import { AgentBody } from "./AgentBody";
 import { Chips } from "./Chips";
+import { Message, NoticeBox } from "./NoticeBox";
 import { QuitQuestion } from "./QuitQuestion";
 import { StatusBadge } from "./StatusBadge";
 import { SubagentList } from "./SubagentList";
+import { useBringIn } from "./use-bring-in";
 import { useGoTo } from "./use-go-to";
 
 function UpdatedAge({ at }: { at: number }) {
@@ -30,11 +32,19 @@ export function Card(props: {
   onExpand?: (isExpanded: boolean) => void;
   /** The keyboard should go back from the terminal to the card. */
   onLeaveTerminal?: () => void;
+  /** Something to know about this card, until the user has read it. */
+  note?: string | null;
+  onNoteRead?: () => void;
+  /** The session on this card is now this agent. */
+  onBroughtIn?: (agent: string) => void;
   onClose: (id: string) => void;
 }) {
   const { session, onClose, isExpanded = false, onExpand } = props;
   const { onLeaveTerminal = () => {}, terminal = null } = props;
+  const { note = null, onNoteRead = () => {} } = props;
+  const { onBroughtIn = () => {} } = props;
   const goTo = useGoTo(session, terminal);
+  const bringIn = useBringIn(session, onBroughtIn);
   const [quitting, setQuitting] = useState<"no" | "asked" | "yes">("no");
   const [problem, setProblem] = useState<string | null>(null);
   const {
@@ -116,6 +126,7 @@ export function Card(props: {
               {isExpanded ? <ShrinkIcon /> : <ExpandIcon />}
             </IconButton>
           )}
+          {bringIn.button}
           {goTo.button}
           <IconButton
             label={`${closeWords}: ${title}`}
@@ -126,7 +137,13 @@ export function Card(props: {
           </IconButton>
         </span>
       </div>
+      {bringIn.notice}
       {goTo.notice}
+      {note !== null && (
+        <NoticeBox close="OK" onClose={onNoteRead}>
+          <Message text={note} />
+        </NoticeBox>
+      )}
 
       {agent !== null ? (
         <AgentBody

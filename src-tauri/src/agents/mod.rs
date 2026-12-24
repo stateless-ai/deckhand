@@ -2,9 +2,11 @@
 
 mod address;
 mod branches;
+pub mod bring_in;
 pub mod commands;
 mod conversations;
 pub mod id;
+mod options;
 mod repos;
 mod shell;
 mod skills;
@@ -83,6 +85,7 @@ pub fn start(app: &AppHandle) {
         tmux: Mutex::default(),
         wake,
     });
+    app.manage(bring_in::Tabs::default());
     let app = app.clone();
     thread::spawn(move || {
         match app.state::<Agents>().tmux(&app) {
@@ -182,8 +185,15 @@ fn surroundings_outside(client: &Client) -> Option<Surroundings> {
     (!is_inside && around.tty.is_some()).then_some(around)
 }
 
-/// Starts an agent. Its card is there before it is.
-fn launch(app: &AppHandle, tool: Tool, folder: &Path, begin: &Begin) -> Result<AgentId, String> {
+/// Starts an agent. Its card is there before it is. `session` is the one it goes
+/// on with, when that had a card until now.
+fn launch(
+    app: &AppHandle,
+    tool: Tool,
+    folder: &Path,
+    begin: &Begin,
+    session: Option<&str>,
+) -> Result<AgentId, String> {
     let folder = folder
         .canonicalize()
         .ok()
@@ -198,6 +208,9 @@ fn launch(app: &AppHandle, tool: Tool, folder: &Path, begin: &Begin) -> Result<A
         decks
             .real
             .add_agent(id.clone(), tool, name.to_owned(), now());
+        if let Some(session) = session {
+            decks.real.move_to(session, &id, now());
+        }
     })
     .map_err(|error| error.to_string())?;
     let started = tmux.start(&Start {

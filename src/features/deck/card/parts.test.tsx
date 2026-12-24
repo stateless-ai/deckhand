@@ -152,8 +152,11 @@ it("shows pull request details on hover, and closes them on Escape", async () =>
   ]) {
     expect(details).toHaveTextContent(text);
   }
-  fireEvent.keyDown(window, { key: "Escape" });
-  expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  // It listens for keys a moment after it shows.
+  await waitFor(() => {
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
 });
 
 it("stays open while the pointer is on the details", async () => {
@@ -276,7 +279,8 @@ it("shows on hover what would be lost, without a link", async () => {
 });
 
 it("says how old the details are while GitHub does not answer", async () => {
-  const asOf = Date.now() - 12 * 60_000;
+  // Not on the edge of a minute, because the shared clock may be a bit behind.
+  const asOf = Date.now() - 12.5 * 60_000;
   render(
     <Chips
       branch={null}

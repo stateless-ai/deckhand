@@ -41,7 +41,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Deckhand's tmux server uses its own config file, not the user's `~/.tmux.conf`.
 - An agent's card is named after the agent, not after its session, so `/clear` and a restart keep the card and its terminal.
 - A prompt to start with may have 12,000 bytes, because tmux takes about 16,000 for a whole command.
-- While an agent is popped out, the outside terminal sets the size and the card shows a scaled view.
+- While an agent is popped out, the outside terminal sets the size. The card keeps its normal font and shows the part that fits.
 - Going to a session and popping out come first (slice 10), Bring in follows in a pull request of its own.
 - Pop out opens a new window, not a tab.
 - The button on a card is an icon beside the x that shows where it goes, with its words in a tooltip.
@@ -73,10 +73,17 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 ## Going to a session and popping out (slice 10)
 
 - One icon beside the x shows where a session runs. Every icon says at once in words what it does.
-- Pop out opens a new window. While it is open it sets the size, and the card shows the whole screen smaller.
+- Pop out opens a new window. While it is open it sets the size, and the card shows the part that fits: the prompt and the newest text. Scrolling moves over the rest of the screen first, then through the conversation. This replaces showing the whole screen smaller, since 2026-12-24, because the font became too small to read.
 - The first Pop out asks which terminal, a right click or the down arrow offers another one.
 - Titles of sessions in Claude desktop, and whether they are archived, are read from the app's own files.
 - What was reached in each app is in `docs/terminals.md`.
+
+## Bringing a session in (slice 10b)
+
+- The old copy is asked to end with SIGTERM instead of typed keys, and never by force. The new one starts only when macOS says that the old one is gone.
+- The card stays while the session moves, and becomes the agent's card in one step. If the agent cannot start, it is back and shows the command to go on with.
+- Deckhand types into other apps in one place only, `places/tab.rs`: one fixed line, in the tab the session came from, once the shell where the command was typed is in front again.
+- Options are read from the process. Only those listed in the slice's plan are taken along, the others are named before anything ends. Its environment is never read, so variables that were set only for that command are not taken along.
 
 ## Look
 
@@ -87,7 +94,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Cards and My work use the same pills, from one shared component: same look, same hover details, same click. In My work the details are on "PR #12" or "Issue #12", not on the title. The title still opens GitHub.
 - Pull request and issue links show details on hover or keyboard focus, and open in the browser. Demo links go to example.com. Real data comes in slice 7.
 - Cards stay put while the pointer moves over the deck and for 3 seconds after it stops.
-- All cards are the same size and fill the window together, whatever is in them. The chosen number of columns is the most that is used, and starts at 4 instead of 3. The deck only scrolls when cards would get too small to read. This replaces the fixed card height, since 2026-12-24.
+- All cards are the same size and fill the window together, whatever is in them. The deck shows the chosen number of columns, and starts at 4 instead of 3. There are fewer only when there are fewer cards, or when they would get too narrow to read. The deck only scrolls when cards would get too small to read. This replaces the fixed card height, since 2026-12-24.
 
 ## Working method
 

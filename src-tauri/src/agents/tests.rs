@@ -4,9 +4,11 @@ use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use deckhand_process::{ask_to_end, surroundings, with_id};
 use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
 
 use super::ask_to_exit;
@@ -14,6 +16,7 @@ use super::commands::MAX_PROMPT;
 use super::id::AgentId;
 use super::shell::{Begin, command};
 use super::tmux::{Pane, PaneState, Start, Tmux};
+use crate::places::tab::Tab;
 use crate::sessions::event::Tool;
 
 /// Writes down its arguments, then does what its first word says.
@@ -294,4 +297,85 @@ fn the_script_only_takes_an_agents_id() {
             .expect("it runs");
         assert_eq!(answer.status.code(), Some(2), "{wrong}");
     }
+}
+
+/// A tmux that stands for the user's own, with a shell someone types in.
+struct Shell {
+    program: PathBuf,
+    name: String,
+}
+
+impl Shell {
+    fn new(program: &Path, shell: &[&str]) -> Self {
+        let name = format!("dh-user-{}", std::process::id());
+        let user = Self {
+            program: program.to_owned(),
+            name,
+        };
+        user.ask(&[&["-f", "/dev/null", "new-session", "-d"], shell].concat());
+        user
+    }
+
+    fn ask(&self, arguments: &[&str]) -> String {
+        let answer = Command::new(&self.program)
+            .args(["-L", &self.name])
+            .args(arguments)
+            .output()
+            .expect("tmux runs");
+        assert!(answer.status.success(), "{answer:?}");
+        String::from_utf8(answer.stdout).expect("text")
+    }
+}
+
+impl Drop for Shell {
+    fn drop(&mut self) {
+        let _ = Command::new(&self.program)
+            .args(["-L", &self.name, "kill-server"])
+            .status();
+    }
+}
+
+#[test]
+fn the_tab_it_came_from_shows_it_too() {
+    let place = Place::new("tab");
+    let agent = place.run(&["waits"]);
+    let user = Shell::new(place.tmux.program(), &["/bin/bash", "--norc", "-i"]);
+    let file = place.folder.join("pid");
+    let line = format!("sh -c 'echo $$ > {}; exec sleep 60'", file.display());
+    user.ask(&["send-keys", "-l", &line]);
+    user.ask(&["send-keys", "Enter"]);
+    let mut session = None;
+    wait(|| {
+        let text = fs::read_to_string(&file).unwrap_or_default();
+        session = text.trim().parse().ok().and_then(with_id);
+        session.is_some()
+    });
+    let session = session.expect("it runs");
+    let at = surroundings(session).expect("it runs");
+    let tab = Tab::find(session, &at, &place.tmux).expect("a tab");
+    assert_eq!(tab.asks(), None, "tmux needs no permission");
+
+    let problem = tab.show(&place.tmux, &agent).expect_err("it is busy");
+    assert_eq!(problem, "something else runs in it");
+    let screen = user.ask(&["capture-pane", "-p"]);
+    assert!(!screen.contains("open-agent"), "nothing is typed: {screen}");
+
+    ask_to_end(session).expect("it is asked");
+    // Someone who scrolled back, too.
+    user.ask(&["copy-mode"]);
+    tab.show(&place.tmux, &agent).expect("the shell is back");
+    let clients = || place.tmux.clients().expect("a list");
+    wait(|| clients().iter().any(|client| client.agent == agent));
+
+    // What the user typed goes on in the shell when the agent has ended.
+    place.tmux.end(&agent).expect("it ends");
+    user.ask(&[
+        "send-keys",
+        "-l",
+        &format!("echo back > {}", file.display()),
+    ]);
+    wait(|| {
+        user.ask(&["send-keys", "Enter"]);
+        fs::read_to_string(&file).is_ok_and(|text| text == "back\n")
+    });
 }

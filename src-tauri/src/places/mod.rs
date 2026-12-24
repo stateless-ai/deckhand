@@ -5,6 +5,7 @@ pub mod claude;
 pub mod commands;
 pub mod custom;
 mod script;
+pub mod tab;
 pub mod terminals;
 mod tmux;
 
@@ -93,6 +94,12 @@ pub fn host(above: &[Above], identify: impl Fn(&Path) -> Option<Known>) -> Optio
         known: Known::Other,
         bundle: bundle.to_owned(),
     })
+}
+
+fn denied(name: &str) -> String {
+    format!(
+        "macOS does not let Deckhand control {name}. Allow it in System Settings, under Privacy & Security, Automation."
+    )
 }
 
 /// The app a program is in. The outer one, because apps keep helpers inside.

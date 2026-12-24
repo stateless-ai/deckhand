@@ -28,6 +28,9 @@ pub struct Deck {
     details: HashMap<String, Details>,
     ended: HashMap<String, Ended>,
     agents: Agents,
+    /// Sessions on their way into Deckhand, as they were before their agent took
+    /// over, in case it does not start.
+    moving: HashMap<String, Option<Session>>,
     /// Where each process runs, or None when that cannot be told.
     places: Vec<(Process, Option<Place>)>,
 }
@@ -36,6 +39,7 @@ pub struct Deck {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Whereabouts {
     pub session: String,
+    pub tool: Tool,
     pub process: Option<Process>,
     pub folder: String,
     pub branch: Option<String>,
@@ -46,6 +50,10 @@ pub struct Whereabouts {
 impl Deck {
     pub fn apply(&mut self, event: &Event) {
         let id = &event.session_id;
+        // It was asked to end, and its card is still needed.
+        if event.kind == EventKind::SessionEnd && self.moving.contains_key(id) {
+            return;
+        }
         if let Some(ended) = self.ended.get(id) {
             let reopens = matches!(event.kind, EventKind::SessionStart(_) | EventKind::Prompt);
             if !reopens || event.at <= ended.at {
@@ -170,6 +178,35 @@ impl Deck {
         self.agents.add(id, tool, folder, now);
     }
 
+    /// Keeps a session's card while the session is brought into Deckhand. False
+    /// when that is happening already.
+    pub fn hold(&mut self, id: &str) -> bool {
+        if !self.sessions.contains_key(id) || self.moving.contains_key(id) {
+            return false;
+        }
+        self.moving.insert(id.to_owned(), None);
+        true
+    }
+
+    /// The session goes on as this agent, on the agent's card.
+    pub fn move_to(&mut self, id: &str, agent: &AgentId, now: Nanos) {
+        let Some(session) = self.sessions.remove(id) else {
+            return;
+        };
+        self.moving.insert(id.to_owned(), Some(session.clone()));
+        let session = machine::go_on_as(session, agent.clone(), now);
+        self.sessions.insert(id.to_owned(), session);
+    }
+
+    /// Ends what `hold` began. When it did not work, the card is back.
+    pub fn release(&mut self, id: &str, has_moved: bool) {
+        let kept = self.moving.remove(id).flatten();
+        if let Some(session) = kept.filter(|_| !has_moved) {
+            self.ended.remove(id);
+            self.sessions.insert(id.to_owned(), session);
+        }
+    }
+
     pub fn has_agents(&self) -> bool {
         !self.agents.is_empty()
     }
@@ -229,6 +266,11 @@ impl Deck {
         let id = session.map_or(card, |session| &session.id);
         Some(Whereabouts {
             session: id.to_owned(),
+            tool: match (session, of_agent) {
+                (Some(session), _) => session.tool,
+                (None, Some((_, agent))) => agent.tool,
+                (None, None) => return None,
+            },
             process: session.and_then(|session| session.process),
             folder: match (session, of_agent) {
                 (Some(session), _) => session.cwd.clone(),
@@ -253,6 +295,14 @@ impl Deck {
                 .values()
                 .filter(|session| session.agent.as_ref() == Some(id));
             of_agent.min_by_key(|session| session.started_at)?.process
+        });
+        // One that was brought in but never reported could not go on. Then the
+        // agent's own card tells how it ended.
+        let agents = &self.agents;
+        self.sessions.retain(|_, session| {
+            let agent = session.agent.as_ref().filter(|_| session.process.is_none());
+            let state = agent.map(|id| agents.get(id).map(|agent| agent.state));
+            state.is_none_or(|state| state == Some(PaneState::Running))
         });
         self.show_agents();
     }
@@ -329,6 +379,7 @@ impl Deck {
             .sessions
             .values()
             .filter(|session| !matches!(session.phase, Phase::Lost { .. }))
+            .filter(|session| !self.moving.contains_key(&session.id))
             .filter(|session| session.process.and_then(&runs) == Some(false))
             .map(|session| Event {
                 at: now,

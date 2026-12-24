@@ -1,6 +1,7 @@
 //! Asks macOS about running processes.
 
 use std::ffi::{CStr, OsString};
+use std::io;
 use std::mem::{MaybeUninit, size_of, size_of_val};
 use std::os::unix::ffi::OsStringExt;
 use std::path::PathBuf;
@@ -22,6 +23,15 @@ struct Info {
     started: u64,
     /// The number of its terminal.
     device: u32,
+    /// Its process group, and the one that its terminal listens to.
+    group: u32,
+    front: u32,
+}
+
+/// The process that has this number now.
+pub fn with_id(pid: u32) -> Option<Process> {
+    let started = info(pid)?.started;
+    Some(Process { pid, started })
 }
 
 /// The nearest process above this one that is not a shell.
@@ -45,11 +55,110 @@ pub fn agent() -> Option<Process> {
 pub fn is_running(process: Process) -> Option<bool> {
     match info(process.pid) {
         Some(found) => Some(found.started == process.started),
-        None => match std::io::Error::last_os_error().raw_os_error() {
+        None => match io::Error::last_os_error().raw_os_error() {
             Some(libc::ESRCH) => Some(false),
             _ => None,
         },
     }
+}
+
+/// Asks this very process to end, as `kill` does. It may take its time, or
+/// refuse. Does nothing when it is gone already.
+pub fn ask_to_end(process: Process) -> io::Result<()> {
+    match is_running(process) {
+        Some(true) => {}
+        Some(false) => return Ok(()),
+        None => return Err(io::Error::other("macOS does not say whether it runs")),
+    }
+    let id = libc::pid_t::try_from(process.pid).map_err(io::Error::other)?;
+    // SAFETY: a plain system call. The id is that of one process, above zero.
+    if unsafe { libc::kill(id, libc::SIGTERM) } == 0 {
+        return Ok(());
+    }
+    match io::Error::last_os_error() {
+        error if error.raw_os_error() == Some(libc::ESRCH) => Ok(()),
+        error => Err(error),
+    }
+}
+
+/// The shell where someone typed the command that is this process. None when
+/// anything else started it, such as a script.
+pub fn typed_in(process: Process) -> Option<Process> {
+    let command = info(process.pid).filter(|found| found.started == process.started)?;
+    let shell = info(command.parent)?;
+    let is_shell = SHELLS.contains(&shell.name.as_str());
+    // Only a shell with someone at it gives each command a group of its own.
+    let has_user = shell.group != command.group && shell.device == command.device;
+    (is_shell && has_user && has_terminal(&shell)).then_some(Process {
+        pid: command.parent,
+        started: shell.started,
+    })
+}
+
+/// Whether what is typed in its terminal goes to this very process.
+pub fn is_in_front(process: Process) -> bool {
+    info(process.pid).is_some_and(|found| {
+        found.started == process.started && has_terminal(&found) && found.front == found.group
+    })
+}
+
+fn has_terminal(info: &Info) -> bool {
+    // What macOS says for "none".
+    info.device != 0 && info.device != u32::MAX
+}
+
+/// What this very process was started with, after the name of the program. None
+/// when that cannot be told.
+pub fn arguments_of(process: Process) -> Option<Vec<OsString>> {
+    if info(process.pid)?.started != process.started {
+        return None;
+    }
+    let all = arguments(process.pid)?;
+    let runs_script = path(process.pid)
+        .and_then(|path| Some(path.file_name()?.to_owned()))
+        .is_some_and(|name| name == "node" || name == "bun");
+    // Then the first argument is the script. A script that gave itself another
+    // name has written over its arguments.
+    let skipped = if runs_script { 2 } else { 1 };
+    if all.len() < skipped || (runs_script && all.iter().any(Vec::is_empty)) {
+        return None;
+    }
+    let rest = all.into_iter().skip(skipped);
+    Some(rest.map(OsString::from_vec).collect())
+}
+
+/// The folder this very process is in.
+pub fn folder_of(process: Process) -> Option<PathBuf> {
+    if info(process.pid)?.started != process.started {
+        return None;
+    }
+    let id = libc::c_int::try_from(process.pid).ok()?;
+    let size = libc::c_int::try_from(size_of::<libc::proc_vnodepathinfo>()).ok()?;
+    let mut info = MaybeUninit::<libc::proc_vnodepathinfo>::zeroed();
+    // SAFETY: the buffer is as large as `size` says, and all zeroes is valid,
+    // because it holds only numbers.
+    let info = unsafe {
+        let written = libc::proc_pidinfo(
+            id,
+            libc::PROC_PIDVNODEPATHINFO,
+            0,
+            info.as_mut_ptr().cast(),
+            size,
+        );
+        if written != size {
+            return None;
+        }
+        info.assume_init()
+    };
+    let path: Vec<u8> = info
+        .pvi_cdir
+        .vip_path
+        .as_flattened()
+        .iter()
+        .map(|letter| letter.cast_unsigned())
+        .take_while(|letter| *letter != 0)
+        .collect();
+    (!path.is_empty()).then(|| OsString::from_vec(path).into())
 }
 
 /// Whether an approved command of Claude Code is running: a child of the agent
@@ -66,7 +175,7 @@ pub fn command_started(agent: Process, since: u64) -> Option<u64> {
         .into_iter()
         .filter_map(|pid| Some((pid, info(pid)?.started)))
         .filter(|(pid, started)| {
-            *started >= since && arguments(*pid).is_some_and(|text| is_command_shell(&text))
+            *started >= since && arguments(*pid).is_some_and(|all| is_command_shell(&all))
         })
         .map(|(_, started)| started)
         .min()
@@ -146,11 +255,7 @@ fn path(pid: u32) -> Option<PathBuf> {
 }
 
 fn tty(pid: u32) -> Option<String> {
-    let device = info(pid)?.device;
-    // What macOS says for "none".
-    if device == 0 || device == u32::MAX {
-        return None;
-    }
+    let device = info(pid).filter(has_terminal)?.device;
     let mut name = [0 as libc::c_char; 128];
     let size = libc::c_int::try_from(name.len()).ok()?;
     // SAFETY: the buffer is as large as `size` says, and devname_r ends what it
@@ -176,9 +281,10 @@ unsafe extern "C" {
     ) -> *mut libc::c_char;
 }
 
-fn is_command_shell(arguments: &[u8]) -> bool {
+fn is_command_shell(arguments: &[Vec<u8>]) -> bool {
     let mark = b"/shell-snapshots/";
-    arguments.windows(mark.len()).any(|part| part == mark)
+    let mut parts = arguments.iter().flat_map(|one| one.windows(mark.len()));
+    parts.any(|part| part == mark)
 }
 
 fn children(parent: u32) -> Vec<u32> {
@@ -201,9 +307,9 @@ fn children(parent: u32) -> Vec<u32> {
         .collect()
 }
 
-/// The start of a process's command line. Its environment, which can hold
+/// A process's command line, with its name first. Its environment, which can hold
 /// secrets, comes after the arguments and is cut off.
-fn arguments(pid: u32) -> Option<Vec<u8>> {
+fn arguments(pid: u32) -> Option<Vec<Vec<u8>>> {
     let mut name = [
         libc::CTL_KERN,
         libc::KERN_PROCARGS2,
@@ -246,14 +352,14 @@ fn arguments(pid: u32) -> Option<Vec<u8>> {
 
 /// The layout is: the number of arguments, the program's path, zeroes, then
 /// the arguments and the environment, each ended by a zero.
-fn only_arguments(found: &[u8]) -> Option<Vec<u8>> {
+fn only_arguments(found: &[u8]) -> Option<Vec<Vec<u8>>> {
     let (count, rest) = found.split_first_chunk::<4>()?;
     let count = usize::try_from(i32::from_ne_bytes(*count)).ok()?;
     let path_end = rest.iter().position(|byte| *byte == 0)?;
     let rest = rest.get(path_end..)?;
     let first = rest.iter().position(|byte| *byte != 0)?;
     let parts = rest.get(first..)?.split(|byte| *byte == 0).take(count);
-    Some(parts.collect::<Vec<_>>().join(&b' '))
+    Some(parts.map(<[u8]>::to_vec).collect())
 }
 
 fn info(pid: u32) -> Option<Info> {
@@ -284,6 +390,8 @@ fn info(pid: u32) -> Option<Info> {
     Some(Info {
         parent: info.pbi_ppid,
         device: info.e_tdev,
+        group: info.pbi_pgid,
+        front: info.e_tpgid,
         name: String::from_utf8(name).ok()?,
         started: info
             .pbi_start_tvsec
@@ -383,6 +491,52 @@ mod tests {
         assert_eq!(surroundings(process), None);
     }
 
+    fn started(child: &std::process::Child) -> Process {
+        with_id(child.id()).expect("it runs")
+    }
+
+    #[test]
+    fn asks_a_process_to_end() {
+        let mut child = run("sleep 5; true");
+        let process = started(&child);
+        let reused = Process {
+            started: 1,
+            ..process
+        };
+        ask_to_end(reused).expect("that one is gone already");
+        assert_eq!(is_running(process), Some(true));
+        ask_to_end(process).expect("it is asked");
+        assert!(!child.wait().expect("it ends").success());
+        assert_eq!(is_running(process), Some(false));
+        ask_to_end(process).expect("nothing to do");
+        // Belongs to another user.
+        assert!(ask_to_end(Process { pid: 1, started: 1 }).is_err());
+    }
+
+    #[test]
+    fn knows_how_a_process_was_started() {
+        let folder = std::env::temp_dir().canonicalize().expect("it exists");
+        let mut child = std::process::Command::new("/bin/sleep")
+            .arg("5")
+            .current_dir(&folder)
+            .spawn()
+            .expect("it runs");
+        let process = started(&child);
+        assert_eq!(arguments_of(process), Some(vec!["5".into()]));
+        assert_eq!(folder_of(process), Some(folder));
+        let reused = Process {
+            started: 1,
+            ..process
+        };
+        assert_eq!(arguments_of(reused), None);
+        assert_eq!(folder_of(reused), None);
+        // This test started it, not someone at a shell.
+        assert_eq!(typed_in(process), None);
+        assert!(!is_in_front(reused));
+        child.kill().expect("it still runs");
+        child.wait().expect("it ends");
+    }
+
     #[test]
     fn knows_the_parent_of_a_process_of_root() {
         // launchd started something that belongs to root on every Mac.
@@ -392,7 +546,10 @@ mod tests {
     #[test]
     fn the_environment_is_not_read() {
         let found = b"\x02\0\0\0/bin/sh\0\0\0sh\0-c\0KEY=/shell-snapshots/\0";
-        assert_eq!(only_arguments(found).as_deref(), Some(&b"sh -c"[..]));
+        assert_eq!(
+            only_arguments(found),
+            Some(vec![b"sh".to_vec(), b"-c".to_vec()])
+        );
         assert_eq!(only_arguments(b""), None);
         assert_eq!(only_arguments(b"\x02\0\0\0"), None);
     }

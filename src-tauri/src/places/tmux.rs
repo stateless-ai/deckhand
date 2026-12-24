@@ -1,5 +1,5 @@
 //! The user's own tmux. It is only asked where a session is, and told to show
-//! that pane. Nothing in it is started, ended or typed into.
+//! that pane. The one line that is ever typed there is in `tab.rs`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -73,6 +73,23 @@ impl Server {
         // A pane that fills the window keeps doing so.
         self.ask(&["select-pane", "-Z", "-t", &pane.id])?;
         Ok(Ok(client.pid))
+    }
+
+    /// Types a line into the pane with this terminal device, and Enter.
+    pub fn type_line(&self, tty: &str, line: &str) -> Result<(), String> {
+        let panes = self.ask(&["list-panes", "-a", "-F", PANES])?;
+        let mut panes = panes.lines().filter_map(|line| read_pane(line, tty));
+        let pane = panes.next().ok_or("its tmux pane was not found")?.id;
+        // Then other panes would get the line as well.
+        let state = self.ask(&["display-message", "-p", "-t", &pane, "#{pane_synchronized}"])?;
+        if state.trim() == "1" {
+            return Err("its pane shares what is typed with others".to_owned());
+        }
+        // Someone who scrolled back is not at the prompt.
+        self.ask(&["copy-mode", "-q", "-t", &pane])?;
+        self.ask(&["send-keys", "-l", "-t", &pane, "--", line])?;
+        self.ask(&["send-keys", "-t", &pane, "Enter"])?;
+        Ok(())
     }
 
     /// For the user to type. Names the server unless it is the usual one.

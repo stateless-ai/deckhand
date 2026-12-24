@@ -6,10 +6,18 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { bringIn, loadBringIn, showInOldTab } from "../../lib/bring-in";
 import type { Session } from "../../lib/session";
 import { demoSessions } from "../../test-data/sessions";
 import { Deck } from "./Deck";
 import { REST_MS } from "./use-pointer-hold";
+
+vi.mock("../../lib/bring-in", () => ({
+  loadBringIn: vi.fn(),
+  bringIn: vi.fn(),
+  showInOldTab: vi.fn(),
+}));
+vi.mock("../terminal/Terminal", () => ({ Terminal: () => null }));
 
 afterEach(cleanup);
 
@@ -117,4 +125,25 @@ it("closing a card reports it and moves focus to the next one", () => {
   fireEvent.click(button);
   expect(onClose).toHaveBeenCalledExactlyOnceWith("demo-3");
   expect(second).toHaveFocus();
+});
+
+it("shows a session's tab again once it is an agent, or says why not", async () => {
+  // The test's window cannot scroll.
+  Element.prototype.scrollIntoView = noop;
+  vi.mocked(loadBringIn).mockResolvedValue({ leftOut: [], asks: null });
+  vi.mocked(bringIn).mockResolvedValue("a1");
+  vi.mocked(showInOldTab).mockResolvedValue("Its old tab is busy");
+  const claude = all.find(({ tool }) => tool === "claude");
+  if (!claude) throw new Error("The demo has a session of Claude Code");
+  const place = { kind: "terminal" as const, app: "Ghostty" };
+  const session = { ...claude, place };
+  const { rerender } = render(deck([session]));
+  fireEvent.click(screen.getByRole("button", { name: /^Bring into/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Move" }));
+  const agent = { id: "a1", hasEnded: false, outside: null };
+  rerender(deck([{ ...session, id: "agent-a1", agent, place: null }]));
+  expect(await screen.findByText("Its old tab is busy")).toBeInTheDocument();
+  expect(vi.mocked(showInOldTab).mock.calls).toEqual([["a1"]]);
+  fireEvent.click(screen.getByRole("button", { name: "OK" }));
+  expect(screen.queryByText("Its old tab is busy")).toBeNull();
 });

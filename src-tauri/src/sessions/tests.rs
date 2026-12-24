@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::card::{Card, Outside, Status};
+use super::card::{Card, Details, Outside, Status};
 use super::deck::Deck;
 use super::event::*;
 
@@ -1141,6 +1141,114 @@ mod in_deckhand {
         assert_eq!(found.session, "s1");
         assert!(found.process.is_some());
         assert_eq!(deck.whereabouts("s2"), None);
+    }
+
+    /// A session in a terminal, on its way into Deckhand.
+    fn held() -> Deck {
+        let mut deck = after([event(1, EventKind::Prompt)]);
+        let details = Details {
+            title: Some("Fix it".into()),
+            ..Details::default()
+        };
+        deck.set_details("s1", details);
+        assert!(deck.hold("s1"));
+        deck
+    }
+
+    #[test]
+    fn bringing_one_in_swaps_its_card_at_once() {
+        let mut deck = held();
+        assert!(!deck.hold("s1"), "once is enough");
+        assert!(!deck.hold("s2"), "nobody knows it");
+        // The old copy says goodbye and is gone. Its card is still needed.
+        deck.apply(&event(2, EventKind::SessionEnd));
+        deck.notice_gone(3 * SECOND, |_| Some(false));
+        assert_eq!((only(&deck).id.as_str(), only(&deck).agent), ("s1", None));
+
+        deck.add_agent(id(), Tool::Claude, "/Users/me/project".into(), 4 * SECOND);
+        deck.move_to("s1", &id(), 4 * SECOND);
+        let card = only(&deck);
+        assert!(card.agent.is_some());
+        assert_eq!(card.title, "Fix it");
+        assert_eq!(card.status, Status::Finished, "its work has stopped");
+        deck.release("s1", true);
+        assert_eq!(only(&deck), card);
+        // A late event of the old copy.
+        deck.apply(&event(3, stop("Done.")));
+        deck.apply(&event(3, EventKind::SessionEnd));
+        assert_eq!(only(&deck), card);
+
+        deck.apply(&started(event(5, begin(StartSource::Resume))));
+        deck.apply(&started(event(6, EventKind::Prompt)));
+        let now = only(&deck);
+        assert_eq!((now.id, now.status), (card.id, Status::Working));
+        assert!(deck.hold("s1"), "nothing is left of the first time");
+    }
+
+    #[test]
+    fn one_that_waited_or_was_done_goes_on_like_that() {
+        let brought_in = |kind: EventKind| {
+            let mut deck = after([event(1, EventKind::Prompt), event(2, kind)]);
+            assert!(deck.hold("s1"));
+            deck.add_agent(id(), Tool::Claude, "/Users/me/project".into(), 4 * SECOND);
+            deck.move_to("s1", &id(), 4 * SECOND);
+            deck.release("s1", true);
+            deck.apply(&started(event(5, begin(StartSource::Resume))));
+            deck
+        };
+        let card = only(&brought_in(stop("All done.")));
+        assert_eq!(card.status, Status::Finished);
+        assert_eq!(card.message.as_deref(), Some("All done."));
+        let card = only(&brought_in(ask("Bash", "c1")));
+        assert_eq!(card.status, Status::Finished);
+        assert_eq!(card.needs_you_since, None);
+    }
+
+    #[test]
+    fn one_that_cannot_go_on_says_so() {
+        for panes in [pane(PaneState::Failed { code: Some(1) }), Vec::new()] {
+            let mut deck = held();
+            deck.add_agent(id(), Tool::Claude, "/Users/me/project".into(), 4 * SECOND);
+            deck.move_to("s1", &id(), 4 * SECOND);
+            deck.release("s1", true);
+            // Not listed yet, and then it is.
+            deck.update_agents(Vec::new(), &BTreeMap::new());
+            assert!(only(&deck).agent.is_some());
+            deck.update_agents(pane(PaneState::Running), &BTreeMap::new());
+            let has_failed = !panes.is_empty();
+            deck.update_agents(panes, &BTreeMap::new());
+            let statuses: Vec<_> = deck.cards().iter().map(|card| card.status).collect();
+            assert_eq!(statuses, vec![Status::Error; usize::from(has_failed)]);
+        }
+    }
+
+    #[test]
+    fn a_session_that_could_not_be_brought_in_keeps_its_card() {
+        // It did not end.
+        let mut deck = held();
+        deck.release("s1", false);
+        assert_eq!(only(&deck).status, Status::Working);
+        deck.apply(&event(2, EventKind::SessionEnd));
+        assert!(deck.cards().is_empty(), "it can end as always");
+
+        // It ended, and the agent did not start.
+        let mut deck = held();
+        deck.apply(&event(2, EventKind::SessionEnd));
+        deck.add_agent(id(), Tool::Claude, "/Users/me/project".into(), 3 * SECOND);
+        deck.move_to("s1", &id(), 3 * SECOND);
+        deck.agent_quit(&id(), 3 * SECOND);
+        assert!(deck.cards().is_empty());
+        deck.release("s1", false);
+        deck.notice_gone(4 * SECOND, |_| Some(false));
+        let card = only(&deck);
+        assert_eq!((card.id.as_str(), card.status), ("s1", Status::Lost));
+        // The user went on in the old tab.
+        let again = Event {
+            process: Some(NESTED),
+            ..event(5, EventKind::Prompt)
+        };
+        deck.apply(&again);
+        assert_eq!(only(&deck).status, Status::Working);
     }
 
     #[test]
