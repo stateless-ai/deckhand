@@ -130,3 +130,6 @@ Started 2026-12-23. Claude wrote everything that starts `git` or `gh`, the share
 
 - A program that never stops printing kept Deckhand waiting until the time limit. A test showed it.
 - The first plan let GitHub leave out the hidden owners. That also drops private repos that have nothing to do with them, which showed when counting real results.
+- Claude asked the owner to unlock a Mac that was not locked. Its monitor was off.
+
+**Still open:** in the real window, the My work panel closes by itself a few seconds after it opens. The reason is not known yet.
