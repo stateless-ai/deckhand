@@ -44,12 +44,6 @@ fn uninstall(is_agreed: bool) -> Result<(), String> {
         .filter(|home| !home.is_empty())
         .map(PathBuf::from)
         .ok_or("There is no home folder, so nothing was removed.")?;
-    let data = data_folder(&home);
-    if UnixStream::connect(data.join("deckhand.sock")).is_ok() {
-        return Err("Deckhand is open. Quit it first, then run this again.".into());
-    }
-    refuse_with_agents(&running_agents(&data)?)?;
-
     let folder = |name: &str| {
         let folder = env::var_os(name).filter(|folder| !folder.is_empty());
         folder.map(PathBuf::from)
@@ -61,13 +55,30 @@ fn uninstall(is_agreed: bool) -> Result<(), String> {
     let app = env::current_exe()
         .ok()
         .and_then(|program| installed_app(&program, &home));
-    let plan = Plan::new(&home, others, app);
+    let asks = || if is_agreed { Ok(true) } else { agrees() };
+    take_out(&home, others, app, running_agents, asks)
+}
+
+fn take_out(
+    home: &Path,
+    others: [(Tool, Option<PathBuf>); 2],
+    app: Option<PathBuf>,
+    running_agents: impl FnOnce(&Path) -> Result<Vec<Pane>, String>,
+    agrees: impl FnOnce() -> io::Result<bool>,
+) -> Result<(), String> {
+    let data = data_folder(home);
+    if UnixStream::connect(data.join("deckhand.sock")).is_ok() {
+        return Err("Deckhand is open. Quit it first, then run this again.".into());
+    }
+    refuse_with_agents(&running_agents(&data)?)?;
+
+    let plan = Plan::new(home, others, app);
     if plan.is_empty() {
         println!("There is nothing to remove.");
         return Ok(());
     }
     println!("This removes:\n{}", plan.text());
-    if !is_agreed && !agrees().map_err(|error| error.to_string())? {
+    if !agrees().map_err(|error| error.to_string())? {
         println!("Nothing was removed.");
         return Ok(());
     }
@@ -120,9 +131,19 @@ impl Plan {
     }
 
     fn carry_out(&self) -> Result<(), String> {
+        let mut done: Vec<String> = Vec::new();
         for (tool, folder) in &self.connected {
-            connect::take_out(*tool, folder)
-                .map_err(|problem| format!("Nothing of Deckhand was removed: {problem}."))?;
+            connect::take_out(*tool, folder).map_err(|problem| {
+                if done.is_empty() {
+                    format!("Nothing of Deckhand was removed: {problem}.")
+                } else {
+                    format!(
+                        "Deckhand was only taken out of {}: {problem}. Correct that, then run this again.",
+                        done.join(" and ")
+                    )
+                }
+            })?;
+            done.push(short(&folder.join(connect::settings_file(*tool))));
         }
         // The app last, so that this can be run again after a problem.
         for path in self.own.iter().chain(&self.app) {
@@ -240,6 +261,16 @@ mod tests {
         [(Tool::Claude, other), (Tool::Codex, None)]
     }
 
+    fn agent() -> Pane {
+        Pane {
+            id: AgentId::random(),
+            tool: Tool::Claude,
+            folder: "/code/harbor".into(),
+            created: 1,
+            state: PaneState::Running,
+        }
+    }
+
     /// A home folder of its own for each test.
     fn home(name: &str) -> PathBuf {
         let home = env::temp_dir().join(format!("du-{}-{name}", std::process::id()));
@@ -308,6 +339,70 @@ mod tests {
     }
 
     #[test]
+    fn it_says_what_is_gone_already_when_the_second_settings_are_broken() {
+        let home = home("half");
+        put(&home.join(".claude/settings.json"), ENTRY);
+        put(&home.join(".codex/hooks.json"), "{ oops");
+        let data = data_folder(&home).join("deckhand.db");
+        put(&data, "x");
+        let error = Plan::new(&home, claude_in(None), None)
+            .carry_out()
+            .expect_err("it must stop");
+        assert!(
+            error.starts_with("Deckhand was only taken out of"),
+            "{error}"
+        );
+        assert!(error.contains(".claude/settings.json"), "{error}");
+        assert!(error.contains("not valid JSON"), "{error}");
+        assert!(data.exists());
+        fs::remove_dir_all(home).expect("removed");
+    }
+
+    /// Takes Deckhand out of this home folder. `answer` is None when nobody may
+    /// be asked.
+    fn remove_from(home: &Path, agents: Vec<Pane>, answer: Option<bool>) -> Result<(), String> {
+        let asks = || Ok(answer.expect("nobody is asked"));
+        take_out(home, claude_in(None), None, |_| Ok(agents), asks)
+    }
+
+    #[test]
+    fn nothing_goes_before_the_user_agrees() {
+        let home = home("asks");
+        let settings = home.join(".claude/settings.json");
+        put(&settings, ENTRY);
+        let data = data_folder(&home).join("deckhand.db");
+        put(&data, "x");
+        let is_there = || {
+            let text = fs::read_to_string(&settings).expect("settings");
+            data.exists() && text.contains("deckhand")
+        };
+        assert_eq!(remove_from(&home, Vec::new(), Some(false)), Ok(()));
+        assert!(is_there(), "the user said no");
+        assert!(remove_from(&home, vec![agent()], None).is_err());
+        assert!(is_there(), "an agent runs");
+
+        assert_eq!(remove_from(&home, Vec::new(), Some(true)), Ok(()));
+        assert!(!is_there());
+        // Now there is nothing to ask about.
+        assert_eq!(remove_from(&home, Vec::new(), None), Ok(()));
+        fs::remove_dir_all(home).expect("removed");
+    }
+
+    #[test]
+    fn it_refuses_while_deckhand_is_open() {
+        // The path of a socket has to be short.
+        let home = PathBuf::from(format!("/tmp/du-{}", std::process::id()));
+        let data = data_folder(&home);
+        fs::create_dir_all(&data).expect("a folder");
+        let socket = std::os::unix::net::UnixListener::bind(data.join("deckhand.sock"));
+        let error = remove_from(&home, Vec::new(), None).expect_err("it must refuse");
+        assert!(error.starts_with("Deckhand is open"), "{error}");
+        assert!(data.exists());
+        drop(socket.expect("a socket"));
+        fs::remove_dir_all(home).expect("removed");
+    }
+
+    #[test]
     fn a_linked_folder_loses_only_the_link() {
         let home = home("link");
         let real = home.join("elsewhere/file");
@@ -345,14 +440,7 @@ mod tests {
     #[test]
     fn running_agents_stop_it() {
         assert_eq!(refuse_with_agents(&[]), Ok(()));
-        let agent = Pane {
-            id: AgentId::random(),
-            tool: Tool::Claude,
-            folder: "/code/harbor".into(),
-            created: 1,
-            state: PaneState::Running,
-        };
-        let error = refuse_with_agents(&[agent]).expect_err("it must refuse");
+        let error = refuse_with_agents(&[agent()]).expect_err("it must refuse");
         assert!(error.contains("/code/harbor"), "{error}");
     }
 }
