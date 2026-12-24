@@ -1,6 +1,6 @@
 # Slice 10b: bring a session into Deckhand
 
-Status: approved 2026-12-24
+Status: done 2026-12-24
 
 A Claude Code session that runs in a terminal can move into Deckhand. The same conversation goes on in the card, and the old tab shows it too.
 
@@ -29,7 +29,7 @@ In VS Code and terminals that Deckhand cannot type into, step 3 is left out. The
 - **Ending the old copy:** Deckhand asks exactly that process to end (SIGTERM), after checking its number and start time. Nothing is typed. Tried with Claude Code 2.1.358: gone in 0.4 seconds, also in the middle of a command, with the tab back at its prompt, the command stopped too, and the conversation saved
 - **Going on:** `claude --resume <id>`, in the folder the old copy was started in. Tried: same id, and it remembers what was said before
 - **The old tab:** one fixed line is typed into it, the script that Pop out uses with the agent's id. Only when the tab's own shell is back in front, which macOS tells. In Ghostty and Terminal by script, in the user's tmux with `send-keys`
-- **Options:** `--model`, `--permission-mode`, `--dangerously-skip-permissions`, `--add-dir`, `--settings` and `--mcp-config` are taken along. Any other is left out and named in the question. A prompt from the command line is never sent again. What the user's aliases add applies as always
+- **Options:** `--model`, `--permission-mode`, `--dangerously-skip-permissions`, `--add-dir`, `--settings`, `--mcp-config` and `--remote-control` are taken along. Any other is left out and named in the question. A prompt from the command line is never sent again. What the user's aliases add applies as always
 
 ## Rules that are easy to get wrong
 
@@ -89,4 +89,4 @@ Good to know:
 - Variables that were set only for that command, as in `NAME=x claude`, are not taken along. Deckhand never reads a process's environment
 - Conversations are looked for in the folder of Claude Code that Deckhand is connected to
 
-Not tried yet, because macOS asks the owner first: the old tab in Ghostty from the finished app, and in Terminal. The script for Ghostty was tried on its own.
+The owner tried it on 2026-12-24 with the finished app, and it worked. After that `--remote-control` was added to the options that are taken along, because the owner uses it.

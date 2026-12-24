@@ -50,6 +50,18 @@ pub fn sort(arguments: &[String]) -> Options {
                     rest = tail;
                 }
             }
+            "--remote-control" => {
+                options.kept.push(arg.clone());
+                rest = tail;
+                // Its name, when it has one.
+                if !arg.contains('=')
+                    && let Some((value, tail_after)) = tail.split_first()
+                    && !value.starts_with('-')
+                {
+                    options.kept.push(value.clone());
+                    rest = tail_after;
+                }
+            }
             "--add-dir" | "--mcp-config" => {
                 options.kept.push(arg.clone());
                 if !arg.contains('=') {
@@ -92,8 +104,20 @@ mod tests {
             ("--model=opus fix", &["--model=opus"], &[], false),
             (
                 "--remote-control desk --model opus",
-                &["--model", "opus"],
-                &["--remote-control"],
+                &["--remote-control", "desk", "--model", "opus"],
+                &[],
+                false,
+            ),
+            (
+                "--remote-control --model=opus fix",
+                &["--remote-control", "--model=opus"],
+                &[],
+                false,
+            ),
+            (
+                "--remote-control=desk fix",
+                &["--remote-control=desk"],
+                &[],
                 false,
             ),
             (
