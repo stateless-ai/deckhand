@@ -1,0 +1,43 @@
+# Every command of the app. One that is not in this list cannot be called.
+
+[[permission]]
+identifier = "deck"
+description = "Everything the deck window can do"
+commands.allow = [
+  "get_deck",
+  "start_demo",
+  "leave_demo",
+  "close_session",
+  "get_my_work",
+  "get_pull_request",
+  "open_details",
+  "get_start_options",
+  "choose_folder",
+  "add_repo_folder",
+  "clone_repo",
+  "start_agent",
+  "get_start_form",
+  "start_on_item",
+  "start_in_claude",
+  "start_item_in_claude",
+  "quit_agent",
+  "get_bring_in",
+  "bring_in",
+  "show_in_old_tab",
+  "go_to_session",
+  "get_terminals",
+  "pop_out",
+  "open_terminal",
+  "write_terminal",
+  "resize_terminal",
+  "close_terminal",
+]
+
+[[permission]]
+identifier = "details"
+description = "Reads the conversation of the window that asks"
+commands.allow = [
+  "watch_details",
+  "get_older_details",
+  "get_step",
+]

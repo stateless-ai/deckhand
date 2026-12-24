@@ -3,6 +3,7 @@ mod alerts;
 mod clock;
 pub mod connect;
 pub mod demo;
+mod details;
 mod git;
 pub mod github;
 pub mod ingest;
@@ -16,12 +17,16 @@ mod tools;
 
 use tauri::Manager;
 
+/// The label of the window with the cards, from tauri.conf.json.
+const DECK: &str = "main";
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(live::LiveDeck::default())
         .manage(terminal::Terminals::default())
+        .manage(details::Details::default())
         .invoke_handler(tauri::generate_handler![
             live::get_deck,
             live::start_demo,
@@ -29,6 +34,10 @@ pub fn run() {
             live::close_session,
             live::facts::get_my_work,
             live::facts::get_pull_request,
+            details::open_details,
+            details::watch_details,
+            details::get_older_details,
+            details::get_step,
             agents::commands::get_start_options,
             agents::commands::choose_folder,
             agents::commands::add_repo_folder,
@@ -53,7 +62,7 @@ pub fn run() {
         .setup(|app| {
             // The name lives in tauri.conf.json only, so take the title from there.
             let window = app
-                .get_webview_window("main")
+                .get_webview_window(DECK)
                 .ok_or("tauri.conf.json defines no main window")?;
             window.set_title(&app.package_info().name)?;
             live::start_alerts(app.handle());
@@ -69,11 +78,23 @@ pub fn run() {
             Ok(())
         })
         .on_page_load(|webview, page| {
-            if page.event() == tauri::webview::PageLoadEvent::Started {
+            // The deck is the only page with terminals.
+            let is_new = page.event() == tauri::webview::PageLoadEvent::Started;
+            if is_new && webview.label() == DECK {
                 webview.state::<terminal::Terminals>().close_all();
             }
         })
         .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Destroyed = event {
+                window.state::<details::Details>().forget(window.label());
+                // The other windows belong to the deck.
+                if window.label() == DECK {
+                    window.app_handle().exit(0);
+                }
+            }
+            if window.label() != DECK {
+                return;
+            }
             if let tauri::WindowEvent::Focused(is_focused) = event {
                 window.state::<live::LiveDeck>().set_in_front(*is_focused);
                 // Missing while the app is still starting.
@@ -90,4 +111,20 @@ pub fn run() {
                 live::finish(app);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn every_command_can_be_called_from_one_kind_of_window() {
+        let source = include_str!("lib.rs");
+        let (_, rest) = source.split_once("generate_handler![").expect("commands");
+        let (commands, _) = rest.split_once(']').expect("their end");
+        let rights = include_str!("../permissions/commands.toml");
+        for command in commands.split(',') {
+            let name = command.trim().rsplit("::").next().expect("a name");
+            let count = rights.matches(&format!("\"{name}\"")).count();
+            assert_eq!(count, 1, "{name} in permissions/commands.toml");
+        }
+    }
 }

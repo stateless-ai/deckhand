@@ -85,6 +85,13 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Deckhand types into other apps in one place only, `places/tab.rs`: one fixed line, in the tab the session came from, once the shell where the command was typed is in front again.
 - Options are read from the process. Only those listed in the slice's plan are taken along, the others are named before anything ends. Its environment is never read, so variables that were set only for that command are not taken along.
 
+## Session details (slice 11)
+
+- A click on a card's title or Enter opens the conversation in a window of its own. It only reads. No extra icon on the card.
+- Prompts and replies in full, each step as one line that opens with a click.
+- Windows have only the rights they need: the details window may read its own conversation and open links, nothing else.
+- Closing the deck closes these windows and quits.
+
 ## Look
 
 - Compact design in warm charcoal, or warm off-white in light mode. Plain card backgrounds and edges; the status pill shows the status. Tool names keep their own colors. Titles 15 px, body 14 px, nothing below 12 px.
