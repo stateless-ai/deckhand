@@ -10,7 +10,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 
 - `idle_prompt` does not turn a finished card into `needs_you` by default. A setting turns it on.
 - A turn that ends with background tasks still running stays `working`, labelled "Waiting on background work", unless it ended on a question.
-- No hook was found for "permission approved". Also watch for the agent starting a new child process. Test this in slice 4.
+- No hook reports "permission approved". Checked again in slice 4 with 34 of the 35 documented events: after approving a 12 second command, the next event came when it ended. So Deckhand also looks for the process an approved command starts. Answers to questions do have an event.
 - `needs_you` clears only when the blocked tool moves on, not when a parallel tool finishes.
 - `AskUserQuestion`, `ExitPlanMode`, `elicitation_url_dialog` and `quota_auto_resume_stale` count as `needs_you`.
 - Events carry Claude's `prompt_id` or Codex's `turn_id`, so a late tool event cannot reopen a finished turn.
@@ -29,6 +29,9 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 ## Hooks and config
 
 - Claude Code ignores `async` on `Interrupt`, and Codex always runs `SessionEnd` synchronously.
+- Sessions show up by themselves. Deckhand adds its hooks when it starts, after a backup, without a button or a preview. This replaces "show exactly what will be added before writing".
+- Only the finished app changes the real settings. Debug builds and copies with `DECKHAND_SOCKET` set leave them alone.
+- Entries taken out through Deckhand stay out. Entries deleted by hand come back at the next start.
 - Settings files with comments or broken JSON: stop and change nothing.
 - Codex's `config.toml` is edited only to remove its own notifications, after showing the change and making a backup.
 - Respect `CODEX_HOME`.

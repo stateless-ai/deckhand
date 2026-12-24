@@ -1,0 +1,341 @@
+//! Deckhand's entries in Claude Code's settings. Works on the settings only,
+//! and never on the file.
+
+use std::path::Path;
+
+use serde_json::{Map, Value, json};
+
+use super::problem::Problem;
+
+/// The events Deckhand listens to, and whether Claude Code may carry on while
+/// the reporter runs. It ignores that wish for `Interrupt`, and at the end of a
+/// session nothing would wait for the reporter.
+///
+/// `WorktreeCreate` must never be here: a hook on it replaces what Claude Code
+/// does itself.
+pub const EVENTS: &[(&str, bool)] = &[
+    ("SessionStart", true),
+    ("UserPromptSubmit", true),
+    ("PreToolUse", true),
+    ("PostToolUse", true),
+    ("PostToolUseFailure", true),
+    ("PermissionRequest", true),
+    ("PermissionDenied", true),
+    ("Notification", true),
+    ("Stop", true),
+    ("StopFailure", true),
+    ("Interrupt", false),
+    ("SubagentStart", true),
+    ("SubagentStop", true),
+    ("SessionEnd", false),
+];
+
+/// In seconds. The reporter stops itself long before. More than 1.5 would give
+/// every hook at the end of a session more time, and so make quitting slower.
+const TIMEOUT: u32 = 1;
+
+/// What follows the path in every entry, whatever the version.
+const REPORTER_CALL: &str = "/deckhand-report' --tool claude";
+
+/// The settings with Deckhand's entries, or None when they are already there.
+pub fn added(settings: &Value, reporter: &Path) -> Result<Option<Value>, Problem> {
+    let command = command(reporter)?;
+    check_form(settings)?;
+    if is_current(settings, &command) {
+        return Ok(None);
+    }
+    // Takes out what an older version added, so nothing runs twice.
+    let mut settings = removed(settings)?.unwrap_or_else(|| settings.clone());
+    let fields = settings.as_object_mut().ok_or(Problem::OddSettings)?;
+    let hooks = fields
+        .entry("hooks")
+        .or_insert_with(|| Value::Object(Map::new()))
+        .as_object_mut()
+        .ok_or(Problem::OddSettings)?;
+    for (event, in_background) in EVENTS {
+        hooks
+            .entry(*event)
+            .or_insert_with(|| Value::Array(Vec::new()))
+            .as_array_mut()
+            .ok_or(Problem::OddSettings)?
+            .push(json!({ "hooks": [handler(&command, *in_background)] }));
+    }
+    Ok(Some(settings))
+}
+
+/// The settings without Deckhand's entries, or None when there are none.
+/// Lists that only held those entries go too.
+pub fn removed(settings: &Value) -> Result<Option<Value>, Problem> {
+    check_form(settings)?;
+    if !handlers(settings).any(|(_, handler)| is_ours(handler)) {
+        return Ok(None);
+    }
+    let mut settings = settings.clone();
+    let fields = settings.as_object_mut().ok_or(Problem::OddSettings)?;
+    if let Some(hooks) = fields.get_mut("hooks").and_then(Value::as_object_mut) {
+        // `Map::remove` would change the order of the other keys.
+        hooks.retain(|_, groups| {
+            let Some(groups) = groups.as_array_mut() else {
+                return true;
+            };
+            let before = groups.len();
+            groups.retain_mut(|group| {
+                let Some(handlers) = group.get_mut("hooks").and_then(Value::as_array_mut) else {
+                    return true;
+                };
+                let before = handlers.len();
+                handlers.retain(|handler| !is_ours(handler));
+                handlers.len() == before || !handlers.is_empty()
+            });
+            groups.len() == before || !groups.is_empty()
+        });
+        if hooks.is_empty() {
+            fields.retain(|key, _| key != "hooks");
+        }
+    }
+    Ok(Some(settings))
+}
+
+/// Whether the user switched all hooks off.
+pub fn are_off(settings: &Value) -> bool {
+    settings.get("disableAllHooks") == Some(&Value::Bool(true))
+}
+
+/// Claude Code hands this text to `sh`. The path is the only part that varies.
+/// A direct call without a shell would show an error in every session once the
+/// reporter is gone.
+fn command(reporter: &Path) -> Result<String, Problem> {
+    let path = reporter.to_str().ok_or(Problem::OddPath)?;
+    let quoted = path.replace('\'', r"'\''");
+    Ok(format!("'{quoted}' --tool claude 2>/dev/null || true"))
+}
+
+fn handler(command: &str, in_background: bool) -> Value {
+    let mut handler = json!({ "type": "command", "command": command, "timeout": TIMEOUT });
+    if in_background {
+        handler["async"] = Value::Bool(true);
+    }
+    handler
+}
+
+fn is_ours(handler: &Value) -> bool {
+    let command = handler.get("command").and_then(Value::as_str);
+    command.is_some_and(|text| text.starts_with('\'') && text.contains(REPORTER_CALL))
+}
+
+/// Every handler with its event.
+fn handlers(settings: &Value) -> impl Iterator<Item = (&str, &Value)> {
+    let events = settings.get("hooks").and_then(Value::as_object);
+    events.into_iter().flatten().flat_map(|(event, groups)| {
+        let groups = groups.as_array().into_iter().flatten();
+        let handlers = groups.filter_map(|group| group.get("hooks")?.as_array());
+        handlers
+            .flatten()
+            .map(move |handler| (event.as_str(), handler))
+    })
+}
+
+/// Exactly one right entry for each event, and none anywhere else.
+fn is_current(settings: &Value, command: &str) -> bool {
+    let ours: Vec<_> = handlers(settings)
+        .filter(|(_, handler)| is_ours(handler))
+        .collect();
+    ours.len() == EVENTS.len()
+        && EVENTS.iter().all(|(event, in_background)| {
+            ours.contains(&(event, &handler(command, *in_background)))
+        })
+}
+
+/// Nothing is changed in settings that are built differently than documented.
+fn check_form(settings: &Value) -> Result<(), Problem> {
+    let fields = settings.as_object().ok_or(Problem::OddSettings)?;
+    let Some(hooks) = fields.get("hooks") else {
+        return Ok(());
+    };
+    let hooks = hooks.as_object().ok_or(Problem::OddSettings)?;
+    if hooks.values().all(Value::is_array) {
+        Ok(())
+    } else {
+        Err(Problem::OddSettings)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::process::Command;
+
+    const REPORTER: &str = "/Users/demo/Library/Application Support/x/deckhand-report";
+
+    fn add(settings: &Value) -> Value {
+        added(settings, Path::new(REPORTER))
+            .expect("usual settings")
+            .expect("a change")
+    }
+
+    fn remove(settings: &Value) -> Value {
+        removed(settings)
+            .expect("usual settings")
+            .expect("a change")
+    }
+
+    /// Unlike comparing values, this also notices a changed order of keys.
+    fn text(settings: &Value) -> String {
+        settings.to_string()
+    }
+
+    fn with_own_hooks() -> Value {
+        json!({
+            "zebra": 1,
+            "model": "opus",
+            "hooks": {
+                "Stop": [{ "hooks": [{ "type": "command", "command": "say done" }] }],
+                "PreCompact": [{ "hooks": [{ "type": "command", "command": "date" }] }],
+                "PreToolUse": [
+                    { "matcher": "Bash", "hooks": [
+                        { "type": "command", "command": "check.sh" },
+                        { "type": "http", "url": "http://localhost:1" },
+                    ] },
+                ],
+            },
+            "apple": { "b": 1, "a": [1.5, null] },
+        })
+    }
+
+    #[test]
+    fn every_event_gets_one_entry() {
+        let settings = add(&json!({}));
+        let hooks = settings["hooks"].as_object().expect("hooks");
+        assert_eq!(hooks.len(), EVENTS.len());
+        for (event, in_background) in EVENTS {
+            let expected = if *in_background {
+                json!(true)
+            } else {
+                Value::Null
+            };
+            let entry = &settings["hooks"][event][0]["hooks"][0];
+            assert_eq!(entry["async"], expected, "{event}");
+            assert_eq!(settings["hooks"][event].as_array().map(Vec::len), Some(1));
+        }
+        assert!(!hooks.contains_key("WorktreeCreate"));
+    }
+
+    #[test]
+    fn adding_and_removing_gives_the_same_settings() {
+        for settings in [json!({}), json!({ "b": 1, "a": 2 }), with_own_hooks()] {
+            assert_eq!(text(&remove(&add(&settings))), text(&settings));
+        }
+    }
+
+    #[test]
+    fn the_users_own_settings_stay() {
+        let settings = add(&with_own_hooks());
+        let keys: Vec<_> = settings.as_object().expect("fields").keys().collect();
+        assert_eq!(keys, ["zebra", "model", "hooks", "apple"]);
+        let own = with_own_hooks();
+        for event in ["Stop", "PreCompact", "PreToolUse"] {
+            assert_eq!(settings["hooks"][event][0], own["hooks"][event][0]);
+        }
+    }
+
+    #[test]
+    fn adding_twice_changes_nothing() {
+        let once = add(&with_own_hooks());
+        assert!(matches!(added(&once, Path::new(REPORTER)), Ok(None)));
+        // Hooks the user adds behind them do not count as a change.
+        let mut more = once;
+        let stop = more["hooks"]["Stop"].as_array_mut().expect("a list");
+        stop.push(json!({ "hooks": [{ "type": "command", "command": "later" }] }));
+        assert!(matches!(added(&more, Path::new(REPORTER)), Ok(None)));
+    }
+
+    #[test]
+    fn removing_keeps_hooks_added_since() {
+        let mut settings = add(&json!({ "model": "opus" }));
+        let own = json!({ "type": "command", "command": "mine" });
+        // One beside the entry, one in a group of its own.
+        settings["hooks"]["Stop"][0]["hooks"]
+            .as_array_mut()
+            .expect("a list")
+            .push(own.clone());
+        settings["hooks"]["PreCompact"] = json!([{ "hooks": [own] }]);
+        let expected = json!({
+            "model": "opus",
+            "hooks": { "Stop": [{ "hooks": [own] }], "PreCompact": [{ "hooks": [own] }] },
+        });
+        assert_eq!(text(&remove(&settings)), text(&expected));
+        assert!(matches!(removed(&expected), Ok(None)));
+    }
+
+    #[test]
+    fn entries_of_an_older_version_are_replaced() {
+        let old = "'/old place/deckhand-report' --tool claude --more";
+        let settings = json!({ "hooks": {
+            "Stop": [{ "hooks": [{ "type": "command", "command": old }] }],
+            "SomethingOld": [{ "hooks": [{ "type": "command", "command": old }] }],
+        } });
+        assert_eq!(add(&settings), add(&json!({})));
+        // One entry is missing.
+        let mut settings = add(&json!({}));
+        let hooks = settings["hooks"].as_object_mut().expect("hooks");
+        hooks.retain(|event, _| event != "Interrupt");
+        assert_eq!(add(&settings), add(&json!({})));
+    }
+
+    #[test]
+    fn unusual_settings_are_refused() {
+        for settings in [
+            json!([]),
+            json!(null),
+            json!("text"),
+            json!({ "hooks": null }),
+            json!({ "hooks": [] }),
+            json!({ "hooks": { "Stop": {} } }),
+        ] {
+            let result = added(&settings, Path::new(REPORTER));
+            assert!(matches!(result, Err(Problem::OddSettings)), "{settings}");
+            assert!(removed(&settings).is_err(), "{settings}");
+        }
+        // Odd entries inside the lists are the user's, and stay.
+        let odd = json!({ "hooks": { "Stop": [1, {}, { "hooks": "x" }, { "hooks": [] }] } });
+        assert_eq!(text(&remove(&add(&odd))), text(&odd));
+    }
+
+    #[test]
+    fn only_a_real_true_switches_hooks_off() {
+        assert!(are_off(&json!({ "disableAllHooks": true })));
+        for settings in [json!({}), json!({ "disableAllHooks": false }), json!([])] {
+            assert!(!are_off(&settings));
+        }
+    }
+
+    /// Runs the entry the way Claude Code does.
+    #[test]
+    fn the_shell_finds_the_reporter_whatever_the_home_folder_is_called() {
+        for name in ["plain", "with space", "it's", "$HOME `id` \"x\"; é\\n"] {
+            let folder = std::env::temp_dir()
+                .join(format!("dc-{}", std::process::id()))
+                .join(name);
+            std::fs::create_dir_all(&folder).expect("a folder");
+            let reporter = folder.join("deckhand-report");
+            // Stands in for the reporter, and shows how it was called.
+            std::os::unix::fs::symlink("/bin/echo", &reporter).expect("a link");
+            let run = || {
+                let command = command(&reporter).expect("a readable path");
+                Command::new("/bin/sh")
+                    .args(["-c", &command])
+                    .output()
+                    .expect("a shell")
+            };
+            assert_eq!(run().stdout, b"--tool claude\n", "{name}");
+            // Gone, with the app: silent, and a success.
+            std::fs::remove_file(&reporter).expect("it was there");
+            let output = run();
+            assert!(output.status.success(), "{name}");
+            assert!(
+                output.stdout.is_empty() && output.stderr.is_empty(),
+                "{name}"
+            );
+        }
+    }
+}

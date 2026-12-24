@@ -234,6 +234,15 @@ mod tests {
         assert_eq!(after_prompt(message(2, "SessionEnd")), None);
     }
 
+    /// Claude Code calls the reporter for these, so each must mean something.
+    #[test]
+    fn every_event_asked_for_is_understood() {
+        for (event, _) in crate::connect::entries::EVENTS {
+            let kind = kind_of(&calling(event, "Bash"));
+            assert_ne!(kind, EventKind::Other, "{event}");
+        }
+    }
+
     #[test]
     fn a_resumed_session_and_subagents() {
         let mut deck = Deck::default();
