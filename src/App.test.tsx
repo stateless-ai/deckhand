@@ -18,12 +18,16 @@ const empty: DeckState = {
   sessions: [],
   problems: [],
   terminal: null,
+  columns: 4,
+  needsSetup: false,
 };
 const demo: DeckState = {
   isDemo: true,
   sessions: demoSessions(Date.now()),
   problems: [],
   terminal: null,
+  columns: 4,
+  needsSetup: false,
 };
 
 /** Stands in for the Rust side. Returns the commands it was sent. */
@@ -112,4 +116,45 @@ it("goes to the card of a clicked alert", async () => {
     "aria-expanded",
     "false",
   );
+});
+
+it("shows the first steps in place of the cards, but not over the demo", async () => {
+  const commands = fakeCore({ ...empty, needsSetup: true });
+  render(<App />);
+  await screen.findByRole("heading", { name: `Welcome to ${APP_NAME}` });
+  expect(screen.queryByRole("button", { name: "My work" })).toBeNull();
+  await act(() => emit("deck-changed", { ...demo, needsSetup: true }));
+  expect(screen.getAllByRole("article")).toHaveLength(9);
+  await act(() => emit("deck-changed", { ...empty, needsSetup: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Skip setup" }));
+  expect(commands).toHaveBeenCalledWith("finish_setup", expect.anything());
+  await act(() => emit("deck-changed", empty));
+  expect(screen.getByText("No sessions yet")).toBeInTheDocument();
+});
+
+it("saves the columns, and says when that fails", async () => {
+  const columns = vi.fn();
+  mockIPC(
+    (command, args) => {
+      if (command === "get_deck") return empty;
+      if (command !== "change_setting") return null;
+      columns(args);
+      return Promise.reject("The disk is full");
+    },
+    { shouldMockEvents: true },
+  );
+  render(<App />);
+  fireEvent.click(await screen.findByRole("radio", { name: "2" }));
+  expect(screen.getByRole("radio", { name: "2" })).toBeChecked();
+  expect(await screen.findByRole("alert")).toHaveTextContent("disk is full");
+  expect(columns).toHaveBeenCalledWith({ key: "columns", value: 2 });
+  expect(screen.getByRole("radio", { name: "4" })).toBeChecked();
+});
+
+it("hands over a look from before the settings, once", async () => {
+  localStorage.setItem("theme", "dark");
+  const commands = fakeCore(empty);
+  render(<App />);
+  await vi.waitFor(() => expect(localStorage.getItem("theme")).toBeNull());
+  expect(commands).toHaveBeenCalledWith("adopt_theme", { theme: "dark" });
 });

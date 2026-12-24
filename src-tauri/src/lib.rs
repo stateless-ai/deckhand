@@ -110,9 +110,9 @@ pub fn run() {
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {
                 window.state::<details::Details>().forget(window.label());
-                if window.label() == settings::commands::LABEL {
-                    window.state::<settings::commands::Watch>().stop();
-                }
+                window
+                    .state::<settings::commands::Watch>()
+                    .stop(window.label());
                 // The other windows belong to the deck.
                 if window.label() == DECK {
                     window.app_handle().exit(0);

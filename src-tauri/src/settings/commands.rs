@@ -1,7 +1,8 @@
 //! The Settings window, and the first steps in the window with the cards.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
@@ -9,7 +10,7 @@ use deckhand_protocol::socket_path;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use super::{Look, Settings};
 use crate::DECK;
@@ -43,13 +44,28 @@ const KEYS: [&str; 12] = [
     "reminderMinutes",
 ];
 
-/// Counts how often the page was loaded or closed. Only the last one gets news.
+/// Which run follows the settings for each window. An older one ends by itself,
+/// such as that of a page that was loaded again.
 #[derive(Default)]
-pub struct Watch(AtomicU32);
+pub struct Watch(Mutex<(u32, HashMap<String, u32>)>);
 
 impl Watch {
-    pub fn stop(&self) {
-        self.0.fetch_add(1, Ordering::Relaxed);
+    fn start(&self, window: &str) -> u32 {
+        let mut runs = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        runs.0 += 1;
+        let run = runs.0;
+        runs.1.insert(window.to_owned(), run);
+        run
+    }
+
+    pub fn stop(&self, window: &str) {
+        let mut runs = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        runs.1.remove(window);
+    }
+
+    fn is_on(&self, window: &str, run: u32) -> bool {
+        let runs = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        runs.1.get(window) == Some(&run)
     }
 }
 
@@ -106,12 +122,17 @@ pub fn show(app: &AppHandle) -> tauri::Result<()> {
 
 /// Sends the settings to `output`, and again whenever they change.
 #[tauri::command]
-pub fn watch_settings(app: AppHandle, output: Channel<Shown>) -> Result<(), String> {
+pub fn watch_settings(
+    app: AppHandle,
+    window: WebviewWindow,
+    output: Channel<Shown>,
+) -> Result<(), String> {
     let folder = folder()?;
-    let run = app.state::<Watch>().0.fetch_add(1, Ordering::Relaxed) + 1;
+    let window = window.label().to_owned();
+    let run = app.state::<Watch>().start(&window);
     thread::spawn(move || {
         let mut last = None;
-        while app.state::<Watch>().0.load(Ordering::Relaxed) == run {
+        while app.state::<Watch>().is_on(&window, run) {
             let read = super::read(&folder);
             if last.as_ref() != Some(&read) {
                 // Also makes the rest of the app use them.
@@ -209,7 +230,11 @@ pub fn open_settings_file() -> Result<(), String> {
 #[tauri::command(async)]
 pub fn show_setup(app: AppHandle) -> Result<(), String> {
     let failed = |error: tauri::Error| error.to_string();
-    change(&app, |decks| decks.needs_setup = true).map_err(failed)?;
+    change(&app, |decks| {
+        decks.demo = None;
+        decks.needs_setup = true;
+    })
+    .map_err(failed)?;
     let window = app.get_webview_window(DECK).ok_or("The deck is closed")?;
     window
         .unminimize()
@@ -221,12 +246,13 @@ pub fn show_setup(app: AppHandle) -> Result<(), String> {
 pub fn finish_setup(app: AppHandle) -> Result<(), String> {
     // The deck appears even if this cannot be remembered.
     change(&app, |decks| decks.needs_setup = false).map_err(|error| error.to_string())?;
+    app.state::<Watch>().stop(DECK);
     mac::ask();
     super::save(&folder()?, "setupDone", &true.into())?;
     use_saved(&app).map(|_| ())
 }
 
 #[tauri::command]
-pub fn ask_for_alerts(_deck: State<'_, LiveDeck>) {
+pub fn ask_for_alerts() {
     mac::ask();
 }

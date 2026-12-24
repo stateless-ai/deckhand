@@ -1,0 +1,84 @@
+import { useEffect, useRef, useState } from "react";
+import type { InstalledTool } from "../../lib/settings";
+
+const labels: Record<InstalledTool["id"], { name: string; for: string }> = {
+  claude: { name: "Claude Code", for: "The agent on your cards" },
+  tmux: { name: "tmux", for: "Keeps agents running when Deckhand is closed" },
+  git: {
+    name: "git",
+    for: "Shows branches and work that is not saved yet",
+  },
+  gh: { name: "GitHub CLI", for: "Shows pull requests, issues and My work" },
+  codex: { name: "Codex", for: "Another agent, if you use it" },
+};
+
+type CopyState = "Copy" | "Copied" | "Not copied";
+
+export function ToolRow({ tool }: { tool: InstalledTool }) {
+  const { name, for: purpose } = labels[tool.id];
+  const [copy, setCopy] = useState<CopyState>("Copy");
+  const timer = useRef<number | undefined>(undefined);
+  const command = tool.command;
+  // Codex is a matter of taste, so nothing is wrong without it.
+  const isFine = tool.isFound && tool.note === null;
+  const isOptional = !tool.isFound && tool.id === "codex";
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const copyCommand = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopy("Copied");
+    } catch (error) {
+      console.error(error);
+      setCopy("Not copied");
+    }
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setCopy("Copy"), 2000);
+  };
+
+  return (
+    <li className="flex flex-col gap-1 border-line border-b py-2 last:border-b-0">
+      <div className="flex items-baseline gap-2">
+        <span
+          aria-hidden="true"
+          className={
+            isFine
+              ? "text-finished"
+              : isOptional
+                ? "text-ink-soft"
+                : "text-needs-you"
+          }
+        >
+          {isFine ? "✓" : isOptional ? "–" : "!"}
+        </span>
+        <span className="sr-only">
+          {tool.isFound ? "Installed" : "Missing"}
+        </span>
+        <span className="font-semibold text-body">{name}</span>
+        <span className="text-ink-soft text-small">{purpose}</span>
+      </div>
+      {tool.about !== null && (
+        <p className="break-all text-ink-soft text-small">{tool.about}</p>
+      )}
+      {tool.note !== null && <p className="text-small">{tool.note}</p>}
+      {command !== null && (
+        <div className="flex items-baseline gap-2">
+          <code className="min-w-0 break-all rounded-card bg-raised px-2 py-1 font-mono text-small">
+            {command}
+          </code>
+          <button
+            type="button"
+            aria-label={`Copy the command for ${name}`}
+            className="shrink-0 rounded-card border border-line px-2 py-1 text-small text-ink"
+            onClick={() => {
+              void copyCommand(command);
+            }}
+          >
+            {copy}
+          </button>
+        </div>
+      )}
+    </li>
+  );
+}

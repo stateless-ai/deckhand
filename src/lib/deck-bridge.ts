@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { z } from "zod";
 import { sessionSchema } from "./session";
+import { columnsSchema } from "./settings";
 
 export const deckSchema = z.object({
   isDemo: z.boolean(),
@@ -10,6 +11,9 @@ export const deckSchema = z.object({
   problems: z.array(z.string()),
   /** Where agents open outside Deckhand. Null until the user chose. */
   terminal: z.string().nullable(),
+  columns: columnsSchema,
+  /** The first steps are shown instead of the cards. */
+  needsSetup: z.boolean(),
 });
 export type DeckState = z.infer<typeof deckSchema>;
 

@@ -46,7 +46,7 @@ const MINUTE: Nanos = 60 * 1_000_000_000;
 pub struct Decks {
     pub real: Deck,
     /// Shown instead of the real one while demo mode is on.
-    demo: Option<Deck>,
+    pub demo: Option<Deck>,
     /// Counts demos, so one that was left stops playing.
     demo_run: u64,
     /// What the user should know, in whole sentences.

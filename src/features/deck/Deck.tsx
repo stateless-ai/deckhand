@@ -11,12 +11,13 @@ import { cardOf, problemFrom } from "../../lib/agents";
 import { showInOldTab } from "../../lib/bring-in";
 import { openConversation } from "../../lib/details";
 import type { Session } from "../../lib/session";
+import type { ColumnCount } from "../../lib/settings";
 import { MyWork } from "../my-work/MyWork";
 import { StartPanel } from "../start/StartPanel";
 import { Card } from "./card/Card";
 import { gridStyle, useCardGrid } from "./card-grid";
 import { EmptyState } from "./EmptyState";
-import { type ColumnCount, Header, type Panel } from "./Header";
+import { Header, type Panel } from "./Header";
 import { isArrowKey, nextIndex } from "./navigation";
 import { useDeckOrder } from "./use-deck-order";
 import { usePointerHold } from "./use-pointer-hold";
@@ -26,6 +27,9 @@ export function Deck({
   sessions,
   isDemo,
   terminal = null,
+  columns,
+  onColumnsChange,
+  onSettings,
   wanted = null,
   onShown,
   onClose,
@@ -36,6 +40,9 @@ export function Deck({
   isDemo: boolean;
   /** Where agents open outside Deckhand. */
   terminal?: string | null;
+  columns: ColumnCount;
+  onColumnsChange: (columns: ColumnCount) => void;
+  onSettings: () => void;
   /** The session whose card to go to, as soon as it is there. */
   wanted?: string | null;
   onShown?: () => void;
@@ -43,7 +50,6 @@ export function Deck({
   onTryDemo: () => void;
   onLeaveDemo: () => void;
 }) {
-  const [columns, setColumns] = useState<ColumnCount>(4);
   const pointer = usePointerHold();
   const [focusInside, setFocusInside] = useState(false);
   const [current, setCurrent] = useState<string | null>(null);
@@ -216,9 +222,10 @@ export function Deck({
         isDemo={isDemo}
         onLeaveDemo={onLeaveDemo}
         columns={columns}
-        onColumnsChange={setColumns}
+        onColumnsChange={onColumnsChange}
         panel={panel}
         onToggle={(next) => setPanel((open) => (open === next ? null : next))}
+        onSettings={onSettings}
         startButton={startButton}
         workButton={workButton}
       />

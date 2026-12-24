@@ -137,7 +137,12 @@ export async function askForAlerts(): Promise<void> {
   await invoke("ask_for_alerts");
 }
 
-/** Takes over a look that was chosen before the settings held it. */
-export async function adoptTheme(theme: Theme): Promise<void> {
-  await invoke("adopt_theme", { theme });
+/** The page kept the look by itself before the settings held it. */
+export async function takeOverTheme(): Promise<void> {
+  const KEY = "theme";
+  const old = localStorage.getItem(KEY);
+  if (old === null) return;
+  const theme = themeSchema.safeParse(old);
+  if (theme.success) await invoke("adopt_theme", { theme: theme.data });
+  localStorage.removeItem(KEY);
 }
