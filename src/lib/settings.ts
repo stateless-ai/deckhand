@@ -101,19 +101,6 @@ export async function loadTools(): Promise<InstalledTool[]> {
   return z.array(toolSchema).parse(await invoke("get_tools"));
 }
 
-const triedSchema = z.object({
-  /** The app macOS is about to ask about. Null when a window opened. */
-  asks: z.string().nullable(),
-});
-
-/** Opens a window of this terminal that says it works. */
-export async function tryTerminal(
-  terminal: NonNullable<Settings["terminal"]>,
-  mayAsk: boolean,
-): Promise<z.infer<typeof triedSchema>> {
-  return triedSchema.parse(await invoke("try_terminal", { terminal, mayAsk }));
-}
-
 export async function openSettings(): Promise<void> {
   await invoke("open_settings");
 }

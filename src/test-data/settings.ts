@@ -56,8 +56,6 @@ export function fakeSettings(over: Partial<Settings> = {}) {
           { id: "ghostty", name: "Ghostty" },
           { id: "terminal", name: "Terminal" },
         ];
-      case "try_terminal":
-        return { asks: null };
       case "get_tools":
         return [
           {

@@ -21,9 +21,6 @@ const CONFIG_FILE: &str = "tmux.conf";
 /// Shows an agent in any terminal. Written at every start, too.
 const SCRIPT_FILE: &str = "open-agent.sh";
 
-/// In place of an agent, to try a terminal. Shorter than any id.
-pub const HELLO: &str = "hello";
-
 /// Written by Deckhand at every start, so changes to it are lost.
 const CONFIG: &str = include_str!("tmux.conf");
 
@@ -250,13 +247,8 @@ impl Tmux {
              case \"$1\" in\n\
              \x20 '' | *[!{letters}]*) echo 'Usage: open-agent.sh <agent>' >&2; exit 2 ;;\n\
              esac\n\
-             if [ \"$1\" = {HELLO} ]; then\n\
-             \x20 printf '\\n  This is only a test, and it works. Agents open in a window like this.\\n'\n\
-             \x20 printf '  Press Return to close it.\\n'; read -r _\n\
-             else\n\
-             \x20 unset TMUX TMUX_PANE\n\
-             \x20 {tmux} attach-session -t \"=dh-$1\" || exit\n\
-             fi\n\
+             unset TMUX TMUX_PANE\n\
+             {tmux} attach-session -t \"=dh-$1\" || exit\n\
              # Ghostty keeps a window whose program has ended.\n\
              if [ \"$2\" = close ]; then exec osascript -e {close} \"$(tty)\"; fi\n"
         ))

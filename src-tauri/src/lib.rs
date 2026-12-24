@@ -69,7 +69,6 @@ pub fn run() {
             settings::commands::show_setup,
             settings::commands::finish_setup,
             settings::commands::ask_for_alerts,
-            places::commands::try_terminal,
             places::commands::go_to_session,
             places::commands::get_terminals,
             places::commands::pop_out,

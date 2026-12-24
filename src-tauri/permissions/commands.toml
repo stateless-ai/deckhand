@@ -44,7 +44,6 @@ commands.allow = [
   "remove_repo_folder",
   "get_tools",
   "get_terminals",
-  "try_terminal",
   "watch_settings",
   "change_setting",
 ]

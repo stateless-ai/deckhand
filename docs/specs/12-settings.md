@@ -112,7 +112,7 @@ Different from the plan:
 
 - The terminal is a dropdown: Ghostty, Terminal, iTerm and "Custom command", which shows the field for it. The owner asked for this after the first try. One that is not installed is shown as such
 - iTerm is supported like Ghostty and Terminal: open a window, go to a tab, and show an agent in the tab it was brought in from. Tried with iTerm2 3.7.10
-- "Try it" is called "Open a test window", because it only does that
+- "Try it" is gone, in Settings and in the setup. It only opened a window with a message, and the owner found that unfinished. The button on a card is the real use
 - When cards are there already, the last page of the setup offers to show them, and does not end by itself
 - An old Claude Code, which would complain about Deckhand at each start, is named in the list with the command that updates it
 

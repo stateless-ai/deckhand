@@ -1,8 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { problemFrom } from "../../lib/agents";
 import { loadTerminals, type OutsideTerminal } from "../../lib/places";
-import { type Settings, tryTerminal } from "../../lib/settings";
-import { button } from "./look";
+import type { Settings } from "../../lib/settings";
 import { TextSetting } from "./TextSetting";
 import { useSaving } from "./use-saving";
 import type { Change } from "./use-settings";
@@ -18,12 +17,7 @@ const options: readonly {
   { value: "custom", label: "Custom command" },
 ];
 
-type Trial =
-  | { kind: "running" | "opened" }
-  | { kind: "asks"; app: string }
-  | { kind: "problem"; text: string };
-
-/** Where agents open outside Deckhand, with a way to try it. */
+/** Where agents open outside Deckhand. */
 export function TerminalChoice({
   settings,
   change,
@@ -37,7 +31,6 @@ export function TerminalChoice({
   /** Chosen in the list, but there is no command yet. */
   const [wantsCustom, setWantsCustom] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [trial, setTrial] = useState<Trial | null>(null);
   const { save, said } = useSaving();
 
   useEffect(() => {
@@ -58,10 +51,8 @@ export function TerminalChoice({
   }, []);
 
   const shown = wantsCustom ? "custom" : terminal;
-  const canTry = !wantsCustom && terminal !== null;
 
   function choose(next: NonNullable<Settings["terminal"]>) {
-    setTrial(null);
     const isIncomplete = next === "custom" && terminalCommand === null;
     setWantsCustom(isIncomplete);
     if (!isIncomplete) void save(() => change("terminal", next));
@@ -73,19 +64,6 @@ export function TerminalChoice({
     if (!wantsCustom || command === null) return;
     await change("terminal", "custom");
     setWantsCustom(false);
-  }
-
-  async function attempt(mayAsk: boolean) {
-    if (terminal === null || !canTry || trial?.kind === "running") return;
-    setTrial({ kind: "running" });
-    try {
-      const { asks } = await tryTerminal(terminal, mayAsk);
-      setTrial(
-        asks === null ? { kind: "opened" } : { kind: "asks", app: asks },
-      );
-    } catch (error) {
-      setTrial({ kind: "problem", text: problemFrom(error) });
-    }
   }
 
   return (
@@ -139,39 +117,6 @@ export function TerminalChoice({
           onSave={saveCommand}
         />
       )}
-
-      <div className="flex flex-wrap items-baseline gap-2">
-        <button
-          type="button"
-          aria-disabled={!canTry || trial?.kind === "running"}
-          onClick={() => attempt(false)}
-          className={button}
-        >
-          Open a test window
-        </button>
-        <div role="status" className="min-w-40 flex-1 text-ink-soft text-small">
-          {wantsCustom && "Type the command first"}
-          {trial?.kind === "running" && "Opening…"}
-          {trial?.kind === "opened" &&
-            "It should be open now. Press Return in it to close it"}
-          {trial?.kind === "problem" && (
-            <span className="text-error">{trial.text}</span>
-          )}
-          {trial?.kind === "asks" && (
-            <span className="flex flex-wrap items-baseline gap-2">
-              macOS may ask whether Deckhand may control {trial.app}. Deckhand
-              needs that to open windows there.
-              <button
-                type="button"
-                onClick={() => attempt(true)}
-                className={button}
-              >
-                Continue
-              </button>
-            </span>
-          )}
-        </div>
-      </div>
     </div>
   );
 }

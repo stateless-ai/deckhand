@@ -143,23 +143,6 @@ it("adds and removes folders", async () => {
   expect(core.of("remove_repo_folder")).toEqual([{ folder: "~/old" }]);
 });
 
-it("explains macOS's question before a terminal is tried", async () => {
-  const core = await open({ terminal: "ghostty" });
-  mockIPC((command, args) => {
-    const answer = core.answer(command, args);
-    if (command !== "try_terminal") return answer;
-    const { mayAsk } = args as { mayAsk: boolean };
-    return { asks: mayAsk ? null : "Ghostty" };
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Open a test window" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
-  expect(await screen.findByText(/should be open now/)).toBeInTheDocument();
-  expect(core.of("try_terminal")).toEqual([
-    { terminal: "ghostty", mayAsk: false },
-    { terminal: "ghostty", mayAsk: true },
-  ]);
-});
-
 const terminals = () =>
   screen.getByRole("combobox", { name: "Agents open in" });
 
@@ -183,9 +166,6 @@ it("asks for the command of another terminal before it is chosen", async () => {
   const core = await open({ terminal: "ghostty" });
   fireEvent.change(terminals(), { target: { value: "custom" } });
   expect(core.of("change_setting")).toEqual([]);
-  expect(
-    screen.getByRole("button", { name: "Open a test window" }),
-  ).toHaveAttribute("aria-disabled", "true");
   const field = screen.getByRole("textbox", { name: "Custom command" });
   type(field, "kitty {command}");
   await act(async () => fireEvent.blur(field));

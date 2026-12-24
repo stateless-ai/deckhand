@@ -1,6 +1,7 @@
 //! What the buttons on a card do: go to a session, or open an agent outside.
 
 use std::path::Path;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use deckhand_process::{Surroundings, surroundings, surroundings_of};
 use deckhand_protocol::socket_path;
@@ -13,7 +14,6 @@ use super::terminals::{self, Choice};
 use super::tmux::Server;
 use super::{Host, claude, denied, host};
 use crate::agents::id::AgentId;
-use crate::agents::tmux::HELLO;
 use crate::agents::{Agents, outside};
 use crate::live::LiveDeck;
 use crate::live::facts::{Facts, settings};
@@ -239,10 +239,15 @@ pub fn pop_out(
             problem: Some(format!("{name} is not on this Mac any more")),
         });
     }
-    if !may_ask && will_ask(wanted, &settings) {
+    if !may_ask && may_come(wanted) {
         return Ok(Went::Explain { app: name });
     }
-    open(&app, &id.to_string(), wanted, &settings)?;
+    open(&app, &id, wanted, &settings)?;
+    let mut opened = used();
+    if !opened.contains(&wanted) {
+        opened.push(wanted);
+    }
+    drop(opened);
     // The card follows when tmux has the new window.
     app.state::<Agents>().look();
     if remember && let Err(problem) = remember_terminal(&app, wanted) {
@@ -253,39 +258,26 @@ pub fn pop_out(
     Ok(Went::There)
 }
 
-/// Whether macOS asks the user before Deckhand can open a window there.
-fn will_ask(wanted: Choice, settings: &Settings) -> bool {
+/// The terminals an agent was opened in since Deckhand started.
+static USED: Mutex<Vec<Choice>> = Mutex::new(Vec::new());
+
+/// Whether macOS may ask the user before Deckhand can open a window there.
+fn may_come(wanted: Choice) -> bool {
     wanted.app().is_some_and(|known| match permission(known) {
         Permission::WillAsk => true,
         // It is not running, so macOS does not tell. Said once, to be safe.
-        Permission::Unknown => settings.terminal != Some(wanted),
+        Permission::Unknown => !used().contains(&wanted),
         Permission::Given | Permission::Denied => false,
     })
 }
 
-#[derive(Serialize)]
-pub struct Tried {
-    /// The app macOS is about to ask about. None when a window opened.
-    asks: Option<String>,
+fn used() -> MutexGuard<'static, Vec<Choice>> {
+    USED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Opens a window of this terminal that says it works.
-#[tauri::command(async)]
-pub fn try_terminal(app: AppHandle, terminal: Choice, may_ask: bool) -> Result<Tried, String> {
-    let settings = settings(&app)?;
-    // It may have been chosen just now and never used, so that says nothing.
-    let may_come = |known| matches!(permission(known), Permission::WillAsk | Permission::Unknown);
-    if !may_ask && terminal.app().is_some_and(may_come) {
-        let asks = Some(settings.name_of(terminal));
-        return Ok(Tried { asks });
-    }
-    open(&app, HELLO, terminal, &settings)?;
-    Ok(Tried { asks: None })
-}
-
-fn open(app: &AppHandle, word: &str, wanted: Choice, settings: &Settings) -> Result<(), String> {
+fn open(app: &AppHandle, id: &AgentId, wanted: Choice, settings: &Settings) -> Result<(), String> {
     let name = settings.name_of(wanted);
-    open_in(app, word, wanted, settings).map_err(|failure| match failure {
+    open_in(app, &id.to_string(), wanted, settings).map_err(|failure| match failure {
         Failure::Denied => denied(&name),
         Failure::Other(problem) => format!("{name} did not open a window: {problem}"),
     })
