@@ -147,6 +147,21 @@ impl Session {
         self.blocks.iter().min_by_key(|block| block.at)
     }
 
+    /// When the only command that waits for permission asked for it. None when
+    /// another command runs too, because then a new process proves nothing.
+    pub fn waiting_command(&self) -> Option<Nanos> {
+        let is_command = |call: &Call| call.tool == "Bash";
+        let mut waiting = self
+            .blocks
+            .iter()
+            .filter(|block| block.call.as_ref().is_some_and(is_command));
+        let (only, None) = (waiting.next()?, waiting.next()) else {
+            return None;
+        };
+        let commands = self.running.iter().filter(|seen| is_command(&seen.call));
+        (commands.count() <= 1).then_some(only.at)
+    }
+
     pub fn reason(&self) -> Option<String> {
         let text = match (&self.phase, self.first_block()) {
             (Phase::Lost { .. }, _) => "Ended unexpectedly",

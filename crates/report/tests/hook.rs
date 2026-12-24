@@ -136,3 +136,33 @@ fn it_stops_when_its_input_never_ends() {
     assert!(status.success() && start.elapsed() < LIMIT);
     drop(stdin);
 }
+
+#[test]
+fn it_tells_scripted_runs_apart() {
+    // What each kind of session calls itself, recorded with version 2.1.357.
+    for (name, scripted) in [
+        (Some("sdk-cli"), true),
+        (Some("cli"), false),
+        (Some("claude-desktop"), false),
+        (Some("claude-vscode"), false),
+        (None, false),
+    ] {
+        let path = socket(name.unwrap_or("unnamed"));
+        let listener = UnixListener::bind(&path).expect("a socket");
+        let mut command = Command::new(env!("CARGO_BIN_EXE_deckhand-report"));
+        command
+            .args(CLAUDE)
+            .env("DECKHAND_SOCKET", &path)
+            .env_remove("CLAUDE_CODE_ENTRYPOINT")
+            .stdin(Stdio::piped());
+        if let Some(name) = name {
+            command.env("CLAUDE_CODE_ENTRYPOINT", name);
+        }
+        let mut child = command.spawn().expect("the reporter starts");
+        let mut stdin = child.stdin.take().expect("a pipe");
+        stdin.write_all(EVENT).expect("it reads");
+        drop(stdin);
+        assert_eq!(received(&listener).scripted, scripted, "{name:?}");
+        child.wait().expect("the reporter ends");
+    }
+}

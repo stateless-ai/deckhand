@@ -75,6 +75,19 @@ pub fn tick(mut session: Session, now: Nanos) -> Option<Session> {
     Some(session)
 }
 
+/// The session after the command that waited for permission was seen starting.
+/// Claude Code reports only its end, which can be much later.
+pub fn approve(mut session: Session, started: Nanos) -> Session {
+    if let Some(asked) = session.waiting_command() {
+        session.blocks.retain(|block| block.at != asked);
+        session.newest = session.newest.max(started);
+        if !session.phase.is_over() {
+            keep_working(&mut session);
+        }
+    }
+    session
+}
+
 /// The session after the user closed its card.
 pub fn close(mut session: Session) -> Session {
     session.hidden = Some(Hidden::Closed {
@@ -310,6 +323,18 @@ fn tool_started(session: &mut Session, event: &Event, agent: Option<&str>, call:
         call: call.clone(),
     };
     remember(&mut session.running, seen);
+    // Its request may have arrived first. Requests carry no id, so it gets this
+    // one: the input can change before the call ends.
+    if let Some(blocked) = session
+        .blocks
+        .iter_mut()
+        .filter(|block| block.agent.as_deref() == agent && block.at >= event.at)
+        .filter_map(|block| block.call.as_mut())
+        .find(|blocked| blocked.id.is_none() && is_same_call(blocked, call))
+    {
+        blocked.id.clone_from(&call.id);
+        return;
+    }
     if let Some(reason) = asks_the_user(&call.tool) {
         add_block(session, event, agent, call.clone(), reason);
     }
@@ -357,7 +382,8 @@ fn permission_requested(
         .ended
         .iter()
         .filter(of_agent)
-        .any(|seen| seen.at >= event.at && is_same_call(&seen.call, call));
+        .filter(|seen| seen.at >= event.at)
+        .any(|seen| is_same_call(&seen.call, call) || is_same_question(&seen.call, call));
     let repeated = session.blocks.iter().any(|block| {
         block.agent.as_deref() == agent
             && block.call.as_ref().is_some_and(|blocked| {
@@ -453,6 +479,11 @@ fn is_same_call(a: &Call, b: &Call) -> bool {
     let same_input =
         a.fingerprint.is_none() || b.fingerprint.is_none() || a.fingerprint == b.fingerprint;
     a.tool == b.tool && same_input
+}
+
+/// Answering changes a question's input, so only the tool can be compared.
+fn is_same_question(a: &Call, b: &Call) -> bool {
+    a.tool == b.tool && asks_the_user(&a.tool).is_some()
 }
 
 fn asks_the_user(tool: &str) -> Option<&'static str> {

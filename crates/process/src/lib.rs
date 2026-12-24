@@ -1,0 +1,224 @@
+//! Asks macOS about running processes.
+
+use std::mem::{MaybeUninit, size_of, size_of_val};
+use std::ptr;
+
+use deckhand_protocol::Process;
+
+const SHELLS: &[&str] = &["sh", "bash", "zsh", "dash", "fish"];
+
+/// How far up to look. Hooks run at most a few shells deep.
+const MAX_DEPTH: usize = 8;
+
+struct Info {
+    parent: u32,
+    name: String,
+    started: u64,
+}
+
+/// The nearest process above this one that is not a shell.
+pub fn agent() -> Option<Process> {
+    let mut pid = std::os::unix::process::parent_id();
+    for _ in 0..MAX_DEPTH {
+        if pid <= 1 {
+            return None;
+        }
+        let info = info(pid)?;
+        if !SHELLS.contains(&info.name.as_str()) {
+            let started = info.started;
+            return Some(Process { pid, started });
+        }
+        pid = info.parent;
+    }
+    None
+}
+
+/// Whether an approved command of Claude Code is running: a child of the agent
+/// that began after `since` and is the shell its commands run in. Hooks and
+/// helpers are children too, but do not load Claude's saved shell settings.
+///
+/// Claude Code does not document this. If it changes, nothing is found, and a
+/// card waits for the end of the command, as it would without this.
+pub fn command_started(agent: Process, since: u64) -> Option<u64> {
+    if info(agent.pid)?.started != agent.started {
+        return None;
+    }
+    children(agent.pid)
+        .into_iter()
+        .filter_map(|pid| Some((pid, info(pid)?.started)))
+        .filter(|(pid, started)| {
+            *started >= since && arguments(*pid).is_some_and(|text| is_command_shell(&text))
+        })
+        .map(|(_, started)| started)
+        .min()
+}
+
+fn is_command_shell(arguments: &[u8]) -> bool {
+    let mark = b"/shell-snapshots/";
+    arguments.windows(mark.len()).any(|part| part == mark)
+}
+
+fn children(parent: u32) -> Vec<u32> {
+    let Ok(id) = libc::pid_t::try_from(parent) else {
+        return Vec::new();
+    };
+    // An agent has a handful of children. More than this are not looked at.
+    let mut found = [0 as libc::pid_t; 256];
+    let Ok(size) = libc::c_int::try_from(size_of_val(&found)) else {
+        return Vec::new();
+    };
+    // SAFETY: the buffer is as large as `size` says.
+    let count = unsafe { libc::proc_listchildpids(id, found.as_mut_ptr().cast(), size) };
+    let count = usize::try_from(count).unwrap_or(0);
+    found
+        .iter()
+        .take(count)
+        .filter_map(|pid| u32::try_from(*pid).ok())
+        .filter(|pid| *pid > 0)
+        .collect()
+}
+
+/// The start of a process's command line. Its environment, which can hold
+/// secrets, comes after the arguments and is cut off.
+fn arguments(pid: u32) -> Option<Vec<u8>> {
+    let mut name = [
+        libc::CTL_KERN,
+        libc::KERN_PROCARGS2,
+        libc::c_int::try_from(pid).ok()?,
+    ];
+    let mut size: libc::size_t = 0;
+    // SAFETY: with no buffer, sysctl only writes the size it needs.
+    let asked = unsafe {
+        libc::sysctl(
+            name.as_mut_ptr(),
+            3,
+            ptr::null_mut(),
+            &raw mut size,
+            ptr::null_mut(),
+            0,
+        )
+    };
+    if asked != 0 {
+        return None;
+    }
+    let mut found = vec![0_u8; size];
+    // SAFETY: the buffer is as large as `size` says, and sysctl updates `size`
+    // to what it wrote.
+    let read = unsafe {
+        libc::sysctl(
+            name.as_mut_ptr(),
+            3,
+            found.as_mut_ptr().cast(),
+            &raw mut size,
+            ptr::null_mut(),
+            0,
+        )
+    };
+    if read != 0 {
+        return None;
+    }
+    found.truncate(size);
+    only_arguments(&found)
+}
+
+/// The layout is: the number of arguments, the program's path, zeroes, then
+/// the arguments and the environment, each ended by a zero.
+fn only_arguments(found: &[u8]) -> Option<Vec<u8>> {
+    let (count, rest) = found.split_first_chunk::<4>()?;
+    let count = usize::try_from(i32::from_ne_bytes(*count)).ok()?;
+    let path_end = rest.iter().position(|byte| *byte == 0)?;
+    let rest = rest.get(path_end..)?;
+    let first = rest.iter().position(|byte| *byte != 0)?;
+    let parts = rest.get(first..)?.split(|byte| *byte == 0).take(count);
+    Some(parts.collect::<Vec<_>>().join(&b' '))
+}
+
+fn info(pid: u32) -> Option<Info> {
+    let id = libc::c_int::try_from(pid).ok()?;
+    let size = libc::c_int::try_from(size_of::<libc::proc_bsdinfo>()).ok()?;
+    let mut info = MaybeUninit::<libc::proc_bsdinfo>::zeroed();
+    // SAFETY: the buffer is as large as `size` says, and all zeroes is a valid
+    // proc_bsdinfo, because it holds only numbers.
+    let info = unsafe {
+        let written = libc::proc_pidinfo(
+            id,
+            libc::PROC_PIDTBSDINFO,
+            0,
+            info.as_mut_ptr().cast(),
+            size,
+        );
+        if written != size {
+            return None;
+        }
+        info.assume_init()
+    };
+    let name = info
+        .pbi_comm
+        .iter()
+        .map(|letter| letter.cast_unsigned())
+        .take_while(|letter| *letter != 0)
+        .collect();
+    Some(Info {
+        parent: info.pbi_ppid,
+        name: String::from_utf8(name).ok()?,
+        started: info
+            .pbi_start_tvsec
+            .checked_mul(1_000_000)?
+            .checked_add(info.pbi_start_tvusec)?
+            .checked_mul(1_000)?,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn knows_this_process() {
+        let me = info(std::process::id()).expect("this process exists");
+        assert_eq!(me.parent, std::os::unix::process::parent_id());
+        assert!(me.name.starts_with("deckhand_proces"), "{}", me.name);
+        assert!(me.started > 1_700_000_000_000_000_000);
+        assert!(info(0x7fff_ffff).is_none());
+    }
+
+    fn me() -> Process {
+        let pid = std::process::id();
+        let started = info(pid).expect("this process exists").started;
+        Process { pid, started }
+    }
+
+    fn run(script: &str) -> std::process::Child {
+        std::process::Command::new("/bin/sh")
+            .args(["-c", script])
+            .spawn()
+            .expect("a shell")
+    }
+
+    #[test]
+    fn finds_an_approved_command_and_nothing_else() {
+        let me = me();
+        let mut hook = run("sleep 5; true");
+        assert_eq!(command_started(me, 0), None, "a hook is not a command");
+
+        let mut command = run("true /x/shell-snapshots/y.sh; sleep 5; true");
+        let started = info(command.id()).expect("it runs").started;
+        assert_eq!(command_started(me, started), Some(started));
+        assert_eq!(command_started(me, started + 1), None, "it began before");
+        let reused = Process { started: 1, ..me };
+        assert_eq!(command_started(reused, 0), None, "another process");
+
+        for child in [&mut hook, &mut command] {
+            child.kill().expect("it still runs");
+            child.wait().expect("it ends");
+        }
+    }
+
+    #[test]
+    fn the_environment_is_not_read() {
+        let found = b"\x02\0\0\0/bin/sh\0\0\0sh\0-c\0KEY=/shell-snapshots/\0";
+        assert_eq!(only_arguments(found).as_deref(), Some(&b"sh -c"[..]));
+        assert_eq!(only_arguments(b""), None);
+        assert_eq!(only_arguments(b"\x02\0\0\0"), None);
+    }
+}

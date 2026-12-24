@@ -435,6 +435,38 @@ fn a_question_that_arrives_after_its_answer_is_ignored() {
     assert_eq!(only(&deck).status, Status::Working);
 }
 
+#[test]
+fn a_question_whose_start_arrives_late_still_ends_with_its_answer() {
+    // Its request has no id, and answering changes its input.
+    let answered = EventKind::ToolEnd(Call {
+        fingerprint: Some("with answers".into()),
+        ..call("AskUserQuestion", "a")
+    });
+    let mut deck = after([
+        event(1, EventKind::Prompt),
+        event(3, ask("AskUserQuestion", "a")),
+        event(2, start("AskUserQuestion", "a")),
+    ]);
+    assert_eq!(only(&deck).status, Status::NeedsYou);
+    deck.apply(&event(4, answered));
+    assert_eq!(only(&deck).status, Status::Working);
+}
+
+#[test]
+fn a_late_start_takes_over_only_requests_of_its_own_agent() {
+    let same_input = EventKind::ToolEnd(Call {
+        id: Some("b".into()),
+        ..call("Bash", "a")
+    });
+    let deck = after([
+        event(1, EventKind::Prompt),
+        from("a1", event(3, ask("Bash", "a"))),
+        event(2, start("Bash", "a")),
+        from("a1", event(4, same_input)),
+    ]);
+    assert_eq!(only(&deck).status, Status::Working);
+}
+
 // Blocks
 
 #[test]
@@ -782,5 +814,65 @@ fn a_card_is_named_after_its_project() {
             ..start
         }]);
         assert_eq!(only(&deck).title, title);
+    }
+}
+
+// Approving. Deckhand sees the command start before Claude Code says anything.
+
+/// The only command that waits: its session, and when it asked.
+fn waiting(deck: &Deck) -> Option<(String, Nanos)> {
+    let mut waiting = deck.waiting_commands();
+    assert!(waiting.len() <= 1);
+    waiting.pop().map(|(id, _, asked)| (id, asked))
+}
+
+#[test]
+fn an_approved_command_is_at_work_as_soon_as_it_starts() {
+    let mut deck = after([
+        event(1, EventKind::Prompt),
+        event(2, start("Bash", "a")),
+        event(3, ask("Bash", "a")),
+    ]);
+    assert_eq!(waiting(&deck), Some(("s1".into(), 3 * SECOND)));
+    deck.approve("s1", 2 * SECOND, 8 * SECOND);
+    assert_eq!(only(&deck).status, Status::NeedsYou, "an older request");
+    deck.approve("s1", 3 * SECOND, 8 * SECOND);
+    let card = only(&deck);
+    assert_eq!((card.status, card.updated_at), (Status::Working, 8_000));
+    assert_eq!(waiting(&deck), None);
+    deck.apply(&event(20, end("Bash", "a")));
+    deck.apply(&event(21, stop("Done.")));
+    assert_eq!(only(&deck).status, Status::Finished);
+}
+
+#[test]
+fn a_new_process_proves_nothing_when_another_command_runs() {
+    let mut deck = after([
+        event(1, EventKind::Prompt),
+        from("a1", event(2, start("Bash", "b"))),
+        event(3, start("Bash", "a")),
+        event(4, ask("Bash", "a")),
+    ]);
+    assert_eq!(waiting(&deck), None);
+    deck.apply(&from("a1", event(5, end("Bash", "b"))));
+    assert_eq!(waiting(&deck), Some(("s1".into(), 4 * SECOND)));
+    let deck = after([
+        event(1, EventKind::Prompt),
+        event(2, ask("Bash", "a")),
+        event(3, ask("Bash", "b")),
+    ]);
+    assert_eq!(waiting(&deck), None, "two of them wait");
+}
+
+#[test]
+fn only_commands_can_be_seen_starting() {
+    for (kind, name) in [
+        (ask("Write", "a"), "an edit"),
+        (start("AskUserQuestion", "a"), "a question"),
+        (EventKind::Notification(Notice::Permission), "unknown"),
+    ] {
+        let deck = after([event(1, EventKind::Prompt), event(2, kind)]);
+        assert_eq!(only(&deck).status, Status::NeedsYou);
+        assert_eq!(waiting(&deck), None, "{name}");
     }
 }

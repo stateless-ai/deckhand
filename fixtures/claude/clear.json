@@ -1,0 +1,91 @@
+[
+  {
+    "ms": 0,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SessionStart",
+      "model": "claude-haiku-5-5",
+      "source": "startup",
+      "session_id": "session-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 1878,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 2829,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "Stop",
+      "model": "claude-haiku-5-5",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project",
+      "last_assistant_message": "Done.",
+      "background_tasks": []
+    }
+  },
+  {
+    "ms": 4244,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SessionEnd",
+      "reason": "clear",
+      "session_id": "session-1",
+      "prompt_id": "prompt-2",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 4364,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SessionStart",
+      "source": "clear",
+      "session_id": "session-2",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 6037,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "session_id": "session-2",
+      "prompt_id": "prompt-3",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 6728,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "Stop",
+      "model": "claude-haiku-5-5",
+      "session_id": "session-2",
+      "prompt_id": "prompt-3",
+      "cwd": "/Users/demo/project",
+      "last_assistant_message": "Done.",
+      "background_tasks": []
+    }
+  },
+  {
+    "ms": 8039,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SessionEnd",
+      "reason": "prompt_input_exit",
+      "session_id": "session-2",
+      "prompt_id": "prompt-4",
+      "cwd": "/Users/demo/project"
+    }
+  }
+]

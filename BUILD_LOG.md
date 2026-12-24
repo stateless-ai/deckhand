@@ -78,3 +78,17 @@ Started 2026-12-23.
 **What Claude got wrong:** the listener set a read timeout, which macOS refuses once the sender has hung up. The reporter hangs up at once, so nearly every event would have been lost. The test with 50 senders caught it.
 
 **Tried with a real session in the terminal:** starting, a prompt, a permission request answered and refused, a question, an interrupt, background work, a subagent, `/clear` and quitting all showed the right status. The hook takes about 3 ms, with the app open or closed.
+
+## Slice 4: tests from real sessions
+
+Started 2026-12-23.
+
+**Qwen**
+
+| Task                               | Result                                                                      |
+| ---------------------------------- | --------------------------------------------------------------------------- |
+| 11: find private details in a text | Passed, 4 min 16 s, most of it thinking out loud. Claude shortened one loop |
+
+**Found by the recordings:** when a question's permission request arrived before the question itself, its card kept saying "Needs you" after the answer. The two are sent milliseconds apart, so it could happen. Events written by hand had missed it.
+
+**Tried with real sessions:** a slow and a quick command approved, an edit approved, and a request refused, all through the real app. Its window was not looked at, because the Mac was locked. Printed statuses were.

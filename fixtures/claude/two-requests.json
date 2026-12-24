@@ -1,0 +1,167 @@
+[
+  {
+    "ms": 0,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SessionStart",
+      "model": "claude-haiku-5-5",
+      "source": "startup",
+      "session_id": "session-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 1909,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 2824,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PreToolUse",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "tool_use_id": "tool_use-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-1"
+      }
+    }
+  },
+  {
+    "ms": 2854,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PermissionRequest",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-1"
+      }
+    }
+  },
+  {
+    "ms": 8752,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PostToolUse",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "tool_use_id": "tool_use-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-1"
+      }
+    }
+  },
+  {
+    "ms": 8771,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PreToolUse",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "tool_use_id": "tool_use-2",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-2"
+      }
+    }
+  },
+  {
+    "ms": 8788,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PermissionRequest",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-2"
+      }
+    }
+  },
+  {
+    "ms": 14803,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "Notification",
+      "notification_type": "permission_prompt",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project"
+    }
+  },
+  {
+    "ms": 29427,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "PostToolUse",
+      "model": "claude-haiku-5-5",
+      "tool_name": "Bash",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "tool_use_id": "tool_use-2",
+      "cwd": "/Users/demo/project",
+      "tool_input": {
+        "input": "input-2"
+      }
+    }
+  },
+  {
+    "ms": 30279,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "Stop",
+      "model": "claude-haiku-5-5",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project",
+      "last_assistant_message": "Done.",
+      "background_tasks": []
+    }
+  },
+  {
+    "ms": 31261,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SubagentStop",
+      "model": "claude-haiku-5-5",
+      "agent_type": "",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "agent_id": "agent-1",
+      "cwd": "/Users/demo/project",
+      "last_assistant_message": "Done.",
+      "background_tasks": []
+    }
+  },
+  {
+    "ms": 39585,
+    "entrypoint": "cli",
+    "input": {
+      "hook_event_name": "SessionEnd",
+      "reason": "other",
+      "session_id": "session-1",
+      "prompt_id": "prompt-1",
+      "cwd": "/Users/demo/project"
+    }
+  }
+]

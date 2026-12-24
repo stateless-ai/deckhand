@@ -33,7 +33,9 @@ Codex is installed, but only the owner can sign in. Claude Code is recorded firs
     fixtures/claude/              cleaned recordings, one file per situation
     fixtures/codex/               the same, once Codex is signed in
     scripts/                      recording and cleaning
+    crates/process/               asking macOS about processes, moved out of the reporter
     crates/report/, src-tauri/    playing them back, watching for the approved command
+    src/test-data/                the scan for private details
 
 No new dependencies.
 
@@ -43,3 +45,10 @@ No new dependencies.
 - Codex: the same, or written down as waiting for the sign-in
 - An approved long command shows "Working" within 2 seconds, or the reason why not is written down
 - All checks pass
+
+## Result, 2026-12-23
+
+- 16 recordings, all with the right statuses. No recording has two requests of the main session at once: Claude Code asked for the second after the first had ended. The one with two subagents does
+- In the real app, a card went back to "Working" 0.3 seconds after approving a 9 second command
+- Refusing a request is reported as an interrupt
+- Codex waits for the sign-in

@@ -60,6 +60,9 @@ pub struct Message {
     pub message: Option<String>,
     /// The turn ended while background tasks still run.
     pub background: bool,
+    /// Started by a script, not by a person.
+    #[serde(default)]
+    pub scripted: bool,
 }
 
 /// Where Deckhand listens. `DECKHAND_SOCKET` overrides it, for tests.

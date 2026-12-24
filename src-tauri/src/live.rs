@@ -2,9 +2,10 @@
 
 use std::io;
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::thread;
+use std::thread::{self, Thread};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use deckhand_process::command_started;
 use deckhand_protocol::socket_path;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -17,6 +18,9 @@ use crate::sessions::event::Nanos;
 
 /// Sent to the window with the whole deck, whenever it changes.
 const DECK_CHANGED: &str = "deck-changed";
+
+/// How often to look whether an approved command started. Only while one waits.
+const LOOK: Duration = Duration::from_millis(500);
 
 /// How often time limits are checked, such as cards going quiet.
 const TICK: Duration = Duration::from_secs(5);
@@ -120,10 +124,12 @@ pub fn follow_sessions(app: &AppHandle) {
     match bound {
         Ok(socket) => {
             let app = app.clone();
+            let watcher = watch_commands(&app);
             thread::spawn(move || {
                 listener::listen(&socket, |message| {
                     if let Some(event) = mapping::event_from(message) {
                         log_failure(change(&app, |decks| decks.real.apply(&event)));
+                        watcher.unpark();
                     }
                 });
             });
@@ -141,6 +147,30 @@ pub fn follow_sessions(app: &AppHandle) {
             log_failure(change(&app, |decks| decks.real.tick(now())));
         }
     });
+}
+
+/// Notices when a command the user approved starts. Sleeps while none waits,
+/// and has to be woken after every event.
+fn watch_commands(app: &AppHandle) -> Thread {
+    let app = app.clone();
+    let watcher = thread::spawn(move || {
+        loop {
+            let waiting = app.state::<LiveDeck>().lock().real.waiting_commands();
+            if waiting.is_empty() {
+                thread::park();
+                continue;
+            }
+            for (id, agent, asked) in waiting {
+                if let Some(started) = command_started(agent, asked) {
+                    log_failure(change(&app, |decks| {
+                        decks.real.approve(&id, asked, started)
+                    }));
+                }
+            }
+            thread::sleep(LOOK);
+        }
+    });
+    watcher.thread().clone()
 }
 
 /// Shows made-up sessions and keeps them moving, over and over, until the
