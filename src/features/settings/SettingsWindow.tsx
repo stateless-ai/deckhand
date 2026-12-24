@@ -12,7 +12,6 @@ import { button } from "./look";
 import { RepoFolders } from "./RepoFolders";
 import { TerminalChoice } from "./TerminalChoice";
 import { TextSetting } from "./TextSetting";
-import { ToolList } from "./ToolList";
 import { useSaving } from "./use-saving";
 import { type Change, useSettings } from "./use-settings";
 import { orNull } from "./values";
@@ -54,9 +53,6 @@ export function SettingsWindow() {
             <Sections settings={state.settings} change={change} />
           </fieldset>
         )}
-        <Section title="What is installed">
-          <ToolList />
-        </Section>
       </div>
       <footer className="flex flex-wrap items-baseline gap-2 border-line border-t bg-card px-4 py-2">
         <button
@@ -140,6 +136,38 @@ function Sections({
 }) {
   return (
     <>
+      <Section title="Terminal">
+        <TerminalChoice settings={settings} change={change} />
+      </Section>
+
+      <Section title="Repo folders">
+        <RepoFolders folders={settings.repoFolders} />
+        <TextSetting
+          label="GitHub org"
+          value={settings.githubOwner ?? ""}
+          placeholder="Your own account"
+          hint="Whose repo is meant when you type only its name"
+          onSave={(text) => change("githubOwner", orNull(text))}
+        />
+      </Section>
+
+      <Section title="Prompts">
+        <TextSetting
+          label="Default issue prompt"
+          value={settings.issuePrompt}
+          rows={3}
+          hint="{url}, {number}, {title} and {branch} are filled in"
+          onSave={(text) => change("issuePrompt", text)}
+        />
+        <TextSetting
+          label="Default pull request prompt"
+          value={settings.pullRequestPrompt}
+          rows={3}
+          hint="{url}, {number}, {title} and {branch} are filled in"
+          onSave={(text) => change("pullRequestPrompt", text)}
+        />
+      </Section>
+
       <Section title="Look">
         <Choice
           label="Appearance"
@@ -153,38 +181,6 @@ function Sections({
           value={settings.columns}
           onSave={(columns) => change("columns", columns)}
         />
-      </Section>
-
-      <Section title="Agents">
-        <div className="flex flex-col gap-1">
-          <h3 className="text-body">Folders with your repos</h3>
-          <RepoFolders folders={settings.repoFolders} />
-        </div>
-        <TextSetting
-          label="GitHub owner"
-          value={settings.githubOwner ?? ""}
-          placeholder="Your own account"
-          hint="Whose repo is meant when you type only its name"
-          onSave={(text) => change("githubOwner", orNull(text))}
-        />
-        <TextSetting
-          label="First prompt for an issue"
-          value={settings.issuePrompt}
-          rows={3}
-          hint="{url}, {number}, {title} and {branch} are filled in"
-          onSave={(text) => change("issuePrompt", text)}
-        />
-        <TextSetting
-          label="First prompt for a pull request"
-          value={settings.pullRequestPrompt}
-          rows={3}
-          hint="{url}, {number}, {title} and {branch} are filled in"
-          onSave={(text) => change("pullRequestPrompt", text)}
-        />
-      </Section>
-
-      <Section title="Terminal">
-        <TerminalChoice settings={settings} change={change} />
       </Section>
     </>
   );

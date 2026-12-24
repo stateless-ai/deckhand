@@ -1,6 +1,6 @@
 # Slice 15: fewer settings
 
-Status: approved 2026-12-24, being built
+Status: done 2026-12-24
 
 The owner went through Settings and took out what they never asked for. Two pull requests that only remove things. The new order of Settings and the choice of an editor come afterwards, with plans of their own.
 
