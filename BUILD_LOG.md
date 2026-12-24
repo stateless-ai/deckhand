@@ -207,3 +207,4 @@ Started 2026-12-24. Claude wrote ending and starting, finding the shell and the 
 - The first version showed a finished conversation as "Starting" after the move, because the agent's card began with nothing. The trial with the real Claude Code showed it.
 - It nearly kept saying that Deckhand never types in other windows, in the text before macOS asks for permission.
 - One test of the hover details could press Escape before the page listened for it, and failed once while Qwen kept the Mac busy. It waits now.
+- It showed the whole outside window in the card, however small the font became. Claude had measured 2.5 px in slice 10 and only mentioned it. The owner found it unreadable at once.

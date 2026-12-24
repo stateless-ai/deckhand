@@ -41,7 +41,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Deckhand's tmux server uses its own config file, not the user's `~/.tmux.conf`.
 - An agent's card is named after the agent, not after its session, so `/clear` and a restart keep the card and its terminal.
 - A prompt to start with may have 12,000 bytes, because tmux takes about 16,000 for a whole command.
-- While an agent is popped out, the outside terminal sets the size and the card shows a scaled view.
+- While an agent is popped out, the outside terminal sets the size. The card keeps its normal font and shows the part that fits.
 - Going to a session and popping out come first (slice 10), Bring in follows in a pull request of its own.
 - Pop out opens a new window, not a tab.
 - The button on a card is an icon beside the x that shows where it goes, with its words in a tooltip.
@@ -73,7 +73,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 ## Going to a session and popping out (slice 10)
 
 - One icon beside the x shows where a session runs. Every icon says at once in words what it does.
-- Pop out opens a new window. While it is open it sets the size, and the card shows the whole screen smaller.
+- Pop out opens a new window. While it is open it sets the size, and the card shows the part that fits: the prompt and the newest text. Scrolling moves over the rest of the screen first, then through the conversation. This replaces showing the whole screen smaller, since 2026-12-24, because the font became too small to read.
 - The first Pop out asks which terminal, a right click or the down arrow offers another one.
 - Titles of sessions in Claude desktop, and whether they are archived, are read from the app's own files.
 - What was reached in each app is in `docs/terminals.md`.

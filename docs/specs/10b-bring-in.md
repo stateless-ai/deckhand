@@ -83,6 +83,7 @@ Different from the plan:
 
 - The card keeps its status, model and last message while the session moves. Work that was stopped shows as "Interrupted"
 - `--resume`, `--continue` and other options that only choose a conversation are left out without being named
+- A card whose agent is also open in a larger window keeps its normal font and shows a part of that window, instead of all of it in a tiny font. The owner chose this after trying it
 
 Good to know:
 
