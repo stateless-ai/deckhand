@@ -121,6 +121,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Some companies hold new packages back. Setup never works around that. It points to the DMG, which needs no packages. A release does not wait for packages to get older.
 - The repo names no npm server, so that a company's own one is used. Without one it is the public one. The lockfile never names a private one.
 - `gitleaks` and `cargo-audit` are used for the checks only.
+- `pnpm coverage` shows which lines the tests reach, in one report for Rust and the windows, with `cargo-llvm-cov`, `@vitest/coverage-v8` and `lcov`. It is only to look at: no percentage is required, and it is no part of `pnpm check`.
 
 ## Look
 
