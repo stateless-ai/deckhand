@@ -50,6 +50,8 @@ pub enum Review {
     ChangesRequested,
     MoreNeeded,
     Needed,
+    /// Nobody has reviewed it, and the repo does not ask for it.
+    None,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -107,12 +109,19 @@ pub struct Issue {
     pub blocked: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitWarning {
     pub uncommitted_files: u32,
+    /// Commits that are on no remote.
     pub unpushed_commits: u32,
     pub never_pushed: bool,
+    /// The branch it follows, such as `origin/main`.
+    pub remote_branch: Option<String>,
+    /// Commits on the remote branch that are missing here.
+    pub behind: u32,
+    /// The first few changed files.
+    pub files: Vec<String>,
 }
 
 /// Facts that do not come from events: the title, Git and GitHub.
@@ -123,6 +132,8 @@ pub struct Details {
     pub pull_request: Option<PullRequest>,
     pub issue: Option<Issue>,
     pub git: Option<GitWarning>,
+    /// When GitHub last answered. Only set while it does not answer.
+    pub github_as_of: Option<Millis>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -143,6 +154,7 @@ pub struct Card {
     pub pull_request: Option<PullRequest>,
     pub issue: Option<Issue>,
     pub git: Option<GitWarning>,
+    pub github_as_of: Option<Millis>,
     pub started_at: Millis,
     pub updated_at: Millis,
 }

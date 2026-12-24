@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use super::card::{Card, Details};
+use super::card::{Card, Details, Status};
 use super::event::{Event, EventKind, Nanos, Process, StartSource};
 use super::machine;
 use super::session::{Phase, Session};
@@ -197,6 +197,15 @@ impl Deck {
         if let Some(session) = self.sessions.remove(id) {
             self.sessions.insert(id.to_owned(), machine::close(session));
         }
+    }
+
+    /// The folder and the status of every session that has a card.
+    pub fn folders(&self) -> Vec<(String, String, Status)> {
+        self.sessions
+            .values()
+            .filter(|session| session.hidden.is_none())
+            .map(|session| (session.id.clone(), session.cwd.clone(), session.status()))
+            .collect()
     }
 
     /// Facts from Git and GitHub. Ignored for sessions that are not known.

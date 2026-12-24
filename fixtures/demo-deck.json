@@ -42,6 +42,7 @@
         "blocked": false
       },
       "git": null,
+      "githubAsOf": null,
       "startedAt": 1799994600000,
       "updatedAt": 1799999950000
     },
@@ -86,6 +87,7 @@
       },
       "issue": null,
       "git": null,
+      "githubAsOf": null,
       "startedAt": 1799997000000,
       "updatedAt": 1799999280000
     },
@@ -105,6 +107,7 @@
       "pullRequest": null,
       "issue": null,
       "git": null,
+      "githubAsOf": null,
       "startedAt": 1799982000000,
       "updatedAt": 1799989200000
     },
@@ -143,6 +146,7 @@
       },
       "issue": null,
       "git": null,
+      "githubAsOf": null,
       "startedAt": 1799989200000,
       "updatedAt": 1799998500000
     },
@@ -164,8 +168,17 @@
       "git": {
         "uncommittedFiles": 4,
         "unpushedCommits": 2,
-        "neverPushed": false
+        "neverPushed": false,
+        "remoteBranch": "origin/main",
+        "behind": 0,
+        "files": [
+          "Checkout/Api.swift",
+          "Checkout/Cart.swift",
+          "Checkout/Payment.swift",
+          "Tests/CartTests.swift"
+        ]
       },
+      "githubAsOf": null,
       "startedAt": 1799995200000,
       "updatedAt": 1799999700000
     },
@@ -185,6 +198,7 @@
       "pullRequest": null,
       "issue": null,
       "git": null,
+      "githubAsOf": null,
       "startedAt": 1799992800000,
       "updatedAt": 1799998680000
     },
@@ -204,6 +218,7 @@
       "pullRequest": null,
       "issue": null,
       "git": null,
+      "githubAsOf": null,
       "startedAt": 1799999980000,
       "updatedAt": 1799999980000
     },
@@ -224,9 +239,13 @@
       "issue": null,
       "git": {
         "uncommittedFiles": 0,
-        "unpushedCommits": 0,
-        "neverPushed": true
+        "unpushedCommits": 3,
+        "neverPushed": true,
+        "remoteBranch": null,
+        "behind": 0,
+        "files": []
       },
+      "githubAsOf": null,
       "startedAt": 1799996400000,
       "updatedAt": 1799996400000
     },
@@ -317,8 +336,12 @@
       "git": {
         "uncommittedFiles": 1,
         "unpushedCommits": 0,
-        "neverPushed": false
+        "neverPushed": false,
+        "remoteBranch": "origin/build-stages",
+        "behind": 0,
+        "files": ["docs/build.md"]
       },
+      "githubAsOf": null,
       "startedAt": 1799997600000,
       "updatedAt": 1799999826000
     }

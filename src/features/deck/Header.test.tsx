@@ -23,6 +23,7 @@ function session(status: Status, id: string): Session {
     pullRequest: null,
     issue: null,
     git: null,
+    githubAsOf: null,
     startedAt: 0,
     updatedAt: 0,
   };
@@ -44,6 +45,9 @@ it("shows the counts for a mixed list", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={noop}
+      isWorkOpen={false}
+      onToggleWork={noop}
+      workButton={null}
     />,
   );
   expect(screen.getByText("2 working")).toBeInTheDocument();
@@ -59,6 +63,9 @@ it("says “1 needs you” for exactly one, with zero for the rest", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={noop}
+      isWorkOpen={false}
+      onToggleWork={noop}
+      workButton={null}
     />,
   );
   expect(screen.getByText("1 needs you")).toBeInTheDocument();
@@ -74,6 +81,9 @@ it("shows zero counts for an empty list", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={noop}
+      isWorkOpen={false}
+      onToggleWork={noop}
+      workButton={null}
     />,
   );
   expect(screen.getByText("0 working")).toBeInTheDocument();
@@ -89,6 +99,9 @@ it("labels the data as demo only when it is demo mode", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={noop}
+      isWorkOpen={false}
+      onToggleWork={noop}
+      workButton={null}
     />,
   );
   expect(screen.getByText("Demo data")).toBeInTheDocument();
@@ -99,6 +112,9 @@ it("labels the data as demo only when it is demo mode", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={noop}
+      isWorkOpen={false}
+      onToggleWork={noop}
+      workButton={null}
     />,
   );
   expect(screen.queryByText("Demo data")).not.toBeInTheDocument();
@@ -113,6 +129,9 @@ it("checks the current column count and reports a new choice", () => {
       columns={3}
       onColumnsChange={onColumnsChange}
       onLeaveDemo={noop}
+      isWorkOpen={false}
+      onToggleWork={noop}
+      workButton={null}
     />,
   );
   expect(screen.getByRole("radio", { name: "3" })).toBeChecked();
@@ -120,7 +139,7 @@ it("checks the current column count and reports a new choice", () => {
   expect(onColumnsChange).toHaveBeenCalledWith(4);
 });
 
-it.each(["New agent", "My work", "Settings"])(
+it.each(["New agent", "Settings"])(
   "%s is aria-disabled with a hint",
   (label) => {
     render(
@@ -130,6 +149,9 @@ it.each(["New agent", "My work", "Settings"])(
         columns={3}
         onColumnsChange={noop}
         onLeaveDemo={noop}
+        isWorkOpen={false}
+        onToggleWork={noop}
+        workButton={null}
       />,
     );
     const button = screen.getByRole("button", { name: label });
@@ -165,6 +187,9 @@ it("offers to leave demo mode, only while it is on", () => {
       columns={3}
       onColumnsChange={noop}
       onLeaveDemo={onLeaveDemo}
+      isWorkOpen={false}
+      onToggleWork={noop}
+      workButton={null}
     />
   );
   const { rerender } = render(header(true));
@@ -172,4 +197,28 @@ it("offers to leave demo mode, only while it is on", () => {
   expect(onLeaveDemo).toHaveBeenCalledOnce();
   rerender(header(false));
   expect(screen.queryByText("Leave demo")).not.toBeInTheDocument();
+});
+
+it("opens My work, but not in the demo", () => {
+  const onToggleWork = vi.fn();
+  const header = (isDemo: boolean) => (
+    <Header
+      sessions={[]}
+      isDemo={isDemo}
+      columns={3}
+      onColumnsChange={noop}
+      onLeaveDemo={noop}
+      isWorkOpen={false}
+      onToggleWork={onToggleWork}
+      workButton={null}
+    />
+  );
+  const { rerender } = render(header(false));
+  fireEvent.click(screen.getByRole("button", { name: "My work" }));
+  expect(onToggleWork).toHaveBeenCalledTimes(1);
+  rerender(header(true));
+  const button = screen.getByRole("button", { name: "My work" });
+  expect(button).toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(button);
+  expect(onToggleWork).toHaveBeenCalledTimes(1);
 });

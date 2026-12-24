@@ -1,10 +1,14 @@
 mod clock;
 pub mod connect;
 pub mod demo;
+mod git;
+pub mod github;
 pub mod ingest;
 pub mod live;
 pub mod sessions;
+mod settings;
 pub mod store;
+mod tools;
 
 use tauri::Manager;
 
@@ -16,7 +20,9 @@ pub fn run() {
             live::get_deck,
             live::start_demo,
             live::leave_demo,
-            live::close_session
+            live::close_session,
+            live::facts::get_my_work,
+            live::facts::get_pull_request
         ])
         .setup(|app| {
             // The name lives in tauri.conf.json only, so take the title from there.
@@ -24,6 +30,7 @@ pub fn run() {
                 .get_webview_window("main")
                 .ok_or("tauri.conf.json defines no main window")?;
             window.set_title(&app.package_info().name)?;
+            live::facts::start(app.handle());
             let is_demo = std::env::args().skip(1).any(|arg| arg == "--demo");
             if live::follow_sessions(app.handle()) && !is_demo {
                 live::connect(app.handle());
@@ -32,6 +39,14 @@ pub fn run() {
                 live::play_demo(app.handle())?;
             }
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Focused(true)) {
+                // Missing while the app is still starting.
+                if let Some(facts) = window.try_state::<live::facts::Facts>() {
+                    facts.look_everywhere();
+                }
+            }
         })
         .build(tauri::generate_context!())
         .expect("the app could not start")
