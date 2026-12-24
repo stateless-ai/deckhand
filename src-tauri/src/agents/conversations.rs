@@ -71,6 +71,73 @@ pub fn list(claude: &Path, repo: &Path, branch: &str, open: &HashSet<String>) ->
         .collect()
 }
 
+/// Where a conversation is saved, seen from a folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Saved {
+    /// It can go on in this folder.
+    Here,
+    /// Only in another folder.
+    Elsewhere,
+    /// Nothing was asked in it yet.
+    Nowhere,
+}
+
+/// Whether Claude Code finds this conversation when it starts in `folder`.
+pub fn saved(claude: &Path, folder: &Path, id: &str) -> io::Result<Saved> {
+    let name = folder_name(folder);
+    let mut found = Saved::Nowhere;
+    let entries = match fs::read_dir(claude.join("projects")) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(found),
+        Err(error) => return Err(error),
+    };
+    for entry in entries {
+        let entry = entry?;
+        let file = entry.path().join(id).with_extension("jsonl");
+        if !file.is_file() || !has_prompt(&file)? {
+            continue;
+        }
+        let other = entry.file_name();
+        let other = other.to_string_lossy();
+        // Long names are cut off, with something else behind them.
+        let is_here = match name.get(..LONG_NAME) {
+            Some(start) => other.starts_with(start),
+            None => other == name,
+        };
+        if is_here {
+            return Ok(Saved::Here);
+        }
+        found = Saved::Elsewhere;
+    }
+    Ok(found)
+}
+
+const LONG_NAME: usize = 200;
+
+/// As Claude Code does it: `-` for each unit of UTF-16 that is not a plain
+/// letter or a digit.
+fn folder_name(folder: &Path) -> String {
+    let path = folder.to_string_lossy();
+    let units = path.encode_utf16().map(|unit| {
+        let letter = u8::try_from(unit).ok().map(char::from);
+        letter.filter(char::is_ascii_alphanumeric).unwrap_or('-')
+    });
+    units.collect()
+}
+
+fn has_prompt(file: &Path) -> io::Result<bool> {
+    let mut reader = BufReader::new(File::open(file)?);
+    let mut line = Vec::new();
+    while reader.read_until(b'\n', &mut line)? > 0 {
+        let mark = b"\"type\":\"user\"";
+        if line.windows(mark.len()).any(|part| part == mark) {
+            return Ok(true);
+        }
+        line.clear();
+    }
+    Ok(false)
+}
+
 /// Claude Code names a folder after the path, with `-` for most characters. So
 /// others can start the same, and the path inside each file decides.
 fn folders_of(claude: &Path, repo: &Path) -> Vec<PathBuf> {
@@ -244,6 +311,29 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn it_knows_where_a_conversation_goes_on() {
+        let home = Home::new("saved");
+        let look = |folder: &str, number: u32| {
+            saved(&home.0, folder.as_ref(), &id(number)).expect("it can be read")
+        };
+        assert_eq!(look(REPO, 1), Saved::Nowhere, "there is no folder yet");
+        let asked = said("main", REPO, "Fix it");
+        let begun = json!({ "type": "mode", "mode": "normal" });
+        home.add("-code-my-shop", 1, &[begun.clone(), asked.clone()]);
+        home.add("-code-my-shop", 2, &[begun]);
+        home.add("-code-my-shop-2", 3, std::slice::from_ref(&asked));
+        assert_eq!(look(REPO, 1), Saved::Here);
+        assert_eq!(look(REPO, 2), Saved::Nowhere, "nothing was asked");
+        assert_eq!(look(REPO, 3), Saved::Elsewhere);
+        assert_eq!(look(REPO, 4), Saved::Nowhere);
+        // Two units of UTF-16.
+        assert_eq!(folder_name("/a/🚀é".as_ref()), "-a----");
+        let long = format!("/{}", "x".repeat(300));
+        home.add(&format!("-{}-1a2b", "x".repeat(199)), 5, &[asked]);
+        assert_eq!(look(&long, 5), Saved::Here);
     }
 
     #[test]

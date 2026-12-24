@@ -11,8 +11,8 @@ use crate::sessions::event::Tool;
 pub enum Begin {
     /// Empty means that it waits.
     Prompt(String),
-    /// The id of an earlier conversation.
-    Resume(String),
+    /// The id of an earlier conversation, and options for Claude Code.
+    Resume { id: String, options: Vec<String> },
 }
 
 /// Shells whose scripts are written the same way.
@@ -52,10 +52,11 @@ pub fn command(shell: &OsStr, tool: Tool, begin: &Begin) -> Vec<OsString> {
             command.push("--".into());
             command.push(as_prompt(prompt).into());
         }
-        Begin::Resume(id) if tool == Tool::Claude => {
+        Begin::Resume { id, options } if tool == Tool::Claude => {
+            command.extend(options.iter().map(Into::into));
             command.extend(["--resume".into(), id.into()]);
         }
-        Begin::Resume(id) => command.extend(["resume".into(), id.into()]),
+        Begin::Resume { id, .. } => command.extend(["resume".into(), id.into()]),
     }
     command
 }
@@ -125,11 +126,16 @@ mod tests {
     fn it_waits_resumes_or_begins() {
         let end = |tool, begin: Begin| with("/bin/bash", tool, &begin)[4..].to_vec();
         assert!(end(Tool::Claude, Begin::Prompt(" \n".into())).is_empty());
+        let resume = |options: &[&str]| Begin::Resume {
+            id: "i".into(),
+            options: options.iter().map(|&option| option.to_owned()).collect(),
+        };
+        assert_eq!(end(Tool::Claude, resume(&[])), ["--resume", "i"]);
         assert_eq!(
-            end(Tool::Claude, Begin::Resume("i".into())),
-            ["--resume", "i"]
+            end(Tool::Claude, resume(&["--add-dir", "$(id)"])),
+            ["--add-dir", "$(id)", "--resume", "i"]
         );
-        assert_eq!(end(Tool::Codex, Begin::Resume("i".into())), ["resume", "i"]);
+        assert_eq!(end(Tool::Codex, resume(&[])), ["resume", "i"]);
         assert_eq!(
             end(Tool::Claude, Begin::Prompt("update".into())),
             ["--", "update "]

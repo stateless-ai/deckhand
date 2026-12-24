@@ -123,7 +123,7 @@ pub fn start_agent(
         return Err("That is not a folder".to_owned());
     }
     let begin = begin(tool, &folder, prompt, None)?;
-    launch(&app, tool, &folder, &begin)
+    launch(&app, tool, &folder, &begin, None)
 }
 
 /// A pull request or an issue in My work.
@@ -216,7 +216,7 @@ pub fn start_on_item(
     let (folder, remote) = checkout(&app, &item)?;
     let begin = begin(tool, &folder, prompt, conversation)?;
     prepare(&app, &item, &branch, &folder, &remote)?;
-    launch(&app, tool, &folder, &begin)
+    launch(&app, tool, &folder, &begin, None)
 }
 
 /// Opens a new session in the Claude desktop app, with the prompt filled in.
@@ -314,7 +314,8 @@ fn begin(
 ) -> Result<Begin, String> {
     if let Some(id) = conversation {
         return if is_conversation(&id) {
-            Ok(Begin::Resume(id))
+            let options = Vec::new();
+            Ok(Begin::Resume { id, options })
         } else {
             Err("That is not a conversation".to_owned())
         };

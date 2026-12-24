@@ -91,15 +91,15 @@ pub fn permission(app: Known) -> Permission {
 }
 
 /// Runs a script for this app and returns what it says.
-pub fn tell(app: Known, script: &str, argument: &str) -> Result<String, Failure> {
+pub fn tell(app: Known, script: &str, arguments: &[&str]) -> Result<String, Failure> {
     let limit = match permission(app) {
         Permission::Denied => return Err(Failure::Denied),
         Permission::Given => LIMIT,
         Permission::WillAsk | Permission::Unknown => LIMIT_WITH_QUESTION,
     };
     let mut command = Command::new("/usr/bin/osascript");
-    // The script comes from the input, so the argument is only ever data.
-    command.args(["-", argument]);
+    // The script comes from the input, so the arguments are only ever data.
+    command.arg("-").args(arguments);
     let answer = run(command, script.as_bytes(), limit, Late::Stop)
         .map_err(|error| Failure::Other(error.to_string()))?;
     if answer.code == Some(0) {

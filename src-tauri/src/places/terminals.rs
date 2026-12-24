@@ -12,7 +12,7 @@ use super::apps::Known;
 use super::custom;
 use super::script::{Failure, tell};
 
-const FOUND: &str = "found";
+pub(super) const FOUND: &str = "found";
 
 /// How long the user's own command may take to fail. After that it is a
 /// terminal that stays open.
@@ -60,7 +60,7 @@ pub fn focus(app: Known, tty: &str) -> Result<bool, Failure> {
         Known::Terminal => include_str!("scripts/terminal-focus.applescript"),
         _ => return Err(Failure::Other("it cannot choose a tab".to_owned())),
     };
-    tell(app, script, tty).map(|said| said == FOUND)
+    tell(app, script, &[tty]).map(|said| said == FOUND)
 }
 
 /// Opens a new window that runs `program` with one plain word.
@@ -75,7 +75,7 @@ pub fn open(app: Known, program: &Path, word: &str) -> Result<(), Failure> {
         // The program closes its window at the end, because Ghostty does not.
         line.push_str(" close");
     }
-    tell(app, script, &line).map(|_| ())
+    tell(app, script, &[&line]).map(|_| ())
 }
 
 /// The same with the user's own command. `path` is the `PATH` of their shell.
@@ -141,7 +141,7 @@ fn with_command(words: Vec<String>, program: &Path, word: &str) -> Result<Vec<St
 }
 
 /// A line for any shell. `word` has to be plain letters and digits.
-fn shell_line(program: &Path, word: &str) -> Result<String, String> {
+pub fn shell_line(program: &Path, word: &str) -> Result<String, String> {
     if word.is_empty() || !word.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
         return Err("that is not a plain word".to_owned());
     }
