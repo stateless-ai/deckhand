@@ -264,3 +264,19 @@ Started 2026-12-24. Claude wrote the setup script, taking Deckhand out, the chec
 - `setup.sh` passed its tests with stand-ins, but the first real run found no compiler, updated Rust and stopped: Homebrew puts `rustup` on the PATH, but not `rustc`. The tests have that case now.
 - Running the checks at the same time made two unsteady tests visible. One was a stand-in in the details window's test. The other was only found on GitHub's slower Mac: the tests ran an unoptimized reporter, which did not get through 3 MB before its limit of 250 ms. The real one needs 8 ms, and the tests use one like it now. Another test starts 160 reporters at once, which slowed down the tests beside it, so they take turns. The real app was measured too: 1,000 events, up to 40 at once, all arrived.
 - Claude waited 12 minutes for `brew install tmux` on GitHub before the owner said that it looked stuck. Homebrew compiled everything there. A small script does it in under two minutes, once.
+- Claude proposed to drop the Mac checks on GitHub before it knew why they had failed. It was GitHub's own network that time. The owner asked whether the tests were left out because Claude could not work it out. They run on a clean Mac there now, passed at the first try, and have to pass before a merge.
+
+## Slice 14: Codex
+
+Started 2026-12-24.
+
+**Qwen**
+
+| Task                       | Result                                                                                  |
+| -------------------------- | --------------------------------------------------------------------------------------- |
+| 26: files named in a patch | Right, used as it was. Claude had stopped it halfway and only found that out afterwards |
+
+**What Claude got wrong**
+
+- It wrote nearly everything itself, also what belongs to Qwen: the titles, the options for `codex resume`, the choice of the desktop app, the line for a step and the window tests. The owner noticed.
+- The cleaned recordings gave a request another number than its call, because Codex adds a second field to requests that was not left out.

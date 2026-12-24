@@ -34,7 +34,7 @@ Someone who finds the repo can install Deckhand with one command or one download
   - secrets and personal paths, in the files and the whole history
   - the built app opens in demo mode and shows its cards, in a folder of its own
 - Our own workflows on GitHub Actions for each pull request and each push to `main`: `ci.yml` runs what needs no Mac, and `mac.yml` the rest on a clean Mac, once a pull request is ready. They can only read the code and get no secrets
-- `mac.yml` never has to pass before a merge, because GitHub is often out of Macs. When it fails, the reason is looked at
+- `ci.yml` and `mac.yml` both have to pass before a merge, set on `main` since 2026-12-24. When one fails, the reason is looked at before anything is changed
 - Everything runs on the development Mac before every push
 - An Intel Mac is told by `./setup.sh` that Deckhand needs Apple silicon
 
