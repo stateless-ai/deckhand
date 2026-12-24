@@ -157,11 +157,11 @@ Started 2026-12-24. Claude wrote tmux, the terminal, everything that starts a pr
 
 **Qwen**
 
-| Task                                       | Result                                                                                    |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| 15: skill calls for Codex                  | Lost the character after each skill and did not compile. Claude fixed it                  |
-| 16: a repo name or address                 | One small mistake that did not compile, otherwise kept                                    |
-| 17: branch name, and filling in a template | The branch name was right. The template never replaced anything, so Claude rewrote it      |
+| Task                                       | Result                                                                                |
+| ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| 15: skill calls for Codex                  | Lost the character after each skill and did not compile. Claude fixed it              |
+| 16: a repo name or address                 | One small mistake that did not compile, otherwise kept                                |
+| 17: branch name, and filling in a template | The branch name was right. The template never replaced anything, so Claude rewrote it |
 
 **What Claude got wrong**
 
