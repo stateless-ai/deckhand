@@ -148,6 +148,27 @@ fn the_last_change_is_saved_before_quitting() {
 }
 
 #[test]
+fn quitting_waits_for_a_slow_save() {
+    let folder = folder("slow");
+    let store = open_well(&folder);
+    let other = Connection::open(folder.join(FILE)).expect("the same file");
+    other.execute_batch("BEGIN IMMEDIATE").expect("locked");
+    let (sender, orders) = channel();
+    let (done, wait) = channel();
+    let save = Order::Save(vec![session("a", 1)]);
+    sender.send(save).expect("queued");
+    sender.send(Order::Finish(done)).expect("queued");
+    drop(sender);
+    let worker = thread::spawn(move || work(store, &orders, |problem| panic!("{problem}")));
+    let early = wait.recv_timeout(Duration::from_millis(200));
+    assert!(early.is_err(), "nothing is saved yet");
+    other.execute_batch("COMMIT").expect("unlocked");
+    worker.join().expect("saved");
+    wait.recv().expect("told that it is done");
+    assert_eq!(load(&folder), [session("a", 1)]);
+}
+
+#[test]
 fn a_failed_save_is_reported_once() {
     let store = open_well(&folder("failing"));
     store

@@ -43,6 +43,11 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - Bring into Deckhand: quit the old copy, confirm it is gone, then resume.
 - No documented link was found for opening a local folder or an existing session in Claude desktop, or a thread in Codex desktop. Test, and fall back to bringing the app forward.
 
+## Saving
+
+- Cards are saved in `deckhand.db`, in the app's data folder, readable only by the user. A damaged file is kept under another name, and the deck starts empty.
+- While Deckhand is closed, the reporter writes its messages to `missed.jsonl` in the same folder, up to 2 MB. It never creates that file, so nothing is written where Deckhand has not run. Deckhand reads it when it starts and then empties it.
+
 ## Notifications
 
 - Tauri's plugin documents click actions as mobile only. Choose in slice 8 between no click action and a small native macOS module.
@@ -59,7 +64,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 ## Working method
 
 - The Qwen command also gets `--no-mcp`, because `--tools` does not block MCP tools.
-- Approved dependencies beyond the original stack: `serde`, `serde_json`, `jsdom`, the official Vite plugins for React and Tailwind, and Tauri's single-instance, dialog, opener and notification plugins. `libc` since slice 3, to find the process that called the reporter and to check who connects.
+- Approved dependencies beyond the original stack: `serde`, `serde_json`, `jsdom`, the official Vite plugins for React and Tailwind, and Tauri's single-instance, dialog, opener and notification plugins. `libc` since slice 3, to find the process that called the reporter and to check who connects. `rusqlite` with its own SQLite since slice 6, to save the cards.
 - Demo data is fixed in slice 1 and runs through the real state machine from slice 2.
 - The two design directions are the first task of slice 1, after its plan is approved.
 
@@ -68,4 +73,4 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 ## Open
 
 - Codex is installed on the development Mac since 2026-12-23, but not signed in. Recording it needs the owner to sign in.
-- A session started from the Claude desktop app's own window has not been tried yet, above all its permission prompts. Left open when slice 3 was merged.
+- A session started from the Claude desktop app's own window gets its card (tried in slice 6 with a short answer). Its permission prompts and closing it have not been tried yet.

@@ -81,7 +81,6 @@ One new dependency, already in the original spec: `rusqlite`, with SQLite built 
 - Every recording gives the same cards with a restart at any point in it
 - The desktop app kept the processes of its sessions for hours, so the rule for "Ended unexpectedly" did not have to change
 - In the window, after a restart: a working card, a finished one, and one that says "Ended unexpectedly", all as they should be
-
-Still to do: a session from the Claude desktop app's own window. It needs the owner to allow control of that app.
+- A session started in the Claude desktop app's own window got its card, with the right process, model and answer, and said "Finished". Only a short answer was tried there, no permission prompt and no closing
 
 Known limit: events are caught up only from sessions that use the reporter of this version. Deckhand replaces the old one when it starts.

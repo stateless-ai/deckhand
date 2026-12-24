@@ -38,6 +38,16 @@ enum Problem {
     Other(String),
 }
 
+impl Problem {
+    fn reason(self) -> String {
+        match self {
+            Self::Newer => "a newer version of the app saved them".into(),
+            Self::ReadOnly => "their file is read-only".into(),
+            Self::Damaged(reason) | Self::Other(reason) => reason,
+        }
+    }
+}
+
 impl From<rusqlite::Error> for Problem {
     fn from(error: rusqlite::Error) -> Self {
         match error.sqlite_error_code() {
@@ -58,12 +68,18 @@ impl Store {
             Err(Problem::Damaged(reason)) => {
                 eprintln!("The saved cards are damaged: {reason}");
                 return match set_aside(&path) {
-                    Ok(name) => (
-                        open(&path).ok(),
-                        Some(format!(
+                    Ok(name) => {
+                        let notice = format!(
                             "The saved cards were damaged, so the deck starts empty. The old file is kept as {name}."
-                        )),
-                    ),
+                        );
+                        match open(&path) {
+                            Ok(store) => (Some(store), Some(notice)),
+                            Err(problem) => (
+                                None,
+                                Some(format!("{notice} {}", cannot_save(&problem.reason()))),
+                            ),
+                        }
+                    }
                     Err(error) => (None, Some(cannot_save(&error.to_string()))),
                 };
             }
@@ -71,14 +87,7 @@ impl Store {
         };
         match opened {
             Ok(store) => (Some(store), None),
-            Err(Problem::Newer) => (
-                None,
-                Some(cannot_save("a newer version of the app saved them")),
-            ),
-            Err(Problem::ReadOnly) => (None, Some(cannot_save("their file is read-only"))),
-            Err(Problem::Damaged(reason) | Problem::Other(reason)) => {
-                (None, Some(cannot_save(&reason)))
-            }
+            Err(problem) => (None, Some(cannot_save(&problem.reason()))),
         }
     }
 
