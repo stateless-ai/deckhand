@@ -1,6 +1,6 @@
 # Security and privacy
 
-Deckhand sees what your coding sessions do, and it adds hooks to Claude Code's settings. This page says how it is kept safe, and what is stored where. Checked against the code on 2026-12-24.
+Deckhand sees what your coding sessions do, and it adds hooks to the settings of Claude Code and Codex. This page says how it is kept safe, and what is stored where. Checked against the code on 2026-12-24.
 
 ## What leaves your Mac
 
@@ -17,16 +17,19 @@ Everything is in `~/Library/Application Support/app.deckhand.desktop`, a folder 
 | `deckhand.db`                                   | The cards: folder, status, tool and the newest message of the agent, at most 2,000 characters | Until the card goes away, 30 minutes after its session finished or with the x |
 | `missed.jsonl`                                  | What happened while Deckhand was closed, up to 2 MB                                           | Until Deckhand opens                                                          |
 | `settings.json`                                 | Your choices                                                                                  | Until you take Deckhand out                                                   |
+| `codex-reports`                                 | Nothing. It is there once Codex has reported something                                        | Until Deckhand adds new entries for Codex                                     |
 | `deckhand.sock`                                 | Nothing. The hooks report here, and only programs of your own user are heard                  | While Deckhand is open                                                        |
 | `deckhand-report`, `open-agent.sh`, `tmux.conf` | The program the hooks call, and what shows an agent in a terminal                             | Written again at each start                                                   |
 
 A damaged `deckhand.db` is kept under another name until you delete it.
 
-Conversations stay where Claude Code keeps them. Deckhand reads them for titles, for the list of earlier conversations and for the window that shows one. It does not copy them.
+Conversations stay where Claude Code and Codex keep them. Deckhand reads them for titles, for the list of earlier conversations and for the window that shows one. It does not copy them.
 
 `./setup.sh --uninstall` removes all of it. See the [README](../README.md#uninstall).
 
-## Claude Code's settings
+## The settings of Claude Code and Codex
+
+These are `settings.json` of Claude Code and `hooks.json` of Codex. Codex's `config.toml` is never changed.
 
 - Only Deckhand's own entries are added or removed. Everything else keeps its value and order
 - A backup is made beside the file before each change

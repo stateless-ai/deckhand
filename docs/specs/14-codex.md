@@ -1,6 +1,6 @@
 # Slice 14: Codex
 
-Status: approved 2026-12-24, being built
+Status: done 2026-12-24, except for what is listed in `docs/codex-gaps.md`
 
 Codex sessions get the same cards as Claude Code: they show up by themselves, with their status, conversation and a button that goes to them. From the terminal and from the desktop app.
 
