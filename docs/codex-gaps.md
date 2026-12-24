@@ -36,4 +36,4 @@ An update of Codex can change these:
 
 ## Not built
 
-- The conversation does not show the text of a question that Codex asked. The card still says "Asked a question"
+- The conversation shows the first question that Codex asked, but not its choices, and not what the user answered

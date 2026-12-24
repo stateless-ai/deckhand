@@ -63,18 +63,15 @@ fn after_cd(command: &str) -> &str {
 
 /// `Asked: …` for the first question, if there is one.
 fn ask(input: &Value) -> String {
-    let question = input
-        .get("questions")
-        .and_then(Value::as_array)
-        .and_then(|questions| questions.first())
-        .and_then(|item| item.get("question"))
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|question| !question.is_empty());
-    match question {
-        Some(question) => format!("Asked: {}", short(question)),
+    let first = input.pointer("/questions/0");
+    match first.and_then(|first| text(first, "question")) {
+        Some(question) => asked(&question),
         None => "Asked a question".to_owned(),
     }
+}
+
+pub fn asked(question: &str) -> String {
+    format!("Asked: {}", short(question))
 }
 
 /// `Used …` for a tool from an MCP server.
