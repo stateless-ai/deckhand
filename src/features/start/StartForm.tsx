@@ -10,10 +10,9 @@ import {
 } from "../../lib/agents";
 import { formatWait } from "../../lib/format";
 import type { WorkRow } from "../../lib/my-work";
-import type { Tool } from "../../lib/session";
+import type { AgentName } from "../../lib/settings";
 import { useNow } from "../../lib/use-now";
-import { ToolChoice } from "./ToolChoice";
-import { placeFor, type Where, WhereChoice } from "./WhereChoice";
+import { AgentChoice, offered } from "./AgentChoice";
 
 const button = "rounded-card border border-line px-2 py-1 text-small text-ink";
 const field =
@@ -34,8 +33,7 @@ export function StartForm({
   onStarted: (agent: string) => void;
 }) {
   const [form, setForm] = useState<StartFormData | null>(null);
-  const [chosen, setChosen] = useState<Tool | null>(null);
-  const [chosenWhere, setChosenWhere] = useState<Where>("deckhand");
+  const [chosen, setChosen] = useState<AgentName | null>(null);
   const [prompt, setPrompt] = useState("");
   const [branch, setBranch] = useState("");
   const [conversation, setConversation] = useState<string | null>(null);
@@ -77,14 +75,13 @@ export function StartForm({
     }
   }
 
-  const tool = chosen ?? form?.tools[0] ?? null;
-  const desktops = form?.desktops ?? [];
-  const where = placeFor(chosenWhere, tool, form);
+  const all = offered(form);
+  const agent = all.find(({ name }) => name === chosen) ?? all[0] ?? null;
   const isIssue = row.branch === null;
   // The desktop apps only get new ones.
   const earlier =
-    where === "deckhand"
-      ? (form?.conversations ?? []).filter((one) => one.tool === tool)
+    agent !== null && !agent.isDesktop
+      ? (form?.conversations ?? []).filter(({ tool }) => tool === agent.tool)
       : [];
   const resumed = earlier.some(({ id }) => id === conversation)
     ? conversation
@@ -114,17 +111,9 @@ export function StartForm({
       {form !== null &&
         form.problem === null &&
         form.folder !== null &&
-        tool !== null && (
+        agent !== null && (
           <>
-            <ToolChoice tools={form.tools} value={tool} onChange={setChosen} />
-            {desktops.includes(tool) && (
-              <WhereChoice
-                tool={tool}
-                hasTerminal={form.terminals.includes(tool)}
-                value={where}
-                onChange={setChosenWhere}
-              />
-            )}
+            <AgentChoice all={all} value={agent} onChange={setChosen} />
             {earlier.length > 0 && (
               <fieldset className="flex max-h-40 flex-col gap-1 overflow-y-auto text-small">
                 <legend className="text-ink-soft">Conversation</legend>
@@ -199,9 +188,10 @@ export function StartForm({
             type="button"
             aria-disabled={busy !== null}
             onClick={() => {
-              if (form.folder !== null && tool !== null) {
+              if (form.folder !== null && agent !== null) {
+                const { tool, isDesktop } = agent;
                 attempt("Starting…", async () => {
-                  if (where === "desktop") {
+                  if (isDesktop) {
                     await startItemInDesktop(row, { tool, branch, prompt });
                     onCancel();
                     return;

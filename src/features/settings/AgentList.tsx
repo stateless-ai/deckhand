@@ -1,11 +1,5 @@
 import type { AgentName } from "../../lib/settings";
-
-const agents: { name: AgentName; label: string }[] = [
-  { name: "claude", label: "Claude Code" },
-  { name: "claudeDesktop", label: "Claude desktop" },
-  { name: "codex", label: "Codex" },
-  { name: "codexDesktop", label: "Codex desktop" },
-];
+import { agents } from "../../lib/tool-look";
 
 export function AgentList({
   chosen,

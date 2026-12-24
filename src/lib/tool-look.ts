@@ -1,9 +1,33 @@
 import type { Place, Tool } from "./session";
+import type { AgentName } from "./settings";
 
 export const toolLook: Record<Tool, { label: string; color: string }> = {
   claude: { label: "Claude Code", color: "text-claude" },
   codex: { label: "Codex", color: "text-codex" },
 };
+
+/** The four that can be used, in the order they are shown everywhere. */
+export const agents: readonly {
+  name: AgentName;
+  label: string;
+  tool: Tool;
+  isDesktop: boolean;
+}[] = [
+  { name: "claude", label: "Claude Code", tool: "claude", isDesktop: false },
+  {
+    name: "claudeDesktop",
+    label: "Claude desktop",
+    tool: "claude",
+    isDesktop: true,
+  },
+  { name: "codex", label: "Codex", tool: "codex", isDesktop: false },
+  {
+    name: "codexDesktop",
+    label: "Codex desktop",
+    tool: "codex",
+    isDesktop: true,
+  },
+];
 
 const desktops: Record<Tool, string> = {
   claude: "Claude desktop",

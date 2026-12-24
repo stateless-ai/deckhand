@@ -147,6 +147,7 @@ it("shows no choice of agent when there is one", async () => {
     ...options,
     tools: ["claude"],
     desktops: [],
+    terminals: ["claude"],
   });
   show();
   await screen.findByRole("button", { name: "one" });
@@ -156,9 +157,7 @@ it("shows no choice of agent when there is one", async () => {
 it("starts in Claude desktop with the prompt, and closes", async () => {
   const onClose = vi.fn();
   const onStarted = show(onClose);
-  fireEvent.click(
-    await screen.findByRole("radio", { name: "In Claude desktop" }),
-  );
+  fireEvent.click(await screen.findByRole("radio", { name: "Claude desktop" }));
   const prompt = screen.getByRole("textbox", { name: "Prompt" });
   fireEvent.change(prompt, { target: { value: "Fix it" } });
   press("one");
@@ -172,27 +171,17 @@ it("starts in Claude desktop with the prompt, and closes", async () => {
   expect(onStarted).not.toHaveBeenCalled();
 });
 
-it("runs Codex in Deckhand, whatever was chosen for Claude Code", async () => {
-  const onStarted = show();
-  fireEvent.click(
-    await screen.findByRole("radio", { name: "In Claude desktop" }),
-  );
-  fireEvent.click(screen.getByRole("radio", { name: "Codex" }));
-  expect(screen.queryByRole("radio", { name: "In Claude desktop" })).toBeNull();
-  press("one");
-  await waitFor(() => expect(onStarted).toHaveBeenCalled());
-  expect(startInDesktop).not.toHaveBeenCalled();
-});
-
-it("starts Codex in its own app when that is there", async () => {
-  const desktops = ["claude", "codex"] as const;
+it("shows all four at once, and starts Codex in its own app", async () => {
   vi.mocked(loadStartOptions).mockResolvedValue({
     ...options,
-    desktops: [...desktops],
+    desktops: ["claude", "codex"],
   });
   show();
-  fireEvent.click(await screen.findByRole("radio", { name: "Codex" }));
-  fireEvent.click(screen.getByRole("radio", { name: "In Codex desktop" }));
+  const last = await screen.findByRole("radio", { name: "Codex desktop" });
+  const names = ["Claude Code", "Claude desktop", "Codex", "Codex desktop"];
+  const all = screen.getAllByRole("radio");
+  expect(all.map((one) => one.closest("label")?.textContent)).toEqual(names);
+  fireEvent.click(last);
   press("one");
   const sent = { tool: "codex", folder: "/code/one", prompt: "" };
   await waitFor(() => expect(startInDesktop).toHaveBeenCalledWith(sent));
@@ -206,8 +195,8 @@ it("only offers the desktop app when the terminal one is not used", async () => 
     terminals: [],
   });
   show();
-  expect(await screen.findByText("In Claude desktop")).toBeInTheDocument();
-  expect(screen.queryByRole("radio", { name: "In Deckhand" })).toBeNull();
+  expect(await screen.findByText("Claude desktop")).toBeInTheDocument();
+  expect(screen.queryByRole("radio")).toBeNull();
   press("one");
   const sent = { tool: "claude", folder: "/code/one", prompt: "" };
   await waitFor(() => expect(startInDesktop).toHaveBeenCalledWith(sent));
@@ -219,5 +208,5 @@ it("does not offer Claude desktop when it is not installed", async () => {
   vi.mocked(loadStartOptions).mockResolvedValue(without);
   show();
   await screen.findByRole("button", { name: "one" });
-  expect(screen.queryByRole("radio", { name: "In Claude desktop" })).toBeNull();
+  expect(screen.queryByRole("radio", { name: "Claude desktop" })).toBeNull();
 });
