@@ -210,4 +210,18 @@ mod tests {
         assert!(numbers(data, &Settings::default()).is_empty());
         assert!(read(json!({ "search": null }), &Settings::default()).is_err());
     }
+
+    /// Asks the real GitHub: `cargo test counts_real_work -- --ignored --nocapture`.
+    /// Prints no names. `HIDE` holds an owner to leave out.
+    #[test]
+    #[ignore = "needs a network and a signed-in gh"]
+    fn it_counts_real_work() {
+        let gh = crate::tools::find().gh;
+        let hide = std::env::var("HIDE").unwrap_or_default();
+        for group in [Group::Mine, Group::Reviews, Group::Issues] {
+            let work = load(gh.as_deref(), group, &hiding(&[&hide]));
+            let count = work.map(|work| (work.rows.len(), work.more));
+            println!("{group:?}: {count:?}");
+        }
+    }
 }
