@@ -150,7 +150,7 @@ describe("setup.sh", () => {
     expect(run().code).toBe(0);
   });
 
-  it("installs what is missing", () => {
+  it("installs what the build needs, and only names the rest", () => {
     const missing = Object.keys(tools).filter((name) => name !== "brew");
     const { run } = mac(missing);
     const result = run();
@@ -159,23 +159,25 @@ describe("setup.sh", () => {
       "brew install node",
       "brew install pnpm",
       "brew install rustup",
-      "brew install tmux",
-      "brew install gh",
-      "brew install --cask claude-code",
     ]);
-    expect(result.text).toContain("Codex is not installed");
+    for (const what of ["--cask claude-code", "--cask codex", "tmux", "gh"]) {
+      expect(result.text).toContain(`To add it: brew install ${what}\n`);
+    }
   });
 
   it.each([
-    ["y\n", true],
-    ["\n", false],
-    ["n\n", false],
-    ["", false],
-  ])("asks about Codex, answer %j", (answer, wanted) => {
+    ["y\ny\ny\ny\n", ["--cask claude-code", "--cask codex", "tmux", "gh"]],
+    ["n\nyes\n\ny\n", ["--cask codex", "gh"]],
+    ["\n\n\n\n", []],
+    ["", []],
+  ])("asks about each tool for agents, answers %j", (answers, wanted) => {
     const env = { DECKHAND_ANSWERS: "1" };
-    const result = mac(["codex"]).run([], env, answer);
+    const missing = ["claude", "codex", "tmux", "gh"];
+    const result = mac(missing).run([], env, answers);
     expect(result.code).toBe(0);
-    expect(result.installs.includes("brew install --cask codex")).toBe(wanted);
+    expect(result.installs).toEqual(
+      wanted.map((what) => `brew install ${what}`),
+    );
   });
 
   it("puts newer tools beside those that are too old", () => {
@@ -223,7 +225,7 @@ describe("setup.sh", () => {
   });
 
   it.each([
-    [{ BREW_FAILS: "tmux" }, ["tmux"], "tmux could not be installed"],
+    [{ BREW_FAILS: "node" }, ["node"], "Node could not be installed"],
     [{ NO_APPLE_TOOLS: "2" }, [], "Command Line Tools are missing"],
     [{ MACOS: "13.7" }, [], "needs macOS 14"],
     [{ SYSTEM: "Linux" }, [], "is a Mac app"],

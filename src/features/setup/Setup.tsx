@@ -13,8 +13,8 @@ import { AllowCodex } from "./AllowCodex";
 
 const titles = {
   welcome: `Welcome to ${APP_NAME}`,
-  tools: "What is installed",
   agents: "Your agents",
+  tools: "What is installed",
   codex: "Allow Codex",
   repos: "Your repos",
   terminal: "Your terminal",
@@ -23,8 +23,8 @@ const titles = {
 type PageName = keyof typeof titles;
 const ALL: readonly PageName[] = [
   "welcome",
-  "tools",
   "agents",
+  "tools",
   "codex",
   "repos",
   "terminal",
@@ -96,11 +96,6 @@ export function Setup({
           </p>
         )}
         {page === "welcome" && <Welcome onTryDemo={onTryDemo} />}
-        {page === "tools" && (
-          <Page text="Only Claude Code is needed. The others add something each. Deckhand installs nothing by itself.">
-            <ToolList />
-          </Page>
-        )}
         {page === "agents" && (
           <WithSettings settings={state?.settings ?? null}>
             {({ agents }) => (
@@ -109,6 +104,15 @@ export function Setup({
                   chosen={agents}
                   onSave={(next) => change("agents", next)}
                 />
+              </Page>
+            )}
+          </WithSettings>
+        )}
+        {page === "tools" && (
+          <WithSettings settings={state?.settings ?? null}>
+            {({ agents }) => (
+              <Page text="What you picked, and the tools around it. For anything that is missing, it says what to type in a terminal. Deckhand installs nothing by itself.">
+                <ToolList agents={agents} />
               </Page>
             )}
           </WithSettings>

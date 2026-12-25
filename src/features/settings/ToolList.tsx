@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { problemFrom } from "../../lib/agents";
-import { type InstalledTool, loadTools } from "../../lib/settings";
+import {
+  type AgentName,
+  agentNameSchema,
+  type InstalledTool,
+  loadTools,
+} from "../../lib/settings";
 import { button } from "./look";
 import { ToolRow } from "./ToolRow";
 
 /** What Deckhand works with, and whether it is there. */
-export function ToolList() {
+export function ToolList({ agents }: { agents: readonly AgentName[] }) {
   const [tools, setTools] = useState<InstalledTool[] | null>(null);
   const [isLooking, setIsLooking] = useState(true);
   const [problem, setProblem] = useState<string | null>(null);
@@ -36,9 +41,17 @@ export function ToolList() {
     <div className="flex flex-col gap-2">
       {tools !== null && (
         <ul>
-          {tools.map((tool) => (
-            <ToolRow key={tool.id} tool={tool} />
-          ))}
+          {tools
+            .filter((tool) => {
+              const { id } = tool;
+              return (
+                !agentNameSchema.options.some((name) => name === id) ||
+                agents.some((name) => name === id)
+              );
+            })
+            .map((tool) => (
+              <ToolRow key={tool.id} tool={tool} />
+            ))}
         </ul>
       )}
       {problem !== null && (

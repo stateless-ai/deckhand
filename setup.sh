@@ -166,20 +166,25 @@ get_build_tools() {
   rust_fits || stop "Rust is too old for $NAME." "Run: rustup update stable"
 }
 
+# What agents need. Only the user knows which of it they want.
 get_used_tools() {
-  has tmux || install tmux tmux
-  has gh || install "the GitHub command line, gh," gh
-  find_claude || install "Claude Code" --cask claude-code
-  has codex && return
+  find_claude || offer "Claude Code" "a coding agent" --cask claude-code
+  has codex || offer Codex "a coding agent" --cask codex
+  has tmux || offer tmux "to run agents in the cards" tmux
+  has gh || offer gh "for pull requests and issues" gh
+}
+
+offer() {
+  local title=$1 use=$2 answer=
+  shift 2
   # Nobody can answer without a terminal.
   if [ ! -t 0 ] && [ -z "${DECKHAND_ANSWERS:-}" ]; then
-    say "Codex is not installed. $NAME works without it."
+    say "$title is not installed ($use). To add it: brew install $*"
     return
   fi
-  local answer=
-  read -r -p "Codex is not installed, and $NAME works without it. Install it? [y/N] " answer || true
+  read -r -p "$title is not installed ($use). Install it? [y/N] " answer || true
   case "$answer" in
-    y | Y | yes | Yes) install Codex --cask codex ;;
+    y | Y | yes | Yes) install "$title" "$@" ;;
   esac
 }
 
