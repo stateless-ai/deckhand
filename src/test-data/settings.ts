@@ -1,4 +1,4 @@
-import type { Settings, SettingsState } from "../lib/settings";
+import type { Settings, SettingsState, ToolsState } from "../lib/settings";
 
 export function settings(over: Partial<Settings> = {}): Settings {
   return {
@@ -20,28 +20,77 @@ export function settings(over: Partial<Settings> = {}): Settings {
 export function fakeSettings(over: Partial<Settings> = {}) {
   let state: SettingsState = { settings: settings(over), problem: null };
   let send: (state: SettingsState) => void = () => {};
+  let sendTools: (state: ToolsState) => void = () => {};
+  let installs: ToolsState["installs"] = {};
   const calls: [string, unknown][] = [];
   const refusals = new Map<string, string>();
   const added = new Set<string>();
-  /** Installing goes well, but nothing is there afterwards. */
-  let isLost = false;
+  /** Why installing fails. */
+  let failure: string | null = null;
+
+  function sender<State>(args: unknown): (state: State) => void {
+    const { output } = args as { output: { id: number } };
+    let index = 0;
+    return (message) => {
+      const run = Reflect.get(window, "__TAURI_INTERNALS__").runCallback;
+      run(output.id, { message, index });
+      index += 1;
+    };
+  }
+
+  const known = ["claude", "claudeDesktop", "codex", "codexDesktop"] as const;
+  const isThere = (id: string) =>
+    ["claude", "claudeDesktop", "codex"].includes(id) || added.has(id);
+  let isHidden = false;
+  const tools = (): ToolsState => ({
+    agents: known.filter(isThere),
+    tools: isHidden
+      ? null
+      : [...known, "tmux" as const].map((id) => ({
+          id,
+          isFound: isThere(id),
+          about: id === "claude" ? "Version 2.1.358" : null,
+          note: null,
+          command: null,
+          canInstall: !isThere(id),
+        })),
+    isLooking: false,
+    installs,
+  });
+
+  /** As if installing it went on, from this window or another one. */
+  function install(
+    id: string,
+    installing: ToolsState["installs"][string]["installing"],
+    problem: string | null = null,
+  ) {
+    if (installing === null && problem === null) added.add(id);
+    installs = { ...installs, [id]: { installing, problem } };
+    sendTools(tools());
+  }
 
   function answer(command: string, args: unknown): unknown {
     calls.push([command, args]);
     const refusal = refusals.get(command);
     if (refusal !== undefined) return Promise.reject(refusal);
     switch (command) {
-      case "watch_settings": {
-        const { output } = args as { output: { id: number } };
-        let index = 0;
-        send = (next) => {
-          const run = Reflect.get(window, "__TAURI_INTERNALS__").runCallback;
-          run(output.id, { message: next, index });
-          index += 1;
-        };
+      case "watch_settings":
+        send = sender(args);
         send(state);
         return null;
-      }
+      case "watch_tools":
+        sendTools = sender(args);
+        sendTools(tools());
+        return null;
+      case "look_for_tools":
+        sendTools(tools());
+        return null;
+      case "install_tools":
+        for (const id of (args as { tools: string[] }).tools) {
+          const isGoing = installs[id]?.installing != null;
+          if (!isThere(id) && !isGoing) install(id, null, failure);
+        }
+        return null;
       case "get_repo_folders":
         return state.settings.repoFolders.map((folder) => ({
           folder,
@@ -56,43 +105,11 @@ export function fakeSettings(over: Partial<Settings> = {}) {
           { id: "ghostty", name: "Ghostty" },
           { id: "terminal", name: "Terminal" },
         ];
-      case "get_agents":
-        return ["claude", "claudeDesktop", "codex"];
       case "get_file_apps":
         return [
           { id: "a.one", name: "One" },
           { id: "b.two", name: "Two" },
         ];
-      case "get_tools":
-        return [
-          {
-            id: "claude",
-            isFound: true,
-            about: "Version 2.1.358",
-            note: null,
-            command: null,
-            canInstall: false,
-          },
-          ...["claudeDesktop", "codex"].map((id) => ({
-            id,
-            isFound: true,
-            about: null,
-            note: null,
-            command: null,
-            canInstall: false,
-          })),
-          ...["codexDesktop", "tmux"].map((id) => ({
-            id,
-            isFound: added.has(id),
-            about: null,
-            note: null,
-            command: null,
-            canInstall: !added.has(id),
-          })),
-        ];
-      case "install_tool":
-        if (!isLost) added.add((args as { tool: string }).tool);
-        return null;
       default:
         return null;
     }
@@ -107,8 +124,13 @@ export function fakeSettings(over: Partial<Settings> = {}) {
   return {
     answer,
     edit,
-    loseInstalls: () => {
-      isLost = true;
+    install,
+    /** The agents are known, but not more about each tool. */
+    hideTools: () => {
+      isHidden = true;
+    },
+    failInstalls: (why: string | null) => {
+      failure = why;
     },
     refuse: (command: string, why: string | null) => {
       if (why === null) refusals.delete(command);

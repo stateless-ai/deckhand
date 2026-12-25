@@ -58,38 +58,75 @@ it("saves a choice at once and says so", async () => {
   expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
 });
 
-const installCodex = "Install Codex desktop";
+const codexDesktop = () =>
+  screen.findByRole("checkbox", { name: /^Codex desktop/ });
+const missing = "Codex desktop (not installed)";
 
-it("installs a missing agent once it is checked", async () => {
+it("installs a missing agent as soon as it is checked", async () => {
   const core = await open({ agents: ["claude"] });
-  const box = await screen.findByRole("checkbox", {
-    name: "Codex desktop (not installed)",
-  });
-  expect(screen.queryByRole("button", { name: installCodex })).toBeNull();
-  fireEvent.click(box);
-  act(() => core.edit({ agents: ["claude", "codexDesktop"] }));
-  const install = await screen.findByRole("button", { name: installCodex });
-  expect(core.of("install_tool")).toEqual([]);
-  fireEvent.click(install);
-  expect(
-    await screen.findByRole("checkbox", { name: "Codex desktop" }),
-  ).toBeChecked();
-  expect(core.of("install_tool")).toMatchObject([{ tool: "codexDesktop" }]);
-  expect(screen.queryByRole("button", { name: installCodex })).toBeNull();
+  expect(await codexDesktop()).toHaveAccessibleName(missing);
+  expect(screen.queryByRole("button", { name: /^Install/ })).toBeNull();
+  await act(async () => fireEvent.click(await codexDesktop()));
+  expect(core.of("change_setting")).toEqual([
+    { key: "agents", value: ["claude", "codexDesktop"] },
+  ]);
+  expect(core.of("install_tools")).toEqual([{ tools: ["codexDesktop"] }]);
+  expect(await codexDesktop()).toHaveAccessibleName("Codex desktop");
+  expect(await codexDesktop()).toBeChecked();
+});
+
+it("shows an install before more is known about the agent", async () => {
+  const core = await open({ agents: ["claude", "codexDesktop"] });
+  core.hideTools();
+  act(() => core.install("codexDesktop", { step: "waiting", megabytes: null }));
+  expect(screen.getByText("Waiting…")).toBeInTheDocument();
+});
+
+it("follows an install that began in the setup", async () => {
+  const core = await open({ agents: ["claude", "codexDesktop"] });
+  await screen.findByRole("button", { name: "Install Codex desktop" });
+  act(() =>
+    core.install("codexDesktop", { step: "downloading", megabytes: 12 }),
+  );
+  expect(screen.getByText("Downloading… 12 MB")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Install/ })).toBeNull();
+  act(() => core.install("codexDesktop", null));
+  expect(await codexDesktop()).toHaveAccessibleName("Codex desktop");
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(core.of("install_tools")).toEqual([]);
+});
+
+it("installs nothing that is there, is unchecked or was not saved", async () => {
+  const core = await open({ agents: ["claude", "codexDesktop"] });
+  const click = async (name: string) =>
+    act(async () => fireEvent.click(screen.getByRole("checkbox", { name })));
+  await codexDesktop();
+  await click("Codex");
+  await click(missing);
+  core.refuse("change_setting", "The disk is full");
+  await click(missing);
+  expect(screen.getByRole("alert")).toHaveTextContent("The disk is full");
+  expect(core.of("change_setting")).toHaveLength(3);
+  expect(core.of("install_tools")).toEqual([]);
 });
 
 it("says why an agent was not installed, and tries again", async () => {
-  const core = await open({ agents: ["codexDesktop"] });
-  core.refuse("install_tool", "No internet");
-  fireEvent.click(await screen.findByRole("button", { name: installCodex }));
+  const core = await open({ agents: ["claude"] });
+  core.failInstalls("No internet");
+  await act(async () => fireEvent.click(await codexDesktop()));
   expect(await screen.findByRole("alert")).toHaveTextContent("No internet");
-  core.refuse("install_tool", null);
+  core.failInstalls(null);
   fireEvent.click(
     screen.getByRole("button", { name: "Try again to install Codex desktop" }),
   );
-  expect(
-    await screen.findByRole("checkbox", { name: "Codex desktop" }),
-  ).toBeInTheDocument();
+  expect(await codexDesktop()).toHaveAccessibleName("Codex desktop");
+});
+
+it("looks again when the user comes back to the window", async () => {
+  const core = await open();
+  expect(core.of("look_for_tools")).toHaveLength(0);
+  fireEvent.focus(window);
+  expect(core.of("look_for_tools")).toHaveLength(1);
 });
 
 it("saves which agents are in use, or says why not", async () => {

@@ -67,26 +67,36 @@ const toolSchema = z.object({
 });
 export type InstalledTool = z.infer<typeof toolSchema>;
 
-/** Calls onState with the settings now and after every change, also one made in
- * the file by hand, until the returned function is called. */
-export function watchSettings(
-  onState: (state: SettingsState) => void,
+/** Calls onState now and after every change, until the returned function is
+ * called. */
+function watch<State>(
+  command: string,
+  schema: z.ZodType<State>,
+  onState: (state: State) => void,
   onError: (error: unknown) => void,
 ): () => void {
   let stopped = false;
   const output = new Channel<unknown>();
   output.onmessage = (payload) => {
     if (stopped) return;
-    const state = stateSchema.safeParse(payload);
+    const state = schema.safeParse(payload);
     if (state.success) onState(state.data);
     else onError(state.error);
   };
-  invoke("watch_settings", { output }).catch((error: unknown) => {
+  invoke(command, { output }).catch((error: unknown) => {
     if (!stopped) onError(error);
   });
   return () => {
     stopped = true;
   };
+}
+
+/** Follows the settings, also when the file is changed by hand. */
+export function watchSettings(
+  onState: (state: SettingsState) => void,
+  onError: (error: unknown) => void,
+): () => void {
+  return watch("watch_settings", stateSchema, onState, onError);
 }
 
 /** Saves one setting. Rejects with the reason when it cannot be used. */
@@ -105,35 +115,49 @@ export async function removeRepoFolder(folder: string): Promise<void> {
   await invoke("remove_repo_folder", { folder });
 }
 
-/** The agents that are on this Mac. */
-export async function loadAgents(): Promise<AgentName[]> {
-  return z.array(agentNameSchema).parse(await invoke("get_agents"));
-}
-
-/** Looks for all of them again. */
-export async function loadTools(): Promise<InstalledTool[]> {
-  return z.array(toolSchema).parse(await invoke("get_tools"));
-}
-
-const progressSchema = z.object({
-  step: z.enum(["preparing", "downloading", "installing"]),
-  /** How much was downloaded, as far as it is known. */
-  megabytes: z.number().nullable(),
+const installSchema = z.object({
+  /** Null when it is not being installed. */
+  installing: z
+    .object({
+      step: z.enum(["waiting", "preparing", "downloading", "installing"]),
+      /** How much was downloaded, as far as it is known. */
+      megabytes: z.number().nullable(),
+    })
+    .nullable(),
+  /** Why it was not installed. */
+  problem: z.string().nullable(),
 });
-export type InstallProgress = z.infer<typeof progressSchema>;
 
-/** Installs it with Homebrew. Rejects with the reason when that fails. */
-export async function installTool(
-  tool: InstalledTool["id"],
-  onProgress: (progress: InstallProgress) => void,
+const toolsSchema = z.object({
+  /** The agents on this Mac. Null until they were looked for. */
+  agents: z.array(agentNameSchema).nullable(),
+  /** More about each tool. It comes a little later. */
+  tools: z.array(toolSchema).nullable(),
+  isLooking: z.boolean(),
+  /** How installing goes, by the id of the tool. */
+  installs: z.record(z.string(), installSchema),
+});
+export type ToolsState = z.infer<typeof toolsSchema>;
+
+/** Follows what is on this Mac and what is being installed, in any window. It
+ * is looked for again at the start. */
+export function watchTools(
+  onState: (state: ToolsState) => void,
+  onError: (error: unknown) => void,
+): () => void {
+  return watch("watch_tools", toolsSchema, onState, onError);
+}
+
+export async function lookForTools(): Promise<void> {
+  await invoke("look_for_tools");
+}
+
+/** Installs those that are missing, one after another. How it goes comes from
+ * watchTools. */
+export async function installTools(
+  tools: readonly InstalledTool["id"][],
 ): Promise<void> {
-  const output = new Channel<unknown>();
-  output.onmessage = (payload) => {
-    const progress = progressSchema.safeParse(payload);
-    if (progress.success) onProgress(progress.data);
-    else console.error("Not understood how installing goes", progress.error);
-  };
-  await invoke("install_tool", { tool, output });
+  await invoke("install_tools", { tools });
 }
 
 export async function openSettings(): Promise<void> {

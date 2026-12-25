@@ -132,14 +132,12 @@ it("installs what was picked and is missing, and tmux for the cards", async () =
   const codex = await box("Codex desktop (not installed)");
   expect(codex).not.toBeChecked();
   await act(async () => fireEvent.click(codex));
-  expect(core.of("install_tool")).toEqual([]);
+  expect(core.of("install_tools")).toEqual([]);
   await click("Next");
   expect(title()).toBe("What is installed");
-  await waitFor(() => expect(core.of("install_tool")).toHaveLength(2));
-  const asked = core
-    .of("install_tool")
-    .map((args) => (args as { tool: string }).tool);
-  expect(asked).toEqual(["codexDesktop", "tmux"]);
+  expect(core.of("install_tools")).toEqual([
+    { tools: ["claude", "claudeDesktop", "codex", "codexDesktop", "tmux"] },
+  ]);
   await waitFor(() => expect(screen.queryByText("Missing")).toBeNull());
 });
 
@@ -152,30 +150,35 @@ it("installs nothing that was not picked", async () => {
   await click("Next");
   expect(title()).toBe("What is installed");
   const button = await screen.findByRole("button", { name: "Install tmux" });
-  expect(core.of("install_tool")).toEqual([]);
+  expect(core.of("install_tools")).toEqual([{ tools: ["claudeDesktop"] }]);
   await act(async () => fireEvent.click(button));
-  await waitFor(() => expect(core.of("install_tool")).toHaveLength(1));
+  expect(core.of("install_tools").at(-1)).toEqual({ tools: ["tmux"] });
 });
 
 it("says why something was not installed, and tries again", async () => {
   const { core } = open();
-  core.refuse("install_tool", "No internet");
+  core.failInstalls("No internet");
   await click("Next");
   await box("Claude Code");
   await click("Next");
   expect(await screen.findByRole("alert")).toHaveTextContent("No internet");
-  core.refuse("install_tool", null);
+  core.failInstalls(null);
   await click("Try again to install tmux");
   await waitFor(() => expect(screen.queryByText("Missing")).toBeNull());
 });
 
-it("says so when something is not there after installing it", async () => {
+it("keeps an agent that Settings is installing", async () => {
   const { core } = open();
-  core.loseInstalls();
   await click("Next");
-  await box("Claude Code");
+  expect(await box("Codex desktop (not installed)")).not.toBeChecked();
+  const waiting = { step: "waiting", megabytes: null } as const;
+  act(() => core.install("codexDesktop", waiting));
+  expect(await box("Codex desktop (not installed)")).toBeChecked();
   await click("Next");
-  expect(await screen.findByRole("alert")).toHaveTextContent("was not found");
+  expect(screen.getByText("Waiting…")).toBeInTheDocument();
+  act(() => core.install("codexDesktop", null));
+  await waitFor(() => expect(screen.queryByText("Missing")).toBeNull());
+  expect(screen.getByText("Codex desktop")).toBeInTheDocument();
 });
 
 it("does not go on before the choice is saved", async () => {
@@ -186,7 +189,7 @@ it("does not go on before the choice is saved", async () => {
   await act(async () => fireEvent.click(next()));
   expect(title()).toBe("Your agents");
   expect(screen.getByRole("alert")).toHaveTextContent("cannot be written");
-  expect(core.of("install_tool")).toEqual([]);
+  expect(core.of("install_tools")).toEqual([]);
 });
 
 it("has no step for Codex when neither form of it is used", async () => {
