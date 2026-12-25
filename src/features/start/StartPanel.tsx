@@ -9,9 +9,8 @@ import {
   startAgent,
   startInDesktop,
 } from "../../lib/agents";
-import type { Tool } from "../../lib/session";
-import { ToolChoice } from "./ToolChoice";
-import { placeFor, type Where, WhereChoice } from "./WhereChoice";
+import type { AgentName } from "../../lib/settings";
+import { AgentChoice, offered } from "./AgentChoice";
 
 const button =
   "rounded-card border border-line px-2 py-1 text-small text-ink aria-disabled:cursor-wait aria-disabled:text-ink-faint";
@@ -27,8 +26,7 @@ export function StartPanel({
   onStarted: (agent: string) => void;
 }) {
   const [options, setOptions] = useState<StartOptions | null>(null);
-  const [chosen, setChosen] = useState<Tool | null>(null);
-  const [chosenWhere, setChosenWhere] = useState<Where>("deckhand");
+  const [chosen, setChosen] = useState<AgentName | null>(null);
   const [prompt, setPrompt] = useState("");
   const [typed, setTyped] = useState("");
   /** What is being done, or null. One thing at a time. */
@@ -51,9 +49,8 @@ export function StartPanel({
     };
   }, [load]);
 
-  const tool = chosen ?? options?.tools[0] ?? null;
-  const desktops = options?.desktops ?? [];
-  const where = placeFor(chosenWhere, tool, options);
+  const all = offered(options);
+  const agent = all.find(({ name }) => name === chosen) ?? all[0] ?? null;
 
   /** Stays open with the prompt when something fails. */
   async function attempt(what: string, work: () => Promise<void>) {
@@ -70,8 +67,9 @@ export function StartPanel({
   }
 
   async function startIn(folder: string) {
-    if (tool === null) return;
-    if (where === "desktop") {
+    if (agent === null) return;
+    const { tool, isDesktop } = agent;
+    if (isDesktop) {
       await startInDesktop({ tool, folder, prompt });
       onClose();
       return;
@@ -79,7 +77,8 @@ export function StartPanel({
     onStarted(await startAgent({ tool, folder, prompt }));
   }
 
-  const isReady = options !== null && options.problem === null && tool !== null;
+  const isReady =
+    options !== null && options.problem === null && agent !== null;
   const places = options?.places ?? [];
 
   return (
@@ -111,19 +110,7 @@ export function StartPanel({
         )}
         {isReady && (
           <>
-            <ToolChoice
-              tools={options.tools}
-              value={tool}
-              onChange={setChosen}
-            />
-            {desktops.includes(tool) && (
-              <WhereChoice
-                tool={tool}
-                hasTerminal={options.terminals.includes(tool)}
-                value={where}
-                onChange={setChosenWhere}
-              />
-            )}
+            <AgentChoice all={all} value={agent} onChange={setChosen} />
             <textarea
               aria-label="Prompt"
               placeholder="Prompt, or leave it empty"

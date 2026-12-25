@@ -109,7 +109,7 @@ it("says what Codex waits for until it reports something", async () => {
 it("leaves Codex's question to the setup while that is open", async () => {
   fakeCore({ ...empty, waitsForCodex: true, needsSetup: true });
   render(<App />);
-  expect(await screen.findByText("Step 1 of 6")).toBeInTheDocument();
+  expect(await screen.findByText("Step 1 of 7")).toBeInTheDocument();
   expect(screen.queryByText(/Trust all and continue/)).toBeNull();
 });
 

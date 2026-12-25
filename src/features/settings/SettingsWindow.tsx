@@ -2,9 +2,7 @@ import { type ReactNode, useEffect, useId, useState } from "react";
 import { Segmented } from "../../components/Segmented";
 import { problemFrom } from "../../lib/agents";
 import {
-  type AgentName,
   type FileApp,
-  loadAgents,
   loadFileApps,
   openSettingsFile,
   type Settings,
@@ -12,7 +10,7 @@ import {
   type Theme,
 } from "../../lib/settings";
 import { columnOptions } from "../deck/Header";
-import { AgentList } from "./AgentList";
+import { AgentsInUse } from "./AgentsInUse";
 import { EditorSelect } from "./EditorSelect";
 import { button } from "./look";
 import { OrgList } from "./OrgList";
@@ -128,53 +126,6 @@ function Choice<T extends string | number>({
           setChosen((now) => (now === next ? null : now));
         }}
       />
-      {said}
-    </div>
-  );
-}
-
-function AgentsInUse({
-  chosen,
-  onSave,
-}: {
-  chosen: readonly AgentName[];
-  onSave: (agents: AgentName[]) => Promise<void>;
-}) {
-  const [isBusy, setIsBusy] = useState(false);
-  const [installed, setInstalled] = useState<AgentName[] | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const { save, said } = useSaving();
-  useEffect(() => {
-    let isGone = false;
-    loadAgents().then(
-      (found) => {
-        if (!isGone) setInstalled(found);
-      },
-      (error: unknown) => {
-        if (!isGone) setProblem(problemFrom(error));
-      },
-    );
-    return () => {
-      isGone = true;
-    };
-  }, []);
-  return (
-    <div className="flex flex-col gap-1">
-      <AgentList
-        chosen={chosen}
-        installed={installed}
-        isBusy={isBusy}
-        onChange={async (agents) => {
-          setIsBusy(true);
-          await save(() => onSave(agents));
-          setIsBusy(false);
-        }}
-      />
-      {problem !== null && (
-        <p role="alert" className="text-error text-small">
-          {problem}
-        </p>
-      )}
       {said}
     </div>
   );

@@ -144,7 +144,7 @@ it("starts a new conversation in Claude desktop, on the item's branch", async ()
   const onCancel = vi.fn();
   const onStarted = show(pull, onCancel);
   fireEvent.click(await screen.findByRole("radio", { name: /Earlier/ }));
-  fireEvent.click(screen.getByRole("radio", { name: "In Claude desktop" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Claude desktop" }));
   expect(screen.queryByRole("radio", { name: /Earlier/ })).toBeNull();
   await start();
   await waitFor(() => expect(onCancel).toHaveBeenCalledOnce());

@@ -359,3 +359,13 @@ Started 2026-12-24, after the first report of which lines the tests reach. Four 
 **What Claude got wrong**
 
 - It committed to the local `main`, because it did not look at the branch before. Nothing was pushed. The commit moved to its own branch.
+
+## Slice 18: four agents beside each other
+
+2026-12-24, after the owner installed the first DMG like a new user. Claude wrote it.
+
+**What Claude got wrong**
+
+- The desktop apps were hidden behind a second choice in New agent, so Codex desktop could not be seen until Codex was chosen.
+- The agents in use could only be chosen in Settings. Setup did not ask.
+- Slice 16e was never looked at in the running app.

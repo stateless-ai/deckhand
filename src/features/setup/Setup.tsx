@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { problemFrom } from "../../lib/agents";
 import { APP_NAME } from "../../lib/app";
 import { askForAlerts, type Settings } from "../../lib/settings";
+import { AgentsInUse } from "../settings/AgentsInUse";
 import { button } from "../settings/look";
 import { RepoFolders } from "../settings/RepoFolders";
 import { TerminalChoice } from "../settings/TerminalChoice";
@@ -13,6 +14,7 @@ import { AllowCodex } from "./AllowCodex";
 const titles = {
   welcome: `Welcome to ${APP_NAME}`,
   tools: "What is installed",
+  agents: "Your agents",
   codex: "Allow Codex",
   repos: "Your repos",
   terminal: "Your terminal",
@@ -22,6 +24,7 @@ type PageName = keyof typeof titles;
 const ALL: readonly PageName[] = [
   "welcome",
   "tools",
+  "agents",
   "codex",
   "repos",
   "terminal",
@@ -51,11 +54,18 @@ export function Setup({
   /** The step stays once it was there, also after Codex was allowed. */
   const [hasCodexStep, setHasCodexStep] = useState(waitsForCodex);
   if (waitsForCodex && !hasCodexStep) setHasCodexStep(true);
-  const pages = ALL.filter((name) => name !== "codex" || hasCodexStep);
+  const { state, hasFailed, change } = useSettings();
+  const used = state?.settings.agents;
+  const usesCodex =
+    used === undefined ||
+    used.includes("codex") ||
+    used.includes("codexDesktop");
+  const pages = ALL.filter(
+    (name) => name !== "codex" || (hasCodexStep && usesCodex),
+  );
   const index = pages.indexOf(page);
   const previous = pages[index - 1];
   const next = pages[index + 1];
-  const { state, hasFailed, change } = useSettings();
   const title = useRef<HTMLHeadingElement>(null);
 
   function go(to: PageName) {
@@ -90,6 +100,18 @@ export function Setup({
           <Page text="Only Claude Code is needed. The others add something each. Deckhand installs nothing by itself.">
             <ToolList />
           </Page>
+        )}
+        {page === "agents" && (
+          <WithSettings settings={state?.settings ?? null}>
+            {({ agents }) => (
+              <Page text="Check the ones you use. Only these are offered when you start an agent. All sessions still get a card.">
+                <AgentsInUse
+                  chosen={agents}
+                  onSave={(next) => change("agents", next)}
+                />
+              </Page>
+            )}
+          </WithSettings>
         )}
         {page === "codex" && <AllowCodex isWaiting={waitsForCodex} />}
         {page === "repos" && (
