@@ -7,6 +7,7 @@ import {
   loadAgents,
   loadTools,
 } from "../../lib/settings";
+import { withAgent } from "../../lib/tool-look";
 import { AgentList } from "./AgentList";
 import { ToolHelp } from "./ToolHelp";
 import { labels } from "./ToolRow";
@@ -58,10 +59,17 @@ export function AgentsInUse({
   }, []);
   const { states, install } = useInstalls(look);
   const isMissing =
-    installed !== null && chosen.some((name) => !installed.includes(name));
+    installed !== null &&
+    agentNameSchema.options.some((name) => !installed.includes(name));
   useEffect(() => {
     if (isMissing) void look();
   }, [isMissing, look]);
+
+  async function change(agents: AgentName[]) {
+    setIsBusy(true);
+    await save(() => onSave(agents));
+    setIsBusy(false);
+  }
 
   const help = (name: AgentName) => {
     const tool = tools?.find(({ id }) => id === name);
@@ -69,12 +77,20 @@ export function AgentsInUse({
     const { canInstall } = tool;
     return (
       <ToolHelp
-        // The user checked it, so there is no need to say what it is for.
+        // The button says enough.
         tool={canInstall ? { ...tool, note: null } : tool}
         name={labels[name].name}
         installing={states[name]?.installing}
         problem={states[name]?.problem}
-        onInstall={canInstall ? () => install(name) : null}
+        onInstall={
+          canInstall
+            ? () => {
+                install(name);
+                if (!chosen.includes(name))
+                  void change(withAgent(chosen, name));
+              }
+            : null
+        }
       />
     );
   };
@@ -86,11 +102,7 @@ export function AgentsInUse({
         installed={installed}
         isBusy={isBusy}
         help={help}
-        onChange={async (agents) => {
-          setIsBusy(true);
-          await save(() => onSave(agents));
-          setIsBusy(false);
-        }}
+        onChange={(agents) => void change(agents)}
       />
       {problem !== null && (
         <p role="alert" className="text-error text-small">

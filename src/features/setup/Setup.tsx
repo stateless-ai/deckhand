@@ -7,6 +7,7 @@ import {
   loadAgents,
   type Settings,
 } from "../../lib/settings";
+import { withAgent } from "../../lib/tool-look";
 import { AgentList } from "../settings/AgentList";
 import { button } from "../settings/look";
 import { RepoFolders } from "../settings/RepoFolders";
@@ -142,8 +143,18 @@ export function Setup({
           </Page>
         )}
         {page === "tools" && (
-          <Page text="What you picked, and the tools around it. You can go on while something is being installed.">
-            <ToolList agents={picked ?? []} toInstall={wanted(picked ?? [])} />
+          <Page text="Your agents, and the tools around them. You can go on while something is being installed.">
+            <ToolList
+              agents={picked ?? []}
+              toInstall={wanted(picked ?? [])}
+              onPick={(name) => {
+                const next = withAgent(picked ?? [], name);
+                pick(next);
+                change("agents", next).catch((error: unknown) =>
+                  setNotSaved(problemFrom(error)),
+                );
+              }}
+            />
           </Page>
         )}
         {page === "codex" && <AllowCodex isWaiting={waitsForCodex} />}

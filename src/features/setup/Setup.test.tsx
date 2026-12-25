@@ -157,6 +157,27 @@ it("installs nothing that was not picked", async () => {
   await waitFor(() => expect(core.of("install_tool")).toHaveLength(1));
 });
 
+it("offers to install an agent that was not picked, and picks it then", async () => {
+  const { core } = open();
+  await click("Next");
+  await box("Claude Code");
+  await click("Next");
+  const button = await screen.findByRole("button", {
+    name: "Install Codex desktop",
+  });
+  const asked = () =>
+    core.of("install_tool").map((args) => (args as { tool: string }).tool);
+  await waitFor(() => expect(asked()).toEqual(["tmux"]));
+  await act(async () => fireEvent.click(button));
+  await waitFor(() => expect(asked()).toEqual(["tmux", "codexDesktop"]));
+  expect(core.of("change_setting").at(-1)).toEqual({
+    key: "agents",
+    value: ["claude", "claudeDesktop", "codex", "codexDesktop"],
+  });
+  await waitFor(() => expect(screen.queryByText("Missing")).toBeNull());
+  expect(screen.getByText("Codex desktop")).toBeInTheDocument();
+});
+
 it("says why something was not installed, and tries again", async () => {
   const { core } = open();
   core.refuse("install_tool", "No internet");
@@ -166,7 +187,9 @@ it("says why something was not installed, and tries again", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("No internet");
   core.refuse("install_tool", null);
   await click("Try again to install tmux");
-  await waitFor(() => expect(screen.queryByText("Missing")).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("progressbar")).toBeNull());
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByRole("button", { name: /tmux/ })).toBeNull();
 });
 
 it("says so when something is not there after installing it", async () => {

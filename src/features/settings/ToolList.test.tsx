@@ -32,7 +32,7 @@ async function count(agents: AgentName[]) {
         }))
       : null,
   );
-  render(<ToolList agents={agents} toInstall={[]} />);
+  render(<ToolList agents={agents} toInstall={[]} onPick={() => {}} />);
   await screen.findByText("about git");
   return ids.filter((id) => screen.queryByText(`about ${id}`) !== null);
 }

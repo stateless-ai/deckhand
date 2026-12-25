@@ -10,15 +10,22 @@ import { button } from "./look";
 import { ToolRow } from "./ToolRow";
 import { useInstalls } from "./use-installs";
 
+function isAgent(id: InstalledTool["id"]): id is AgentName {
+  return agentNameSchema.options.some((name) => name === id);
+}
+
 /** What Deckhand works with, and whether it is there. */
 export function ToolList({
   agents,
   toInstall,
+  onPick,
 }: {
   /** Those the user picked. */
   agents: readonly AgentName[];
   /** What the user asked for on the page before. It is installed by itself. */
   toInstall: readonly InstalledTool["id"][];
+  /** The user installs an agent that was not picked before. */
+  onPick: (name: AgentName) => void;
 }) {
   const [tools, setTools] = useState<InstalledTool[] | null>(null);
   const [isLooking, setIsLooking] = useState(true);
@@ -68,20 +75,26 @@ export function ToolList({
       {tools !== null && (
         <ul>
           {tools
-            .filter((tool) => {
-              const { id } = tool;
-              return (
-                !agentNameSchema.options.some((name) => name === id) ||
-                agents.some((name) => name === id)
-              );
-            })
+            .filter(
+              ({ id, isFound }) =>
+                !isFound || !isAgent(id) || agents.includes(id),
+            )
             .map((tool) => (
               <ToolRow
                 key={tool.id}
                 tool={tool}
                 installing={states[tool.id]?.installing}
                 problem={tool.isFound ? null : states[tool.id]?.problem}
-                onInstall={tool.canInstall ? () => install(tool.id) : null}
+                onInstall={
+                  tool.canInstall
+                    ? () => {
+                        install(tool.id);
+                        if (isAgent(tool.id) && !agents.includes(tool.id)) {
+                          onPick(tool.id);
+                        }
+                      }
+                    : null
+                }
               />
             ))}
         </ul>

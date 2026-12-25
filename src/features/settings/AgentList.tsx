@@ -15,7 +15,7 @@ export function AgentList({
   installed: readonly AgentName[] | null;
   /** Something is being saved. */
   isBusy: boolean;
-  /** Shown below an agent that is checked and not installed. */
+  /** Shown below an agent that is not installed. */
   help?: (name: AgentName) => ReactNode;
   onChange: (chosen: AgentName[]) => void;
 }) {
@@ -43,7 +43,7 @@ export function AgentList({
               {label}
               {notInstalled ? " (not installed)" : null}
             </label>
-            {isChecked && notInstalled && help && (
+            {notInstalled && help && (
               <div className="flex flex-col gap-1 pt-1 pl-5">{help(name)}</div>
             )}
           </li>

@@ -399,4 +399,5 @@ Started 2026-12-24, after the first report of which lines the tests reach. Four 
 
 - Two pull requests were opened against the branch of another one. When they were merged, they did not reach `main` and had to be opened again. Every pull request now goes to `main`.
 - Settings let the owner check a missing agent and offered no way to install it.
+- The Install button then showed only for a checked agent, while a new setup leaves a missing agent unchecked. The owner never saw it. The tests and the trial copy always began with the box checked.
 - After the choice of agents, the next page said what to type for anything missing, but had nothing for the desktop apps.

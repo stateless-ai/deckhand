@@ -60,17 +60,18 @@ it("saves a choice at once and says so", async () => {
 
 const installCodex = "Install Codex desktop";
 
-it("installs a missing agent once it is checked", async () => {
+it("installs a missing agent that is not checked, and checks it", async () => {
   const core = await open({ agents: ["claude"] });
-  const box = await screen.findByRole("checkbox", {
-    name: "Codex desktop (not installed)",
-  });
-  expect(screen.queryByRole("button", { name: installCodex })).toBeNull();
-  fireEvent.click(box);
-  act(() => core.edit({ agents: ["claude", "codexDesktop"] }));
   const install = await screen.findByRole("button", { name: installCodex });
   expect(core.of("install_tool")).toEqual([]);
+  expect(
+    screen.getByRole("checkbox", { name: "Codex desktop (not installed)" }),
+  ).not.toBeChecked();
   fireEvent.click(install);
+  expect(core.of("change_setting")).toEqual([
+    { key: "agents", value: ["claude", "codexDesktop"] },
+  ]);
+  act(() => core.edit({ agents: ["claude", "codexDesktop"] }));
   expect(
     await screen.findByRole("checkbox", { name: "Codex desktop" }),
   ).toBeChecked();
