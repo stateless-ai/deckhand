@@ -369,3 +369,17 @@ Started 2026-12-24, after the first report of which lines the tests reach. Four 
 - The desktop apps were hidden behind a second choice in New agent, so Codex desktop could not be seen until Codex was chosen.
 - The agents in use could only be chosen in Settings. Setup did not ask.
 - Slice 16e was never looked at in the running app.
+
+## Slice 19: ask first, then show what is installed
+
+2026-12-24, after the owner asked why tools come before the choice. Claude wrote the script.
+
+**Qwen**
+
+| Task                                            | Result                            |
+| ----------------------------------------------- | --------------------------------- |
+| 37: order of the setup, and only what is picked | Right, used as it was, 83 seconds |
+
+**What Claude got wrong**
+
+- `./setup.sh` installed Claude Code, tmux and `gh` without asking.

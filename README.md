@@ -29,7 +29,7 @@ Needs a Mac with Apple silicon (M1 or newer) and macOS 14 or newer. It was only 
 3. Open Deckhand. macOS blocks it the first time, because it is not signed with a paid Apple account
 4. Go to System Settings, Privacy & Security, scroll down and choose "Open Anyway". This is needed only once for each version
 
-You also need [Claude Code](https://claude.com/claude-code). Two more tools are optional, and Deckhand says what is missing:
+You also need [Claude Code](https://claude.com/claude-code) or Codex. Two more tools are optional, and Deckhand says what is missing:
 
     brew install tmux     # to run agents in the cards
     brew install gh       # for pull requests and issues, then: gh auth login
@@ -40,7 +40,7 @@ You also need [Claude Code](https://claude.com/claude-code). Two more tools are 
     cd deckhand
     ./setup.sh
 
-macOS does not block an app that was built on the same Mac. The script installs what is missing with [Homebrew](https://brew.sh): Node, pnpm, Rust, tmux, `gh` and Claude Code. It asks before installing Codex. Then it builds Deckhand, puts it into Applications and opens it. Run it again to update after `git pull`.
+macOS does not block an app that was built on the same Mac. The script installs what the build needs with [Homebrew](https://brew.sh), if it is missing: Node, pnpm and Rust. It asks about each of Claude Code, Codex, tmux and `gh`, and installs none of them without a yes. Then it builds Deckhand, puts it into Applications and opens it. Run it again to update after `git pull`.
 
 `./setup.sh --no-install` only builds the app and installs nothing.
 

@@ -56,17 +56,17 @@ it("leads through six pages and back", async () => {
   expect(onTryDemo).toHaveBeenCalledOnce();
 
   await click("Next");
-  expect(title()).toBe("What is installed");
-  expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
-  expect(await screen.findByText("Version 2.1.358")).toBeInTheDocument();
-  await click("Next");
   expect(title()).toBe("Your agents");
+  expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
   await act(async () =>
     fireEvent.click(await screen.findByRole("checkbox", { name: "Codex" })),
   );
   expect(core.of("change_setting")).toEqual([
     { key: "agents", value: ["claude", "claudeDesktop", "codexDesktop"] },
   ]);
+  await click("Next");
+  expect(title()).toBe("What is installed");
+  expect(await screen.findByText("Version 2.1.358")).toBeInTheDocument();
   await click("Next");
   await click("Choose a folder");
   expect(await screen.findByText("/code")).toBeInTheDocument();
@@ -122,11 +122,11 @@ it("stays on its page when the step for Codex comes later", async () => {
 it("has no step for Codex when neither form of it is used", async () => {
   open([], true);
   await click("Next");
-  await click("Next");
   for (const name of ["Codex", /^Codex desktop/]) {
     const box = await screen.findByRole("checkbox", { name });
     await act(async () => fireEvent.click(box));
   }
+  await click("Next");
   await click("Next");
   expect(title()).toBe("Your repos");
 });
