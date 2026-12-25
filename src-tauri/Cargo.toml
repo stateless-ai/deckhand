@@ -1,6 +1,6 @@
 [package]
 name = "deckhand"
-version = "0.1.0"
+version = "0.1.1"
 description = "Every Claude Code and Codex session on your Mac as a live card"
 license = "MIT"
 edition = "2024"

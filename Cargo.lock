@@ -631,7 +631,7 @@ dependencies = [
 
 [[package]]
 name = "deckhand"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "block2",
  "deckhand-process",
@@ -653,7 +653,7 @@ dependencies = [
 
 [[package]]
 name = "deckhand-process"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "deckhand-protocol",
  "libc",
@@ -661,14 +661,14 @@ dependencies = [
 
 [[package]]
 name = "deckhand-protocol"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "deckhand-report"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "deckhand-process",
  "deckhand-protocol",

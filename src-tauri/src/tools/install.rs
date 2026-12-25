@@ -12,8 +12,13 @@ use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
+use super::{Late, run};
+
 /// How often the size of a download is looked at.
 const LOOK: Duration = Duration::from_millis(500);
+
+/// Homebrew may update itself first.
+const FORGET_LIMIT: Duration = Duration::from_secs(120);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -38,6 +43,11 @@ impl Installable {
             Self::Tmux => &["tmux"],
             Self::Gh => &["gh"],
         }
+    }
+
+    /// The agents. tmux and `gh` are not: other tools may need them.
+    pub fn is_agent(self) -> bool {
+        self.package().contains(&"--cask")
     }
 }
 
@@ -67,6 +77,20 @@ impl Progress {
     }
 }
 
+/// Clears Homebrew's record of an agent that is gone. With one, it installs
+/// nothing, not even with `--force`. The agent's own files stay.
+pub fn forget(brew: &Path, path: Option<&OsStr>, what: Installable) -> Result<(), String> {
+    let mut command = command(brew, path, "uninstall", what);
+    command.arg("--force");
+    let failed = |error| format!("Homebrew could not clear its old record: {error}");
+    let answer = run(command, &[], FORGET_LIMIT, Late::Leave).map_err(failed)?;
+    if answer.code == Some(0) {
+        Ok(())
+    } else {
+        Err(reason(&String::from_utf8_lossy(&answer.stderr)))
+    }
+}
+
 /// Returns when it is installed, or with the reason why not.
 pub fn install(
     brew: &Path,
@@ -79,7 +103,9 @@ pub fn install(
     tell(now);
     let began = SystemTime::now();
     let failed = |error: io::Error| format!("Homebrew did not start: {error}");
-    let mut child = command(brew, path, what).spawn().map_err(failed)?;
+    let mut child = command(brew, path, "install", what)
+        .spawn()
+        .map_err(failed)?;
     let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
         return Err("Homebrew cannot be listened to".to_owned());
     };
@@ -132,10 +158,10 @@ fn forward(from: impl Read, to: &Sender<String>) {
     }
 }
 
-fn command(brew: &Path, path: Option<&OsStr>, what: Installable) -> Command {
+fn command(brew: &Path, path: Option<&OsStr>, verb: &str, what: Installable) -> Command {
     let mut command = Command::new(brew);
     command
-        .arg("install")
+        .arg(verb)
         .args(what.package())
         .current_dir("/")
         .envs([
@@ -229,6 +255,19 @@ mod tests {
         assert_eq!(steps.first(), Some(&Step::Preparing));
         assert_eq!(steps.last(), Some(&Step::Installing));
         assert!(told.iter().any(|now| now.megabytes == Some(3)), "{told:?}");
+        fs::remove_dir_all(folder).expect("removed");
+    }
+
+    #[test]
+    fn it_clears_the_record_of_an_agent_that_is_gone() {
+        let (folder, program) = brew("record", "echo \"$*\" > asked");
+        assert_eq!(forget(&program, None, Installable::CodexDesktop), Ok(()));
+        let asked = fs::read_to_string(folder.join("asked")).expect("it was asked");
+        assert_eq!(asked, "uninstall --cask chatgpt --force\n");
+        fs::remove_dir_all(folder).expect("removed");
+        let (folder, program) = brew("locked", "echo 'Error: Locked' >&2; exit 1");
+        let result = forget(&program, None, Installable::Codex);
+        assert_eq!(result, Err("Locked".to_owned()));
         fs::remove_dir_all(folder).expect("removed");
     }
 
