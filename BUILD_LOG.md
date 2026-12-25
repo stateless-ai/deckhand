@@ -416,3 +416,12 @@ Started 2026-12-24, after the first report of which lines the tests reach. Four 
 
 - The first try only added an Install button for unchecked agents. The owner wanted the checkbox itself to install.
 - The setup and Settings each kept their own list, so Settings went on saying "not installed" after the setup had installed the agent. It was only ever tried with one window.
+
+## Slice 22: install an agent again
+
+2026-12-24, version 0.1.1. Claude wrote it.
+
+**What Claude got wrong**
+
+- Installing was only tried with a pretend Homebrew. With the real one, an agent that the owner had deleted could not be installed again, because Homebrew still had it on record.
+- Claude first wanted to use `brew install --force`. The owner tried it, and it does nothing.

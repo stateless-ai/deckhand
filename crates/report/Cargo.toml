@@ -1,6 +1,6 @@
 [package]
 name = "deckhand-report"
-version = "0.1.0"
+version = "0.1.1"
 description = "Called by agent hooks. Tells Deckhand what happened"
 license = "MIT"
 edition = "2024"

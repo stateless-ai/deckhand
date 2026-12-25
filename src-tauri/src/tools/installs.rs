@@ -9,7 +9,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
 use super::check::{self, Installed};
-use super::install::{Installable, Progress, Step, install};
+use super::install::{Installable, Progress, Step, forget, install};
 use crate::agents::commands::installed;
 use crate::github::my_work;
 use crate::live::facts::Facts;
@@ -149,11 +149,12 @@ impl Installs {
         drop(turn);
     }
 
-    /// Installs what is in the queue, one after another.
+    /// Installs what is in the queue, one after another. `install` is told when
+    /// Homebrew has an old record of an agent that is gone.
     fn work(
         &self,
         look: impl Fn(),
-        install: impl Fn(Installable, &dyn Fn(Progress)) -> Result<(), String>,
+        install: impl Fn(Installable, bool, &dyn Fn(Progress)) -> Result<(), String>,
     ) {
         while let Some(what) = self.next() {
             if self.can_install(what).is_none() {
@@ -168,12 +169,19 @@ impl Installs {
                 self.set(what, None, None);
                 continue;
             }
-            let done = install(what, &|now| self.set(what, Some(now), None));
-            let problem = done.err().or_else(|| {
-                // The row stays busy until the tool is found.
-                look();
-                (self.can_install(what) == Some(true)).then(|| NOT_FOUND.to_owned())
-            });
+            let attempt = |is_gone| {
+                let done = install(what, is_gone, &|now| self.set(what, Some(now), None));
+                done.err().or_else(|| {
+                    // The row stays busy until the tool is found.
+                    look();
+                    (self.can_install(what) == Some(true)).then(|| NOT_FOUND.to_owned())
+                })
+            };
+            let mut problem = attempt(false);
+            // The user deleted it, and Homebrew does not know.
+            if problem.as_deref() == Some(NOT_FOUND) && what.is_agent() {
+                problem = attempt(true);
+            }
             self.set(what, None, problem);
         }
     }
@@ -214,15 +222,27 @@ pub fn install_tools(app: AppHandle, tools: Vec<Installable>) {
     }
     thread::spawn(move || {
         let installs = app.state::<Installs>();
-        installs.work(|| look(&app), |what, tell| run(&app, what, tell));
+        installs.work(
+            || look(&app),
+            |what, is_gone, tell| run(&app, what, is_gone, tell),
+        );
     });
 }
 
-fn run(app: &AppHandle, what: Installable, tell: &dyn Fn(Progress)) -> Result<(), String> {
+fn run(
+    app: &AppHandle,
+    what: Installable,
+    is_gone: bool,
+    tell: &dyn Fn(Progress),
+) -> Result<(), String> {
     let tools = app
         .state::<Facts>()
         .tools_with(|tools| tools.brew.is_some());
     let brew = tools.brew.ok_or("Homebrew was not found on this Mac")?;
+    if is_gone {
+        tell(Progress::of(Step::Preparing));
+        forget(&brew, tools.path.as_deref(), what)?;
+    }
     let downloads = std::env::home_dir().map(|home| home.join("Library/Caches/Homebrew/downloads"));
     install(
         &brew,
@@ -288,7 +308,7 @@ mod tests {
             let there = [AgentName::CodexDesktop];
             find(&installs, if is_there.get() { &there } else { &[] });
         };
-        installs.work(look, |_, tell| {
+        installs.work(look, |_, _, tell| {
             tell(Progress::of(Step::Downloading));
             // One that opens in the middle knows it too.
             let late = window(&installs, "late");
@@ -318,7 +338,7 @@ mod tests {
         let done = RefCell::new(Vec::new());
         // Nobody has looked before, so that comes first.
         let look = || find(&installs, &[]);
-        installs.work(look, |what, _| {
+        installs.work(look, |what, _, _| {
             done.borrow_mut().push(what);
             Err("No internet".to_owned())
         });
@@ -332,7 +352,45 @@ mod tests {
         // Trying again starts anew, and forgets the reason.
         assert!(installs.add(&[Installable::Tmux]));
         assert_eq!(problem(Installable::Tmux), None);
-        installs.work(look, |_, _| Ok(()));
+        installs.work(look, |_, is_gone, _| {
+            assert!(!is_gone, "others may need tmux");
+            Ok(())
+        });
         assert_eq!(problem(Installable::Tmux).as_deref(), Some(NOT_FOUND));
+    }
+
+    #[test]
+    fn an_agent_that_the_user_deleted_is_installed_again() {
+        let installs = Installs::default();
+        let is_there = Cell::new(false);
+        let look = || {
+            let there = [AgentName::CodexDesktop];
+            find(&installs, if is_there.get() { &there } else { &[] });
+        };
+        let problem = || {
+            let what = Installable::CodexDesktop;
+            installs.lock().shown.installs[&what].problem.clone()
+        };
+        let asked = RefCell::new(Vec::new());
+        installs.add(&[Installable::CodexDesktop]);
+        installs.work(look, |_, is_gone, _| {
+            asked.borrow_mut().push(is_gone);
+            // Homebrew does nothing while it has the old record.
+            is_there.set(is_gone);
+            Ok(())
+        });
+        assert_eq!(*asked.borrow(), [false, true]);
+        assert_eq!(problem(), None);
+        // Only once more, and then it says so.
+        is_there.set(false);
+        look();
+        asked.borrow_mut().clear();
+        installs.add(&[Installable::CodexDesktop]);
+        installs.work(look, |_, is_gone, _| {
+            asked.borrow_mut().push(is_gone);
+            Ok(())
+        });
+        assert_eq!(*asked.borrow(), [false, true]);
+        assert_eq!(problem().as_deref(), Some(NOT_FOUND));
     }
 }
