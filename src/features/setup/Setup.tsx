@@ -1,8 +1,13 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { problemFrom } from "../../lib/agents";
 import { APP_NAME } from "../../lib/app";
-import { askForAlerts, type Settings } from "../../lib/settings";
-import { AgentsInUse } from "../settings/AgentsInUse";
+import {
+  type AgentName,
+  askForAlerts,
+  loadAgents,
+  type Settings,
+} from "../../lib/settings";
+import { AgentList } from "../settings/AgentList";
 import { button } from "../settings/look";
 import { RepoFolders } from "../settings/RepoFolders";
 import { TerminalChoice } from "../settings/TerminalChoice";
@@ -55,7 +60,15 @@ export function Setup({
   const [hasCodexStep, setHasCodexStep] = useState(waitsForCodex);
   if (waitsForCodex && !hasCodexStep) setHasCodexStep(true);
   const { state, hasFailed, change } = useSettings();
-  const used = state?.settings.agents;
+  const {
+    picked,
+    installed,
+    pick,
+    problem: pickProblem,
+  } = usePicked(state?.settings.agents);
+  const [isSaving, setIsSaving] = useState(false);
+  const [notSaved, setNotSaved] = useState<string | null>(null);
+  const used = page === "welcome" ? undefined : (picked ?? undefined);
   const usesCodex =
     used === undefined ||
     used.includes("codex") ||
@@ -73,8 +86,26 @@ export function Setup({
     title.current?.focus();
   }
 
+  async function goOn(to: PageName) {
+    if (page !== "agents" || picked === null) return go(to);
+    setIsSaving(true);
+    setNotSaved(null);
+    try {
+      await change("agents", picked);
+      go(to);
+    } catch (error) {
+      setNotSaved(problemFrom(error));
+    }
+    setIsSaving(false);
+  }
+  const mustPick =
+    page === "agents" && (picked === null || picked.length === 0);
+
   const problem =
-    state?.problem ?? (hasFailed ? "The settings could not be read" : null);
+    notSaved ??
+    pickProblem ??
+    state?.problem ??
+    (hasFailed ? "The settings could not be read" : null);
   return (
     <main className="flex h-screen flex-col items-center overflow-y-auto p-4">
       <div className="my-auto flex w-[36rem] max-w-full flex-col gap-4 rounded-session border border-line bg-card p-6">
@@ -97,25 +128,23 @@ export function Setup({
         )}
         {page === "welcome" && <Welcome onTryDemo={onTryDemo} />}
         {page === "agents" && (
-          <WithSettings settings={state?.settings ?? null}>
-            {({ agents }) => (
-              <Page text="Check the ones you use. Only these are offered when you start an agent. All sessions still get a card.">
-                <AgentsInUse
-                  chosen={agents}
-                  onSave={(next) => change("agents", next)}
-                />
-              </Page>
+          <Page text="Check the ones you want to use. Those that are missing are installed when you press Next. So is tmux, which runs Claude Code and Codex in the cards.">
+            {picked === null ? (
+              <p className="text-ink-soft text-small">Loading…</p>
+            ) : (
+              <AgentList
+                chosen={picked}
+                installed={installed}
+                isBusy={isSaving}
+                onChange={pick}
+              />
             )}
-          </WithSettings>
+          </Page>
         )}
         {page === "tools" && (
-          <WithSettings settings={state?.settings ?? null}>
-            {({ agents }) => (
-              <Page text="What you picked, and the tools around it. For anything that is missing, it says what to type in a terminal. Deckhand installs nothing by itself.">
-                <ToolList agents={agents} />
-              </Page>
-            )}
-          </WithSettings>
+          <Page text="What you picked, and the tools around it. You can go on while something is being installed.">
+            <ToolList agents={picked ?? []} toInstall={wanted(picked ?? [])} />
+          </Page>
         )}
         {page === "codex" && <AllowCodex isWaiting={waitsForCodex} />}
         {page === "repos" && (
@@ -159,8 +188,11 @@ export function Setup({
           {next !== undefined && (
             <button
               type="button"
-              onClick={() => go(next)}
-              className="ml-auto rounded-card border border-line bg-raised px-3 py-1.5 text-body text-ink"
+              aria-disabled={isSaving || mustPick}
+              onClick={() => {
+                if (!isSaving && !mustPick) void goOn(next);
+              }}
+              className="ml-auto rounded-card border border-line bg-raised px-3 py-1.5 text-body text-ink aria-disabled:text-ink-faint"
             >
               Next
             </button>
@@ -169,6 +201,37 @@ export function Setup({
       </div>
     </main>
   );
+}
+
+/** The agents that are checked. Those on this Mac at first, so that nothing is
+ * installed that nobody asked for. */
+function usePicked(saved: readonly AgentName[] | undefined) {
+  const [installed, setInstalled] = useState<AgentName[] | null>(null);
+  const [chosen, pick] = useState<AgentName[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    let isGone = false;
+    loadAgents().then(
+      (found) => {
+        if (!isGone) setInstalled(found);
+      },
+      (error: unknown) => {
+        if (!isGone) setProblem(problemFrom(error));
+      },
+    );
+    return () => {
+      isGone = true;
+    };
+  }, []);
+  const first =
+    saved && installed && saved.filter((name) => installed.includes(name));
+  return { picked: chosen ?? first ?? null, installed, pick, problem };
+}
+
+/** What is installed for these agents, as far as it is missing. */
+function wanted(agents: readonly AgentName[]): (AgentName | "tmux")[] {
+  const inCards = agents.some((name) => name === "claude" || name === "codex");
+  return inCards ? ["tmux", ...agents] : [...agents];
 }
 
 function Page({ text, children }: { text: string; children?: ReactNode }) {
