@@ -75,6 +75,7 @@ pub fn run() {
             settings::commands::remove_repo_folder,
             settings::commands::get_agents,
             settings::commands::get_tools,
+            settings::commands::install_tool,
             settings::commands::get_file_apps,
             settings::commands::open_settings_file,
             settings::commands::show_setup,
