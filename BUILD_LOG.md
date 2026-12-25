@@ -408,9 +408,9 @@ Started 2026-12-24, after the first report of which lines the tests reach. Four 
 
 **Qwen**
 
-| Task                                                  | Result                           |
-| ----------------------------------------------------- | -------------------------------- |
-| 40: the agents and the tool list on the shared state  | Right the first time, 88 seconds |
+| Task                                                 | Result                           |
+| ---------------------------------------------------- | -------------------------------- |
+| 40: the agents and the tool list on the shared state | Right the first time, 88 seconds |
 
 **What Claude got wrong**
 
