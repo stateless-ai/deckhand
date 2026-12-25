@@ -1,10 +1,11 @@
 //! What Deckhand works with, whether it is there, and what to type when it is
-//! not. Deckhand never installs anything by itself.
+//! not.
 
 use std::process::Command;
 
 use serde::Serialize;
 
+use super::install::Installable;
 use super::{Late, SHELL_LIMIT, Tools, run, user_shell};
 use crate::github::ask::Trouble;
 use crate::settings::AgentName;
@@ -23,6 +24,21 @@ pub struct Installed {
     command: Option<&'static str>,
     /// Missing, and Deckhand can install it.
     can_install: bool,
+}
+
+impl Installed {
+    /// It is missing, and this is how to install it.
+    pub fn can_be_installed_as(&self, what: Installable) -> bool {
+        let id = match what {
+            Installable::Claude => Id::Agent(AgentName::Claude),
+            Installable::ClaudeDesktop => Id::Agent(AgentName::ClaudeDesktop),
+            Installable::Codex => Id::Agent(AgentName::Codex),
+            Installable::CodexDesktop => Id::Agent(AgentName::CodexDesktop),
+            Installable::Tmux => Id::Tool("tmux"),
+            Installable::Gh => Id::Tool("gh"),
+        };
+        self.can_install && self.id == id
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
