@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fakeSettings } from "../../test-data/settings";
@@ -61,10 +62,11 @@ it("leads through six pages and back", async () => {
   await act(async () =>
     fireEvent.click(await screen.findByRole("checkbox", { name: "Codex" })),
   );
-  expect(core.of("change_setting")).toEqual([
-    { key: "agents", value: ["claude", "claudeDesktop", "codexDesktop"] },
-  ]);
+  expect(core.of("change_setting")).toEqual([]);
   await click("Next");
+  expect(core.of("change_setting")).toEqual([
+    { key: "agents", value: ["claude", "claudeDesktop"] },
+  ]);
   expect(title()).toBe("What is installed");
   expect(await screen.findByText("Version 2.1.358")).toBeInTheDocument();
   await click("Next");
@@ -119,13 +121,79 @@ it("stays on its page when the step for Codex comes later", async () => {
   expect(title()).toBe("Allow Codex");
 });
 
+const next = () => screen.getByRole("button", { name: "Next" });
+const box = (name: string | RegExp) => screen.findByRole("checkbox", { name });
+
+it("installs what was picked and is missing, and tmux for the cards", async () => {
+  const { core } = open();
+  await click("Next");
+  // Only what is there already is checked at first.
+  expect(await box("Claude Code")).toBeChecked();
+  const codex = await box("Codex desktop (not installed)");
+  expect(codex).not.toBeChecked();
+  await act(async () => fireEvent.click(codex));
+  expect(core.of("install_tool")).toEqual([]);
+  await click("Next");
+  expect(title()).toBe("What is installed");
+  await waitFor(() => expect(core.of("install_tool")).toHaveLength(2));
+  const asked = core
+    .of("install_tool")
+    .map((args) => (args as { tool: string }).tool);
+  expect(asked).toEqual(["codexDesktop", "tmux"]);
+  await waitFor(() => expect(screen.queryByText("Missing")).toBeNull());
+});
+
+it("installs nothing that was not picked", async () => {
+  const { core } = open();
+  await click("Next");
+  for (const name of ["Claude Code", "Codex"]) {
+    fireEvent.click(await box(name));
+  }
+  await click("Next");
+  expect(title()).toBe("What is installed");
+  const button = await screen.findByRole("button", { name: "Install tmux" });
+  expect(core.of("install_tool")).toEqual([]);
+  await act(async () => fireEvent.click(button));
+  await waitFor(() => expect(core.of("install_tool")).toHaveLength(1));
+});
+
+it("says why something was not installed, and tries again", async () => {
+  const { core } = open();
+  core.refuse("install_tool", "No internet");
+  await click("Next");
+  await box("Claude Code");
+  await click("Next");
+  expect(await screen.findByRole("alert")).toHaveTextContent("No internet");
+  core.refuse("install_tool", null);
+  await click("Try again to install tmux");
+  await waitFor(() => expect(screen.queryByText("Missing")).toBeNull());
+});
+
+it("says so when something is not there after installing it", async () => {
+  const { core } = open();
+  core.loseInstalls();
+  await click("Next");
+  await box("Claude Code");
+  await click("Next");
+  expect(await screen.findByRole("alert")).toHaveTextContent("was not found");
+});
+
+it("does not go on before the choice is saved", async () => {
+  const { core } = open();
+  core.refuse("change_setting", "The file cannot be written");
+  await click("Next");
+  await box("Claude Code");
+  await act(async () => fireEvent.click(next()));
+  expect(title()).toBe("Your agents");
+  expect(screen.getByRole("alert")).toHaveTextContent("cannot be written");
+  expect(core.of("install_tool")).toEqual([]);
+});
+
 it("has no step for Codex when neither form of it is used", async () => {
   open([], true);
   await click("Next");
-  for (const name of ["Codex", /^Codex desktop/]) {
-    const box = await screen.findByRole("checkbox", { name });
-    await act(async () => fireEvent.click(box));
-  }
+  const codex = await screen.findByRole("checkbox", { name: "Codex" });
+  await act(async () => fireEvent.click(codex));
   await click("Next");
   await click("Next");
   expect(title()).toBe("Your repos");

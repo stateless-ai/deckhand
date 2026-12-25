@@ -383,3 +383,17 @@ Started 2026-12-24, after the first report of which lines the tests reach. Four 
 **What Claude got wrong**
 
 - `./setup.sh` installed Claude Code, tmux and `gh` without asking.
+
+## Slice 20: install what was picked
+
+2026-12-24. Claude wrote the part that runs Homebrew, the queue and the setup.
+
+**Qwen**
+
+| Task                                     | Result                                                                          |
+| ---------------------------------------- | ------------------------------------------------------------------------------- |
+| 38: a row that shows how installing goes | One mistake, corrected by Claude: a download of unknown size said "Installing…" |
+
+**What Claude got wrong**
+
+- After the choice of agents, the next page said what to type for anything missing, but had nothing for the desktop apps.
