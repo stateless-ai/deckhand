@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { problemFrom } from "../../lib/agents";
 import { type InstalledTool, installTool } from "../../lib/settings";
-import type { Installing } from "./ToolRow";
+import type { Installing } from "./ToolHelp";
 
 type Id = InstalledTool["id"];
 type State = { installing: Installing | null; problem: string | null };

@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { InstalledTool } from "../../lib/settings";
-import { type Installing, ToolRow } from "./ToolRow";
+import type { Installing } from "./ToolHelp";
+import { ToolRow } from "./ToolRow";
 
 afterEach(cleanup);
 

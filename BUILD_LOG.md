@@ -390,10 +390,13 @@ Started 2026-12-24, after the first report of which lines the tests reach. Four 
 
 **Qwen**
 
-| Task                                     | Result                                                                          |
-| ---------------------------------------- | ------------------------------------------------------------------------------- |
-| 38: a row that shows how installing goes | One mistake, corrected by Claude: a download of unknown size said "Installing…" |
+| Task                                      | Result                                                                          |
+| ----------------------------------------- | ------------------------------------------------------------------------------- |
+| 38: a row that shows how installing goes  | One mistake, corrected by Claude: a download of unknown size said "Installing…" |
+| 39: the install part of a row, on its own | Right the first time                                                            |
 
 **What Claude got wrong**
 
+- Two pull requests were opened against the branch of another one. When they were merged, they did not reach `main` and had to be opened again. Every pull request now goes to `main`.
+- Settings let the owner check a missing agent and offered no way to install it.
 - After the choice of agents, the next page said what to type for anything missing, but had nothing for the desktop apps.

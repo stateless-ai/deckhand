@@ -37,7 +37,7 @@ function type(field: HTMLElement, text: string) {
 }
 
 it("has the terminal first, and no list of what is installed", async () => {
-  const core = await open();
+  await open();
   const titles = screen.getAllByRole("heading", { level: 2 });
   expect(titles.map((title) => title.textContent)).toEqual([
     "Terminal",
@@ -48,7 +48,6 @@ it("has the terminal first, and no list of what is installed", async () => {
     "Files",
     "Look",
   ]);
-  expect(core.of("get_tools")).toHaveLength(0);
 });
 
 it("saves a choice at once and says so", async () => {
@@ -57,6 +56,40 @@ it("saves a choice at once and says so", async () => {
   expect(core.of("change_setting")).toEqual([{ key: "theme", value: "dark" }]);
   expect(await screen.findByText("Saved")).toBeInTheDocument();
   expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+});
+
+const installCodex = "Install Codex desktop";
+
+it("installs a missing agent once it is checked", async () => {
+  const core = await open({ agents: ["claude"] });
+  const box = await screen.findByRole("checkbox", {
+    name: "Codex desktop (not installed)",
+  });
+  expect(screen.queryByRole("button", { name: installCodex })).toBeNull();
+  fireEvent.click(box);
+  act(() => core.edit({ agents: ["claude", "codexDesktop"] }));
+  const install = await screen.findByRole("button", { name: installCodex });
+  expect(core.of("install_tool")).toEqual([]);
+  fireEvent.click(install);
+  expect(
+    await screen.findByRole("checkbox", { name: "Codex desktop" }),
+  ).toBeChecked();
+  expect(core.of("install_tool")).toMatchObject([{ tool: "codexDesktop" }]);
+  expect(screen.queryByRole("button", { name: installCodex })).toBeNull();
+});
+
+it("says why an agent was not installed, and tries again", async () => {
+  const core = await open({ agents: ["codexDesktop"] });
+  core.refuse("install_tool", "No internet");
+  fireEvent.click(await screen.findByRole("button", { name: installCodex }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("No internet");
+  core.refuse("install_tool", null);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Try again to install Codex desktop" }),
+  );
+  expect(
+    await screen.findByRole("checkbox", { name: "Codex desktop" }),
+  ).toBeInTheDocument();
 });
 
 it("saves which agents are in use, or says why not", async () => {

@@ -73,6 +73,14 @@ export function fakeSettings(over: Partial<Settings> = {}) {
             command: null,
             canInstall: false,
           },
+          ...["claudeDesktop", "codex"].map((id) => ({
+            id,
+            isFound: true,
+            about: null,
+            note: null,
+            command: null,
+            canInstall: false,
+          })),
           ...["codexDesktop", "tmux"].map((id) => ({
             id,
             isFound: added.has(id),

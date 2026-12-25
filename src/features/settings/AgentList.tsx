@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { AgentName } from "../../lib/settings";
 import { agents } from "../../lib/tool-look";
 
@@ -5,6 +6,7 @@ export function AgentList({
   chosen,
   installed,
   isBusy,
+  help,
   onChange,
 }: {
   /** The agents that are checked. */
@@ -13,6 +15,8 @@ export function AgentList({
   installed: readonly AgentName[] | null;
   /** Something is being saved. */
   isBusy: boolean;
+  /** Shown below an agent that is checked and not installed. */
+  help?: (name: AgentName) => ReactNode;
   onChange: (chosen: AgentName[]) => void;
 }) {
   return (
@@ -39,6 +43,9 @@ export function AgentList({
               {label}
               {notInstalled ? " (not installed)" : null}
             </label>
+            {isChecked && notInstalled && help && (
+              <div className="flex flex-col gap-1 pt-1 pl-5">{help(name)}</div>
+            )}
           </li>
         );
       })}
