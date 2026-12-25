@@ -21,6 +21,8 @@ pub struct Installed {
     about: Option<String>,
     note: Option<String>,
     command: Option<&'static str>,
+    /// Missing, and Deckhand can install it.
+    can_install: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -83,10 +85,11 @@ pub fn list(
     versions: &Versions,
     account: Option<Result<String, Trouble>>,
 ) -> Vec<Installed> {
+    let can_install = tools.brew.is_some();
     let version = |version: &Option<String>| version.as_ref().map(|it| format!("Version {it}"));
     // The usual way to install the others.
     let brewed = |note: &str| {
-        Some(if tools.has_brew {
+        Some(if can_install {
             note.to_owned()
         } else {
             format!("{note}. The command needs Homebrew, from brew.sh")
@@ -119,6 +122,7 @@ pub fn list(
         about: version(&versions.claude),
         note: note.map(str::to_owned),
         command,
+        can_install: can_install && !tools.has_claude,
     };
 
     let no_tmux = tools.tmux.is_none();
@@ -128,6 +132,7 @@ pub fn list(
         about: path(&tools.tmux),
         note: brewed("Without it no agent can start in Deckhand").filter(|_| no_tmux),
         command: no_tmux.then_some("brew install tmux"),
+        can_install: can_install && no_tmux,
     };
 
     let no_git = tools.git.is_none();
@@ -137,6 +142,8 @@ pub fn list(
         about: path(&tools.git),
         note: no_git.then(|| "Without it cards show no branch and no unsaved work".to_owned()),
         command: no_git.then_some("xcode-select --install"),
+        // Apple's own window does that.
+        can_install: false,
     };
 
     let (about, note, command) = match account {
@@ -163,6 +170,7 @@ pub fn list(
         about,
         note,
         command,
+        can_install: can_install && tools.gh.is_none(),
     };
 
     let no_codex = !tools.has_codex;
@@ -172,8 +180,9 @@ pub fn list(
         about: version(&versions.codex),
         note: brewed("You only need it if you use Codex").filter(|_| no_codex),
         command: no_codex.then_some("brew install --cask codex"),
+        can_install: can_install && no_codex,
     };
-    let desktop = |name| {
+    let desktop = |name, page| {
         let is_found = agents.contains(&name);
         let note = "You only need it if you want sessions in the desktop app";
         Installed {
@@ -181,14 +190,15 @@ pub fn list(
             is_found,
             about: None,
             note: (!is_found).then(|| note.to_owned()),
-            command: None,
+            command: (!is_found).then_some(page),
+            can_install: can_install && !is_found,
         }
     };
     vec![
         claude,
-        desktop(AgentName::ClaudeDesktop),
+        desktop(AgentName::ClaudeDesktop, "open https://claude.com/download"),
         codex,
-        desktop(AgentName::CodexDesktop),
+        desktop(AgentName::CodexDesktop, "open https://chatgpt.com/download"),
         tmux,
         git,
         gh,
@@ -212,7 +222,7 @@ mod tests {
             tmux: Some("/b/tmux".into()),
             has_claude: true,
             has_codex: true,
-            has_brew: true,
+            brew: Some("/b/brew".into()),
             path: None,
         }
     }
@@ -255,7 +265,7 @@ mod tests {
         for tool in &none {
             assert!(!tool.is_found && tool.about.is_none());
             assert!(
-                tool.note.is_some() && tool.command.is_none() == is_desktop(tool),
+                tool.note.is_some() && tool.command.is_some() && !tool.can_install,
                 "{tool:?}"
             );
         }
@@ -264,6 +274,16 @@ mod tests {
             none.iter().map(needs_brew).collect::<Vec<_>>(),
             [false, false, true, false, true, false, true]
         );
+
+        let brew = Tools {
+            brew: Some("/b/brew".into()),
+            ..Tools::default()
+        };
+        let can: Vec<bool> = list(&brew, &[], &Versions::default(), None)
+            .iter()
+            .map(|tool| tool.can_install)
+            .collect();
+        assert_eq!(can, [true, true, true, true, true, false, true]);
 
         let old = list(
             &all(),
