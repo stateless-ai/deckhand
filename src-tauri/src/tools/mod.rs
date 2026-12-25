@@ -2,6 +2,7 @@
 
 pub mod check;
 pub mod install;
+pub mod installs;
 
 use std::ffi::OsString;
 use std::fmt;

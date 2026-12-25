@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 /// How often the size of a download is looked at.
 const LOOK: Duration = Duration::from_millis(500);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Installable {
     Claude,
@@ -45,6 +45,8 @@ impl Installable {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Step {
+    /// For the one before it.
+    Waiting,
     Preparing,
     Downloading,
     Installing,
@@ -55,6 +57,15 @@ pub struct Progress {
     pub step: Step,
     /// How much was downloaded, as far as it is known.
     pub megabytes: Option<u64>,
+}
+
+impl Progress {
+    pub fn of(step: Step) -> Self {
+        Self {
+            step,
+            megabytes: None,
+        }
+    }
 }
 
 /// Homebrew does one thing at a time.
@@ -69,10 +80,7 @@ pub fn install(
     mut tell: impl FnMut(Progress),
 ) -> Result<(), String> {
     let _turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut now = Progress {
-        step: Step::Preparing,
-        megabytes: None,
-    };
+    let mut now = Progress::of(Step::Preparing);
     tell(now);
     let began = SystemTime::now();
     let failed = |error: io::Error| format!("Homebrew did not start: {error}");

@@ -37,6 +37,7 @@ pub fn run() {
         .manage(terminal::Terminals::default())
         .manage(details::Details::default())
         .manage(settings::commands::Watch::default())
+        .manage(tools::installs::Installs::default())
         .menu(menu)
         .on_menu_event(|app, event| {
             if event.id() == settings::commands::LABEL {
@@ -76,6 +77,9 @@ pub fn run() {
             settings::commands::get_agents,
             settings::commands::get_tools,
             settings::commands::install_tool,
+            tools::installs::watch_tools,
+            tools::installs::look_for_tools,
+            tools::installs::install_tools,
             settings::commands::get_file_apps,
             settings::commands::open_settings_file,
             settings::commands::show_setup,
@@ -126,6 +130,9 @@ pub fn run() {
                 window
                     .state::<settings::commands::Watch>()
                     .stop(window.label());
+                window
+                    .state::<tools::installs::Installs>()
+                    .forget(window.label());
                 // The other windows belong to the deck.
                 if window.label() == DECK {
                     window.app_handle().exit(0);

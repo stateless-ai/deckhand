@@ -24,6 +24,7 @@ use crate::live::{LiveDeck, change};
 use crate::places::apps::{self, FileApp};
 use crate::tools::check::{self, Installed};
 use crate::tools::install::{Installable, Progress, install};
+use crate::tools::installs::Installs;
 
 pub const LABEL: &str = "settings";
 
@@ -288,6 +289,7 @@ pub fn finish_setup(app: AppHandle) -> Result<(), String> {
     // The deck appears even if this cannot be remembered.
     change(&app, |decks| decks.needs_setup = false).map_err(|error| error.to_string())?;
     app.state::<Watch>().stop(DECK);
+    app.state::<Installs>().forget(DECK);
     mac::ask();
     super::save(&folder()?, "setupDone", &true.into())?;
     use_saved(&app).map(|_| ())
