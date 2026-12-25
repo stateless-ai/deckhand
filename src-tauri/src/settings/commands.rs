@@ -23,6 +23,7 @@ use crate::live::facts::{Facts, settings};
 use crate::live::{LiveDeck, change};
 use crate::places::apps::{self, FileApp};
 use crate::tools::check::{self, Installed};
+use crate::tools::install::{Installable, Progress, install};
 
 pub const LABEL: &str = "settings";
 
@@ -224,6 +225,33 @@ pub fn get_tools(app: AppHandle) -> Vec<Installed> {
         .as_ref()
         .map(|gh| my_work::login(Some(gh.as_path())));
     check::list(&tools, &installed(&tools), &versions, account)
+}
+
+/// Installs one of them, because the user picked it.
+#[tauri::command(async)]
+pub fn install_tool(
+    app: AppHandle,
+    tool: Installable,
+    output: Channel<Progress>,
+) -> Result<(), String> {
+    let tools = app
+        .state::<Facts>()
+        .tools_with(|tools| tools.brew.is_some());
+    let brew = tools.brew.ok_or("Homebrew was not found on this Mac")?;
+    let downloads = std::env::home_dir().map(|home| home.join("Library/Caches/Homebrew/downloads"));
+    let tell = |now| {
+        // The window can be on another page by now. Installing goes on.
+        if let Err(error) = output.send(now) {
+            eprintln!("Nobody hears how installing goes: {error}");
+        }
+    };
+    install(
+        &brew,
+        tools.path.as_deref(),
+        tool,
+        downloads.as_deref(),
+        tell,
+    )
 }
 
 /// The apps that can open the settings file.

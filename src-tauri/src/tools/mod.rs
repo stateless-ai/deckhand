@@ -1,6 +1,7 @@
 //! Finding the user's tools, and running them with a time limit.
 
 pub mod check;
+pub mod install;
 
 use std::ffi::OsString;
 use std::fmt;
@@ -28,16 +29,15 @@ pub struct Tools {
     pub has_claude: bool,
     pub has_codex: bool,
     /// Homebrew, which installs the others.
-    pub has_brew: bool,
+    pub brew: Option<PathBuf>,
     /// The user's own `PATH`, for tools that start other tools.
     pub path: Option<OsString>,
 }
 
 /// Every line but the paths starts with a mark, so greetings are not mistaken.
-const QUESTIONS: &str = "echo; command -v git; command -v gh; command -v tmux; \
+const QUESTIONS: &str = "echo; command -v git; command -v gh; command -v tmux; command -v brew; \
      command -v claude >/dev/null && echo deckhand:claude; \
      command -v codex >/dev/null && echo deckhand:codex; \
-     command -v brew >/dev/null && echo deckhand:brew; \
      echo \"deckhand:path=$PATH\"";
 
 #[derive(Debug)]
@@ -98,7 +98,7 @@ pub fn find() -> Tools {
         tmux: pick(&answer, "tmux"),
         has_claude: said("deckhand:claude"),
         has_codex: said("deckhand:codex"),
-        has_brew: said("deckhand:brew"),
+        brew: pick(&answer, "brew"),
         path: path.filter(|path| !path.is_empty()).map(Into::into),
     }
 }
