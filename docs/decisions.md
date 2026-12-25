@@ -109,7 +109,7 @@ Changes and clarifications agreed before slice 0, on 2026-12-23. Where this file
 - The terminal is a dropdown with Ghostty, Terminal, iTerm and a custom command. iTerm is fully supported since 2026-12-24.
 - No quiet hours. The reminder of slice 12 is gone since slice 15.
 - The first steps are only for someone without a settings file and without cards. They end with the first card. macOS asks about alerts on their last page, or when they are skipped.
-- Deckhand looks for tools and shows the command that installs one. It never runs it.
+- The first steps install the picked agents that are missing with the user's Homebrew, one after another, and show how far each one is. tmux comes with an agent that runs in the cards. `gh` has a button of its own. At first only the agents on this Mac are checked, so nothing is installed that nobody picked. Nothing else is updated or cleaned up along the way. Without Homebrew it shows what to type. This replaces "It never runs it", decided by the owner on 2026-12-24. Codex desktop is the ChatGPT app, because Homebrew's `codex-app` is discontinued.
 
 ## Setup, checks and releases (slice 13)
 

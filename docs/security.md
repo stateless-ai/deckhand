@@ -4,7 +4,7 @@ Deckhand sees what your coding sessions do, and it adds hooks to the settings of
 
 ## What leaves your Mac
 
-Nothing, except the calls of your own `git` and `gh` to the servers they are set up for. Deckhand has no server, no account, no statistics and no search for updates. Windows load only pages that are part of the app. Links open in your browser, and only `http` and `https`.
+Nothing, except the calls of your own `git` and `gh` to the servers they are set up for. When you pick an agent in the first steps that is missing, or press Install, your own Homebrew downloads it. Deckhand has no server, no account, no statistics and no search for updates. Windows load only pages that are part of the app. Links open in your browser, and only `http` and `https`.
 
 `./setup.sh` downloads the tools and packages it installs.
 
