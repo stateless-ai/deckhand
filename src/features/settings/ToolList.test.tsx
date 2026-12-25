@@ -1,13 +1,9 @@
-import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import type { AgentName } from "../../lib/settings";
 import { ToolList } from "./ToolList";
 
-afterEach(() => {
-  cleanup();
-  clearMocks();
-});
+afterEach(cleanup);
 
 const ids = [
   "claude",
@@ -17,34 +13,35 @@ const ids = [
   "tmux",
   "git",
   "gh",
-];
+] as const;
 
-async function count(agents: AgentName[]) {
-  mockIPC((command) =>
-    command === "get_tools"
-      ? ids.map((id) => ({
-          id,
-          isFound: true,
-          about: `about ${id}`,
-          note: null,
-          command: null,
-          canInstall: false,
-        }))
-      : null,
-  );
-  render(<ToolList agents={agents} toInstall={[]} onPick={() => {}} />);
-  await screen.findByText("about git");
+function count(agents: AgentName[]) {
+  const tools = ids.map((id) => ({
+    id,
+    isFound: true,
+    about: `about ${id}`,
+    note: null,
+    command: null,
+    canInstall: false,
+  }));
+  const here = {
+    state: { agents, tools, isLooking: false, installs: {} },
+    problem: null,
+    look: () => {},
+    install: () => {},
+  };
+  render(<ToolList agents={agents} here={here} />);
   return ids.filter((id) => screen.queryByText(`about ${id}`) !== null);
 }
 
-it("shows every tool when every agent is picked", async () => {
+it("shows every tool when every agent is picked", () => {
   const agents: AgentName[] = [
     "claude",
     "claudeDesktop",
     "codex",
     "codexDesktop",
   ];
-  expect(await count(agents)).toEqual([
+  expect(count(agents)).toEqual([
     "claude",
     "claudeDesktop",
     "codex",
@@ -55,12 +52,12 @@ it("shows every tool when every agent is picked", async () => {
   ]);
 });
 
-it("shows the picked agent, and the tools around it", async () => {
-  expect(await count(["codex"])).toEqual(["codex", "tmux", "git", "gh"]);
+it("shows the picked agent, and the tools around it", () => {
+  expect(count(["codex"])).toEqual(["codex", "tmux", "git", "gh"]);
 });
 
-it("shows the picked desktop agent, and the tools around it", async () => {
-  expect(await count(["claudeDesktop"])).toEqual([
+it("shows the picked desktop agent, and the tools around it", () => {
+  expect(count(["claudeDesktop"])).toEqual([
     "claudeDesktop",
     "tmux",
     "git",
@@ -68,6 +65,6 @@ it("shows the picked desktop agent, and the tools around it", async () => {
   ]);
 });
 
-it("shows only the tools around it when no agent is picked", async () => {
-  expect(await count([])).toEqual(["tmux", "git", "gh"]);
+it("shows only the tools around it when no agent is picked", () => {
+  expect(count([])).toEqual(["tmux", "git", "gh"]);
 });

@@ -4,16 +4,15 @@ import { APP_NAME } from "../../lib/app";
 import {
   type AgentName,
   askForAlerts,
-  loadAgents,
   type Settings,
 } from "../../lib/settings";
-import { withAgent } from "../../lib/tool-look";
 import { AgentList } from "../settings/AgentList";
 import { button } from "../settings/look";
 import { RepoFolders } from "../settings/RepoFolders";
 import { TerminalChoice } from "../settings/TerminalChoice";
 import { ToolList } from "../settings/ToolList";
 import { type Change, useSettings } from "../settings/use-settings";
+import { useTools } from "../settings/use-tools";
 import { StartPanel } from "../start/StartPanel";
 import { AllowCodex } from "./AllowCodex";
 
@@ -61,12 +60,18 @@ export function Setup({
   const [hasCodexStep, setHasCodexStep] = useState(waitsForCodex);
   if (waitsForCodex && !hasCodexStep) setHasCodexStep(true);
   const { state, hasFailed, change } = useSettings();
-  const {
-    picked,
-    installed,
-    pick,
-    problem: pickProblem,
-  } = usePicked(state?.settings.agents);
+  const here = useTools();
+  const installed = here.state?.agents ?? null;
+  const [chosen, pick] = useState<AgentName[] | null>(null);
+  // Those on this Mac at first, so that nothing is installed that nobody asked
+  // for. Settings may be installing one already.
+  const first =
+    installed &&
+    state?.settings.agents.filter(
+      (name) =>
+        installed.includes(name) || here.state?.installs[name]?.installing,
+    );
+  const picked = chosen ?? first ?? null;
   const [isSaving, setIsSaving] = useState(false);
   const [notSaved, setNotSaved] = useState<string | null>(null);
   const used = page === "welcome" ? undefined : (picked ?? undefined);
@@ -93,6 +98,8 @@ export function Setup({
     setNotSaved(null);
     try {
       await change("agents", picked);
+      pick(picked);
+      here.install(wanted(picked));
       go(to);
     } catch (error) {
       setNotSaved(problemFrom(error));
@@ -104,7 +111,7 @@ export function Setup({
 
   const problem =
     notSaved ??
-    pickProblem ??
+    (page === "tools" ? null : here.problem) ??
     state?.problem ??
     (hasFailed ? "The settings could not be read" : null);
   return (
@@ -143,18 +150,8 @@ export function Setup({
           </Page>
         )}
         {page === "tools" && (
-          <Page text="Your agents, and the tools around them. You can go on while something is being installed.">
-            <ToolList
-              agents={picked ?? []}
-              toInstall={wanted(picked ?? [])}
-              onPick={(name) => {
-                const next = withAgent(picked ?? [], name);
-                pick(next);
-                change("agents", next).catch((error: unknown) =>
-                  setNotSaved(problemFrom(error)),
-                );
-              }}
-            />
+          <Page text="What you picked, and the tools around it. You can go on while something is being installed.">
+            <ToolList agents={picked ?? []} here={here} />
           </Page>
         )}
         {page === "codex" && <AllowCodex isWaiting={waitsForCodex} />}
@@ -214,35 +211,10 @@ export function Setup({
   );
 }
 
-/** The agents that are checked. Those on this Mac at first, so that nothing is
- * installed that nobody asked for. */
-function usePicked(saved: readonly AgentName[] | undefined) {
-  const [installed, setInstalled] = useState<AgentName[] | null>(null);
-  const [chosen, pick] = useState<AgentName[] | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  useEffect(() => {
-    let isGone = false;
-    loadAgents().then(
-      (found) => {
-        if (!isGone) setInstalled(found);
-      },
-      (error: unknown) => {
-        if (!isGone) setProblem(problemFrom(error));
-      },
-    );
-    return () => {
-      isGone = true;
-    };
-  }, []);
-  const first =
-    saved && installed && saved.filter((name) => installed.includes(name));
-  return { picked: chosen ?? first ?? null, installed, pick, problem };
-}
-
 /** What is installed for these agents, as far as it is missing. */
 function wanted(agents: readonly AgentName[]): (AgentName | "tmux")[] {
   const inCards = agents.some((name) => name === "claude" || name === "codex");
-  return inCards ? ["tmux", ...agents] : [...agents];
+  return inCards ? [...agents, "tmux"] : [...agents];
 }
 
 function Page({ text, children }: { text: string; children?: ReactNode }) {

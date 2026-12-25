@@ -7,7 +7,6 @@ use std::io::{self, BufRead, BufReader, Read};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
-use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
@@ -68,9 +67,6 @@ impl Progress {
     }
 }
 
-/// Homebrew does one thing at a time.
-static TURN: Mutex<()> = Mutex::new(());
-
 /// Returns when it is installed, or with the reason why not.
 pub fn install(
     brew: &Path,
@@ -79,7 +75,6 @@ pub fn install(
     downloads: Option<&Path>,
     mut tell: impl FnMut(Progress),
 ) -> Result<(), String> {
-    let _turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
     let mut now = Progress::of(Step::Preparing);
     tell(now);
     let began = SystemTime::now();

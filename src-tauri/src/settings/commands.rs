@@ -12,18 +12,14 @@ use serde_json::Value;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use super::{AgentName, Look, Settings};
+use super::{Look, Settings};
 use crate::DECK;
-use crate::agents::commands::installed;
 use crate::agents::repos;
 use crate::alerts::mac;
 use crate::details::is_own_page;
-use crate::github::my_work;
-use crate::live::facts::{Facts, settings};
+use crate::live::facts::settings;
 use crate::live::{LiveDeck, change};
 use crate::places::apps::{self, FileApp};
-use crate::tools::check::{self, Installed};
-use crate::tools::install::{Installable, Progress, install};
 use crate::tools::installs::Installs;
 
 pub const LABEL: &str = "settings";
@@ -207,52 +203,6 @@ pub fn add_repo_folder(app: AppHandle) -> Result<bool, String> {
 pub fn remove_repo_folder(app: AppHandle, folder: String) -> Result<(), String> {
     super::remove_repo_folder(&self::folder()?, &folder)?;
     use_saved(&app).map(|_| ())
-}
-
-/// The agents that are on this Mac.
-#[tauri::command(async)]
-pub fn get_agents(app: AppHandle) -> Vec<AgentName> {
-    let tools = app.state::<Facts>();
-    installed(&tools.tools_with(|tools| tools.has_claude && tools.has_codex))
-}
-
-/// Looks for the user's tools again.
-#[tauri::command(async)]
-pub fn get_tools(app: AppHandle) -> Vec<Installed> {
-    let tools = app.state::<Facts>().look_for_tools();
-    let versions = check::versions(&tools);
-    let account = tools
-        .gh
-        .as_ref()
-        .map(|gh| my_work::login(Some(gh.as_path())));
-    check::list(&tools, &installed(&tools), &versions, account)
-}
-
-/// Installs one of them, because the user picked it.
-#[tauri::command(async)]
-pub fn install_tool(
-    app: AppHandle,
-    tool: Installable,
-    output: Channel<Progress>,
-) -> Result<(), String> {
-    let tools = app
-        .state::<Facts>()
-        .tools_with(|tools| tools.brew.is_some());
-    let brew = tools.brew.ok_or("Homebrew was not found on this Mac")?;
-    let downloads = std::env::home_dir().map(|home| home.join("Library/Caches/Homebrew/downloads"));
-    let tell = |now| {
-        // The window can be on another page by now. Installing goes on.
-        if let Err(error) = output.send(now) {
-            eprintln!("Nobody hears how installing goes: {error}");
-        }
-    };
-    install(
-        &brew,
-        tools.path.as_deref(),
-        tool,
-        downloads.as_deref(),
-        tell,
-    )
 }
 
 /// The apps that can open the settings file.

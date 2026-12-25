@@ -401,3 +401,18 @@ Started 2026-12-24, after the first report of which lines the tests reach. Four 
 - Settings let the owner check a missing agent and offered no way to install it.
 - The Install button then showed only for a checked agent, while a new setup leaves a missing agent unchecked. The owner never saw it. The tests and the trial copy always began with the box checked.
 - After the choice of agents, the next page said what to type for anything missing, but had nothing for the desktop apps.
+
+## Slice 21: the checkbox installs
+
+2026-12-24. Claude wrote the shared state in Rust, the bridge and the setup.
+
+**Qwen**
+
+| Task                                                  | Result                           |
+| ----------------------------------------------------- | -------------------------------- |
+| 40: the agents and the tool list on the shared state  | Right the first time, 88 seconds |
+
+**What Claude got wrong**
+
+- The first try only added an Install button for unchecked agents. The owner wanted the checkbox itself to install.
+- The setup and Settings each kept their own list, so Settings went on saying "not installed" after the setup had installed the agent. It was only ever tried with one window.

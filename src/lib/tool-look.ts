@@ -38,13 +38,3 @@ const desktops: Record<Tool, string> = {
 export function agentName(tool: Tool, place: Place | null): string {
   return place?.kind === tool ? desktops[tool] : toolLook[tool].label;
 }
-
-/** These agents and one more, in the usual order. */
-export function withAgent(
-  chosen: readonly AgentName[],
-  name: AgentName,
-): AgentName[] {
-  return agents
-    .map((agent) => agent.name)
-    .filter((one) => one === name || chosen.includes(one));
-}
