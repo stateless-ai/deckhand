@@ -62,6 +62,8 @@ const toolSchema = z.object({
   note: z.string().nullable(),
   /** What to type in a terminal to correct that. */
   command: z.string().nullable(),
+  /** Missing, and Deckhand can install it. */
+  canInstall: z.boolean(),
 });
 export type InstalledTool = z.infer<typeof toolSchema>;
 
@@ -111,6 +113,27 @@ export async function loadAgents(): Promise<AgentName[]> {
 /** Looks for all of them again. */
 export async function loadTools(): Promise<InstalledTool[]> {
   return z.array(toolSchema).parse(await invoke("get_tools"));
+}
+
+const progressSchema = z.object({
+  step: z.enum(["preparing", "downloading", "installing"]),
+  /** How much was downloaded, as far as it is known. */
+  megabytes: z.number().nullable(),
+});
+export type InstallProgress = z.infer<typeof progressSchema>;
+
+/** Installs it with Homebrew. Rejects with the reason when that fails. */
+export async function installTool(
+  tool: InstalledTool["id"],
+  onProgress: (progress: InstallProgress) => void,
+): Promise<void> {
+  const output = new Channel<unknown>();
+  output.onmessage = (payload) => {
+    const progress = progressSchema.safeParse(payload);
+    if (progress.success) onProgress(progress.data);
+    else console.error("Not understood how installing goes", progress.error);
+  };
+  await invoke("install_tool", { tool, output });
 }
 
 export async function openSettings(): Promise<void> {

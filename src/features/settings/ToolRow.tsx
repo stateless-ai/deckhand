@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from "react";
 import type { InstalledTool } from "../../lib/settings";
+import { type Installing, ToolHelp } from "./ToolHelp";
 
-const labels: Record<InstalledTool["id"], { name: string; for: string }> = {
+export const labels: Record<
+  InstalledTool["id"],
+  { name: string; for: string }
+> = {
   claude: { name: "Claude Code", for: "The agent in a terminal or a card" },
   claudeDesktop: {
     name: "Claude desktop",
@@ -26,30 +29,21 @@ const optional: InstalledTool["id"][] = [
   "codexDesktop",
 ];
 
-type CopyState = "Copy" | "Copied" | "Not copied";
-
-export function ToolRow({ tool }: { tool: InstalledTool }) {
+export function ToolRow({
+  tool,
+  installing = null,
+  problem = null,
+  onInstall = null,
+}: {
+  tool: InstalledTool;
+  installing?: Installing | null;
+  problem?: string | null;
+  onInstall?: (() => void) | null;
+}) {
   const { name, for: purpose } = labels[tool.id];
-  const [copy, setCopy] = useState<CopyState>("Copy");
-  const timer = useRef<number | undefined>(undefined);
-  const command = tool.command;
   // These are a matter of taste, so nothing is wrong without them.
   const isFine = tool.isFound && tool.note === null;
   const isOptional = !tool.isFound && optional.includes(tool.id);
-
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-
-  const copyCommand = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopy("Copied");
-    } catch (error) {
-      console.error(error);
-      setCopy("Not copied");
-    }
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setCopy("Copy"), 2000);
-  };
 
   return (
     <li className="flex flex-col gap-1 border-line border-b py-2 last:border-b-0">
@@ -75,24 +69,13 @@ export function ToolRow({ tool }: { tool: InstalledTool }) {
       {tool.about !== null && (
         <p className="break-all text-ink-soft text-small">{tool.about}</p>
       )}
-      {tool.note !== null && <p className="text-small">{tool.note}</p>}
-      {command !== null && (
-        <div className="flex items-baseline gap-2">
-          <code className="min-w-0 break-all rounded-card bg-raised px-2 py-1 font-mono text-small">
-            {command}
-          </code>
-          <button
-            type="button"
-            aria-label={`Copy the command for ${name}`}
-            className="shrink-0 rounded-card border border-line px-2 py-1 text-small text-ink"
-            onClick={() => {
-              void copyCommand(command);
-            }}
-          >
-            {copy}
-          </button>
-        </div>
-      )}
+      <ToolHelp
+        tool={tool}
+        name={name}
+        installing={installing}
+        problem={problem}
+        onInstall={onInstall}
+      />
     </li>
   );
 }

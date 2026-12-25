@@ -11,6 +11,7 @@ const tool = (over: Partial<InstalledTool>): InstalledTool => ({
   about: null,
   note: null,
   command: null,
+  canInstall: false,
   ...over,
 });
 

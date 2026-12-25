@@ -29,7 +29,7 @@ Needs a Mac with Apple silicon (M1 or newer) and macOS 14 or newer. It was only 
 3. Open Deckhand. macOS blocks it the first time, because it is not signed with a paid Apple account
 4. Go to System Settings, Privacy & Security, scroll down and choose "Open Anyway". This is needed only once for each version
 
-You also need [Claude Code](https://claude.com/claude-code) or Codex. Two more tools are optional, and Deckhand says what is missing:
+You also need [Claude Code](https://claude.com/claude-code) or Codex. The first steps ask which ones you want and install them with [Homebrew](https://brew.sh), and tmux with them. `gh` is optional. By hand:
 
     brew install tmux     # to run agents in the cards
     brew install gh       # for pull requests and issues, then: gh auth login
@@ -61,7 +61,7 @@ When Deckhand opens, it adds its hooks to `~/.claude/settings.json`, and to `~/.
 
 ## Privacy
 
-Everything stays on your Mac. The only network calls are those of your own `git` and `gh`. What is stored where, and how it is protected: [docs/security.md](docs/security.md).
+Everything stays on your Mac. The only network calls are those of your own `git` and `gh`, and of Homebrew when you let Deckhand install an agent or a tool. What is stored where, and how it is protected: [docs/security.md](docs/security.md).
 
 ## Uninstall
 

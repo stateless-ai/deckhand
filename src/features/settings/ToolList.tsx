@@ -8,9 +8,18 @@ import {
 } from "../../lib/settings";
 import { button } from "./look";
 import { ToolRow } from "./ToolRow";
+import { useInstalls } from "./use-installs";
 
 /** What Deckhand works with, and whether it is there. */
-export function ToolList({ agents }: { agents: readonly AgentName[] }) {
+export function ToolList({
+  agents,
+  toInstall,
+}: {
+  /** Those the user picked. */
+  agents: readonly AgentName[];
+  /** What the user asked for on the page before. It is installed by itself. */
+  toInstall: readonly InstalledTool["id"][];
+}) {
   const [tools, setTools] = useState<InstalledTool[] | null>(null);
   const [isLooking, setIsLooking] = useState(true);
   const [problem, setProblem] = useState<string | null>(null);
@@ -23,11 +32,18 @@ export function ToolList({ agents }: { agents: readonly AgentName[] }) {
     setProblem(null);
     try {
       const found = await loadTools();
-      if (mine === last.current) setTools(found);
+      if (mine === last.current) {
+        setTools(found);
+        setIsLooking(false);
+      }
+      return found;
     } catch (error) {
-      if (mine === last.current) setProblem(problemFrom(error));
+      if (mine === last.current) {
+        setProblem(problemFrom(error));
+        setIsLooking(false);
+      }
+      return null;
     }
-    if (mine === last.current) setIsLooking(false);
   }, []);
 
   useEffect(() => {
@@ -36,6 +52,16 @@ export function ToolList({ agents }: { agents: readonly AgentName[] }) {
       last.current += 1;
     };
   }, [look]);
+
+  const { states, install } = useInstalls(look);
+  const hasBegun = useRef(false);
+  useEffect(() => {
+    if (tools === null || hasBegun.current) return;
+    hasBegun.current = true;
+    for (const { id, canInstall } of tools) {
+      if (canInstall && toInstall.includes(id)) install(id);
+    }
+  }, [tools, toInstall, install]);
 
   return (
     <div className="flex flex-col gap-2">
@@ -50,7 +76,13 @@ export function ToolList({ agents }: { agents: readonly AgentName[] }) {
               );
             })
             .map((tool) => (
-              <ToolRow key={tool.id} tool={tool} />
+              <ToolRow
+                key={tool.id}
+                tool={tool}
+                installing={states[tool.id]?.installing}
+                problem={tool.isFound ? null : states[tool.id]?.problem}
+                onInstall={tool.canInstall ? () => install(tool.id) : null}
+              />
             ))}
         </ul>
       )}

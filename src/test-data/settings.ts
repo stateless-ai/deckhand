@@ -22,6 +22,9 @@ export function fakeSettings(over: Partial<Settings> = {}) {
   let send: (state: SettingsState) => void = () => {};
   const calls: [string, unknown][] = [];
   const refusals = new Map<string, string>();
+  const added = new Set<string>();
+  /** Installing goes well, but nothing is there afterwards. */
+  let isLost = false;
 
   function answer(command: string, args: unknown): unknown {
     calls.push([command, args]);
@@ -68,8 +71,28 @@ export function fakeSettings(over: Partial<Settings> = {}) {
             about: "Version 2.1.358",
             note: null,
             command: null,
+            canInstall: false,
           },
+          ...["claudeDesktop", "codex"].map((id) => ({
+            id,
+            isFound: true,
+            about: null,
+            note: null,
+            command: null,
+            canInstall: false,
+          })),
+          ...["codexDesktop", "tmux"].map((id) => ({
+            id,
+            isFound: added.has(id),
+            about: null,
+            note: null,
+            command: null,
+            canInstall: !added.has(id),
+          })),
         ];
+      case "install_tool":
+        if (!isLost) added.add((args as { tool: string }).tool);
+        return null;
       default:
         return null;
     }
@@ -84,6 +107,9 @@ export function fakeSettings(over: Partial<Settings> = {}) {
   return {
     answer,
     edit,
+    loseInstalls: () => {
+      isLost = true;
+    },
     refuse: (command: string, why: string | null) => {
       if (why === null) refusals.delete(command);
       else refusals.set(command, why);
